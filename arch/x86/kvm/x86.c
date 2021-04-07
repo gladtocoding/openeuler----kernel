@@ -10431,8 +10431,16 @@ static int __set_sregs(struct kvm_vcpu *vcpu, struct kvm_sregs *sregs)
 	if (kvm_set_apic_base(vcpu, &apic_base_msr))
 		goto out;
 
-	if (vcpu->arch.guest_state_protected)
+	if (vcpu->arch.guest_state_protected) {
+		/*
+		 * For HYGON CSV2 guest, we need update some regs to support
+		 * live migration.
+		 */
+		if (is_x86_vendor_hygon())
+			goto skip_dt_cr2_cr3;
+
 		goto skip_protected_regs;
+	}
 
 	dt.size = sregs->idt.limit;
 	dt.address = sregs->idt.base;
@@ -10446,6 +10454,7 @@ static int __set_sregs(struct kvm_vcpu *vcpu, struct kvm_sregs *sregs)
 	vcpu->arch.cr3 = sregs->cr3;
 	kvm_register_mark_available(vcpu, VCPU_EXREG_CR3);
 
+skip_dt_cr2_cr3:
 	kvm_set_cr8(vcpu, sregs->cr8);
 
 	mmu_reset_needed |= vcpu->arch.efer != sregs->efer;
@@ -10457,6 +10466,9 @@ static int __set_sregs(struct kvm_vcpu *vcpu, struct kvm_sregs *sregs)
 
 	mmu_reset_needed |= kvm_read_cr4(vcpu) != sregs->cr4;
 	kvm_x86_ops.set_cr4(vcpu, sregs->cr4);
+
+	if (vcpu->arch.guest_state_protected)
+		return 0;
 
 	idx = srcu_read_lock(&vcpu->kvm->srcu);
 	if (is_pae_paging(vcpu)) {
