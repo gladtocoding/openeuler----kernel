@@ -1108,12 +1108,20 @@ void amdgpu_driver_postclose_kms(struct drm_device *dev,
 
 	amdgpu_vm_bo_rmv(adev, fpriv->prt_va);
 
-	if (amdgpu_mcbp || amdgpu_sriov_vf(adev)) {
-		/* TODO: how to handle reserve failure */
-		BUG_ON(amdgpu_bo_reserve(adev->virt.csa_obj, true));
-		amdgpu_vm_bo_rmv(adev, fpriv->csa_va);
+	if (fpriv->csa_va) {
+		uint64_t csa_addr = amdgpu_csa_vaddr(adev) & AMDGPU_GMC_HOLE_MASK;
+
+		/* Reserve root PD BO to avoid lockdep warnings */
+		BUG_ON(amdgpu_bo_reserve(fpriv->vm.root.base.bo, true));
+		
+		/* Unmap CSA from VM */
+		WARN_ON(amdgpu_vm_bo_unmap(adev, fpriv->csa_va, csa_addr));
+		
+		/* Remove BO VA from VM */
 		fpriv->csa_va = NULL;
-		amdgpu_bo_unreserve(adev->virt.csa_obj);
+		amdgpu_vm_bo_rmv(adev, fpriv->csa_va);
+		
+		amdgpu_bo_unreserve(fpriv->vm.root.base.bo);
 	}
 
 	pasid = fpriv->vm.pasid;
