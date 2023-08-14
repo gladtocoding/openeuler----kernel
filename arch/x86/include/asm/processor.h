@@ -100,6 +100,10 @@ struct cpuinfo_topology {
 
 	// Core ID relative to the package
 	u32			core_id;
+
+	// Logical ID mappings
+	u32			logical_pkg_id;
+	u32			logical_die_id;
 };
 
 struct cpuinfo_x86 {
@@ -154,11 +158,11 @@ struct cpuinfo_x86 {
 	u16			booted_cores;
 	KABI_DEPRECATE(u16,	phys_proc_id);
 	/* Logical processor id: */
-	u16			logical_proc_id;
+	KABI_DEPRECATE(u16,	logical_proc_id);
 	/* Core id: */
 	KABI_DEPRECATE(u16,	cpu_core_id);
 	KABI_DEPRECATE(u16,	cpu_die_id);
-	u16			logical_die_id;
+	KABI_DEPRECATE(u16,	logical_die_id);
 	/* Index into per_cpu list: */
 	u16			cpu_index;
 	/*  Is SMT active on this core? */
