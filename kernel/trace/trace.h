@@ -411,9 +411,9 @@ struct trace_array {
 	struct cond_snapshot	*cond_snapshot;
 #endif
 	struct trace_func_repeats	__percpu *last_func_repeats;
+	const char              *system_names;
 	KABI_RESERVE(1)
 	KABI_RESERVE(2)
-	KABI_RESERVE(3)
 };
 
 enum {
