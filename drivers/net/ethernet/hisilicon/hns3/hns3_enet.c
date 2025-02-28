@@ -6009,6 +6009,7 @@ static void hns3_clear_tx_ring(struct hns3_enet_ring *ring)
 
 static int hns3_clear_rx_ring(struct hns3_enet_ring *ring)
 {
+	struct hns3_desc_cb *desc_cb;
 	struct hns3_desc_cb res_cbs;
 	int ret;
 
@@ -6017,8 +6018,11 @@ static int hns3_clear_rx_ring(struct hns3_enet_ring *ring)
 		 * freed in hns3_handle_rx_bd or will be freed by
 		 * stack, so we need to replace the buffer here.
 		 */
+		desc_cb = &ring->desc_cb[ring->next_to_use];
 		if (!ring->desc_cb[ring->next_to_use].reuse_flag) {
-			ret = hns3_alloc_and_map_buffer(ring, &res_cbs);
+			if (!ring->page_pool)
+				desc_cb = &res_cbs;
+			ret = hns3_alloc_and_map_buffer(ring, desc_cb);
 			if (ret) {
 				hns3_ring_stats_update(ring, sw_err_cnt);
 				/* if alloc new buffer fail, exit directly
@@ -6029,7 +6033,7 @@ static int hns3_clear_rx_ring(struct hns3_enet_ring *ring)
 					    ret);
 				return ret;
 			}
-			hns3_replace_buffer(ring, ring->next_to_use, &res_cbs);
+			hns3_replace_buffer(ring, ring->next_to_use, desc_cb);
 		}
 		ring_ptr_move_fw(ring, next_to_use);
 	}
