@@ -530,6 +530,9 @@ struct vm_area_struct *vm_area_dup(struct vm_area_struct *orig)
 	dup_anon_vma_name(orig, new);
 
 	dup_peer_shared_vma(new);
+	/* track_pfn_copy() will later take care of copying internal state. */
+	if (unlikely(new->vm_flags & VM_PFNMAP))
+		untrack_pfn_clear(new);
 
 	return new;
 }
