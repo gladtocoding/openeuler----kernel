@@ -69,6 +69,7 @@ struct flow_table {
 	unsigned int ufid_count;
 };
 
+extern struct vm_area_struct *flow_stats_l0;
 extern struct kmem_cache *flow_stats_cache;
 
 int ovs_flow_init(void);

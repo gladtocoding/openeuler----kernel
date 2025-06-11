@@ -41,6 +41,8 @@
 #include "flow_netlink.h"
 #include "vport.h"
 
+extern void * alloc_l0_from_pool(struct vm_area_struct * vma);
+
 u64 ovs_flow_used_time(unsigned long flow_jiffies)
 {
 	struct timespec64 cur_ts;
@@ -89,13 +91,8 @@ void ovs_flow_stats_update(struct sw_flow *flow, __be16 tcp_flags,
 				/* Try to allocate CPU-specific stats. */
 				struct sw_flow_stats *new_stats;
 
-				new_stats =
-					kmem_cache_alloc_node(flow_stats_cache,
-							      GFP_NOWAIT |
-							      __GFP_THISNODE |
-							      __GFP_NOWARN |
-							      __GFP_NOMEMALLOC,
-							      numa_node_id());
+				new_stats = alloc_l0_from_pool(flow_stats_l0);
+
 				if (likely(new_stats)) {
 					new_stats->used = jiffies;
 					new_stats->packet_count = 1;
