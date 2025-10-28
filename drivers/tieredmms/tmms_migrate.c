@@ -31,19 +31,8 @@ enum reason {
 KP(kallsyms_lookup_name);
 FUNCPTR(kallsyms_lookup_name);
 FUNCPTR(mem_cgroup_iter);
-//FUNCPTR(lock_page_lruvec_irq);
 FUNCPTR(lru_add_drain);
 FUNCPTR(mem_cgroup_calculate_protection);
-//FUNCPTR(free_unref_page_list);
-
-#if LINUX_VERSION_CODE == KERNEL_VERSION(5, 10, 0)
-FUNCPTR(__isolate_lru_page_prepare);
-FUNCPTR(mem_cgroup_uncharge_list);
-#endif
-
-#if LINUX_VERSION_CODE == KERNEL_VERSION(5, 15, 0)
-FUNCPTR(__mem_cgroup_uncharge_list);
-#endif
 
 #if LINUX_VERSION_CODE == KERNEL_VERSION(6, 6, 0)
 FUNCPTR(__isolate_lru_folio_prepare);
@@ -71,16 +60,6 @@ unsigned long g_mig_to_inactive = 0;
 bool need_direct_demote = false;
 struct mig_info *migrater = NULL;
 bool _cooling = true;
-
-//static bool is_cooling(void)
-//{
-//    return READ_ONCE(_cooling);
-//}
-
-//static void set_cooling(bool cooling)
-//{
-//    WRITE_ONCE(_cooling, cooling);
-//}
 
 #if ENABLE_VADDR
 static int get_va_page(struct mm_struct *mm, unsigned long addr,
@@ -118,31 +97,6 @@ out:
 	return err;
 }
 #endif
-
-/*
-static int is_valid_vaddr(struct mm_struct *mm, unsigned long addr)
-{
-	struct vm_area_struct *vma;
-	unsigned int follflags;
-	int err;
-
-	mmap_read_lock(mm);
-	err = -EFAULT;
-	vma = find_vma(mm, addr);
-	if (!vma || addr < vma->vm_start || !tmg_vma_migratable(vma))
-		goto out;
-    err = 0;
-out:
-    mmap_read_unlock(mm);
-
-    return err;
-}*/
-
-//static inline void tmg_destroy_compound_page(struct page *page)
-//{
-//	VM_BUG_ON_PAGE(page[1].compound_dtor >= NR_COMPOUND_DTORS, page);
-//	(*tmg_compound_page_dtors)[page[1].compound_dtor](page);
-//}
 
 //ERROR: modpost: "root_mem_cgroup" [/mnt/share/tmg/tmms.ko] undefined!
 static inline bool tmg_mem_cgroup_is_root(struct mem_cgroup *memcg)
@@ -304,41 +258,6 @@ static unsigned long get_kernel_nr_page(void)
 	kernel_nr_page = size;
 	return size;
 }
-
-/*
-enum lru_list {
-	LRU_INACTIVE_ANON = LRU_BASE,
-	LRU_ACTIVE_ANON = LRU_BASE + LRU_ACTIVE,
-	LRU_INACTIVE_FILE = LRU_BASE + LRU_FILE,
-	LRU_ACTIVE_FILE = LRU_BASE + LRU_FILE + LRU_ACTIVE,
-	LRU_UNEVICTABLE,
-	NR_LRU_LISTS
-};
-*/
-/*
-static inline void pr_lru(struct page *page, enum lru_list lru)
-{
-    switch (lru){
-        case LRU_INACTIVE_ANON:
-            pr_info("page %lx lru inactive anon.", page);
-            break;
-        case LRU_ACTIVE_ANON:
-            pr_info("page %lx lru active anon.", page);
-            break;
-        case LRU_INACTIVE_FILE:
-            pr_info("page %lx lru inactive file.", page);
-            break;
-        case LRU_ACTIVE_FILE:
-            pr_info("page %lx lru active file.", page);
-            break;
-        case LRU_UNEVICTABLE:
-            pr_info("page %lx lru unevictable.", page);
-            break;
-        default:
-            pr_info("page %lx lru null.", page);
-            return;
-    }
-}*/
 
 /*mm_inline.h*/
 
@@ -515,75 +434,6 @@ static unsigned long tmg_lruvec_lru_size(struct lruvec *lruvec,
 	return size;
 }
 
-/* 5.15 没有这个函数，暂时copy 一份
- * Attempt to remove the specified page from its LRU.  Only take this page
- * if it is of the appropriate PageActive status.  Pages which are being
- * freed elsewhere are also ignored.
- *
- * page:	page to consider
- * mode:	one of the LRU isolation modes defined above
- *
- * returns true on success, false on failure.
- */
-#if LINUX_VERSION_CODE == KERNEL_VERSION(5, 15, 0)
-bool tmg___isolate_lru_page_prepare(struct page *page, isolate_mode_t mode)
-{
-	/* Only take pages on the LRU. */
-	if (!PageLRU(page)) {
-		//pr_err("page %lx no lru", page);
-		return false;
-	}
-
-	/* Compaction should not handle unevictable pages but CMA can do so */
-	if (PageUnevictable(page) && !(mode & ISOLATE_UNEVICTABLE)) {
-		//pr_err("page %lx PageUnevictable", page);
-		return false;
-	}
-
-	/*
-	 * To minimise LRU disruption, the caller can indicate that it only
-	 * wants to isolate pages it will be able to operate on without
-	 * blocking - clean pages for the most part.
-	 *
-	 * ISOLATE_ASYNC_MIGRATE is used to indicate that it only wants to pages
-	 * that it is possible to migrate without blocking
-	 */
-	if (mode & ISOLATE_ASYNC_MIGRATE) {
-		/* All the caller can do on PageWriteback is block */
-		if (PageWriteback(page))
-			return false;
-
-		if (PageDirty(page)) {
-			struct address_space *mapping;
-			bool migrate_dirty;
-
-			/*
-			 * Only pages without mappings or that have a
-			 * ->migratepage callback are possible to migrate
-			 * without blocking. However, we can be racing with
-			 * truncation so it's necessary to lock the page
-			 * to stabilise the mapping as truncation holds
-			 * the page lock until after the page is removed
-			 * from the page cache.
-			 */
-			if (!trylock_page(page))
-				return false;
-
-			mapping = page_mapping(page);
-			migrate_dirty = !mapping || mapping->a_ops->migratepage;
-			unlock_page(page);
-			if (!migrate_dirty)
-				return false;
-		}
-	}
-
-	if ((mode & ISOLATE_UNMAPPED) && page_mapped(page))
-		return false;
-
-	return true;
-}
-#endif
-
 static unsigned long node_free_pages(pg_data_t *pgdat)
 {
 	int z;
@@ -687,14 +537,9 @@ static unsigned long migrate_folios_to_slow(struct list_head *folio_list,
 	unsigned long nr_active = 0;
 	unsigned long nr_writeback = 0;
 	unsigned long nr_unevictable = 0;
-	//unsigned long nr_comp = 0;
 	unsigned long nr_succeeded = 0;
 
-	//cond_resched();
-
 	while (!list_empty(folio_list)) {
-		//struct page *page;
-		//page = lru_to_page(page_list);
 		struct folio *folio;
 		folio = lru_to_folio(folio_list);
 		list_del(&folio->lru);
@@ -717,16 +562,6 @@ static unsigned long migrate_folios_to_slow(struct list_head *folio_list,
 			nr_writeback++;
 			goto keep_locked;
 		}
-		/* Skip huge pages */
-		//if (PageCompound(page))
-		//{
-		//    nr_comp++;
-		//    goto keep_locked;
-		//}
-		/*
-        if (PageTransHuge(page) && !thp_migration_supported())
-            goto keep_locked;
-        */
 
 		folio_unlock(folio);
 		list_add(&folio->lru, &demote_folios);
@@ -784,21 +619,12 @@ static unsigned long isolate_lru_folios(unsigned long nr_to_scan,
 		unsigned long nr_pages;
 
 		folio = lru_to_folio(src);
-		//nr_pages = compound_nr(page);
 		nr_pages = folio_nr_pages(folio);
 		scan += nr_pages;
 
-		/* Skip compound page*/
-		//if(PageCompound(page))
-		//    continue;
-
 		prefetchw_prev_lru_folio(folio, src, flags);
-		//VM_WARN_ON(!PageLRU(page));
 		VM_WARN_ON(!folio_test_lru(folio));
 
-		/* 5.15 返回和 5.10 函数返回不同，5.10 返回0
-         * returns 0 on success, -ve errno on failure.
-        */
 		if (!tmg___isolate_lru_folio_prepare(folio, 0)) {
 			list_move(&folio->lru, src);
 			continue;
@@ -827,7 +653,6 @@ static void move_page_to_active_lru(struct folio *folio)
 	pg_data_t *pgdat;
 	LIST_HEAD(l_active);
 	pgdat = folio_pgdat(folio);
-	//lruvec = tmg_mem_cgroup_page_lruvec(folio);
 	lruvec = tmg_folio_lruvec(folio);
 	if (!lruvec)
 		return;
@@ -858,8 +683,6 @@ static void move_page_to_active_lru(struct folio *folio)
 	}
 
 	list_move(&folio->lru, &l_active);
-	//    update_lru_size(lruvec, folio_lru(folio), folio_zonenum(folio),
-	//		    -thp_nr_pages(page));
 	update_lru_size(lruvec, folio_lru_list(folio), folio_zonenum(folio),
 			-folio_nr_pages(folio));
 	folio_set_active(folio);
@@ -882,7 +705,6 @@ static enum reason move_page_to_inactive_lru(struct folio *folio)
 	ret = DEFAULT_ERR;
 	pgdat = folio_pgdat(folio);
 
-	//lruvec = tmg_mem_cgroup_page_lruvec(folio);
 	lruvec = tmg_folio_lruvec(folio);
 	if (!lruvec)
 		return ret;
@@ -912,7 +734,6 @@ static enum reason move_page_to_inactive_lru(struct folio *folio)
 	list_move(&folio->lru, &l_inactive);
 	update_lru_size(lruvec, folio_lru_list(folio), folio_zonenum(folio),
 			-folio_nr_pages(folio));
-	//ClearPageActive(page);
 	folio_clear_active(folio);
 	ret = DONE;
 
@@ -974,12 +795,10 @@ static unsigned long demote_inactive_list(unsigned long nr_to_scan,
 	__mod_node_page_state(pgdat, NR_ISOLATED_ANON + file, -nr_taken);
 	spin_unlock_irq(&lruvec->lru_lock);
 
-	/* 移除 page再memcg 得统计 ??? move_pages_to_lru 会剩下free page?*/
 	tmg_mem_cgroup_uncharge_list(&folio_list);
 #if LINUX_VERSION_CODE == KERNEL_VERSION(6, 6, 0)
 	put_pages_list(&folio_list);
 #endif
-	//	tmg_free_unref_page_list(&folio_list);
 
 	return nr_reclaimed;
 }
@@ -1018,7 +837,6 @@ static void cooling_active_list(struct lruvec *lruvec)
 	enum lru_list lru = LRU_ACTIVE_ANON;
 	unsigned long nr_to_inactive = 0;
 	unsigned long nr_scan = 0;
-	// static unsigned long count = 0;
 	unsigned long resched = 32;
 
 	LIST_HEAD(l_inactive);
@@ -1032,7 +850,6 @@ AGAIN:
 	while (nr_to_inactive < size && !list_empty(src) && nr_scan < total &&
 	       resched--) {
 		struct folio *folio;
-		// unsigned long nr_pages;
 
 		folio = lru_to_folio(src);
 		nr_scan++;
@@ -1056,7 +873,6 @@ AGAIN:
 		update_lru_size(lruvec, LRU_ACTIVE_ANON, folio_zonenum(folio),
 				-folio_nr_pages(folio));
 		folio_clear_active(folio);
-//		nr_to_inactive++;
 #if LINUX_VERSION_CODE == KERNEL_VERSION(6, 6, 0)
 		nr_to_inactive += folio_nr_pages(folio);
 #endif
@@ -1073,17 +889,14 @@ AGAIN:
 	if (!list_empty(&l_inactive))
 		tmg_move_folios_to_lru(lruvec, &l_inactive);
 	spin_unlock_irq(&lruvec->lru_lock);
-	//pr_info("cooling  %ld done.", count++);
 }
 
 static void node_cooling(pg_data_t *pgdat)
 {
 	struct mem_cgroup *memcg;
-	//for_each_mem_cgroup
 	memcg = tmg_mem_cgroup_iter(NULL, NULL, NULL);
 	do {
 		struct lruvec *lruvec;
-		//cond_resched();
 		lruvec = tmg_mem_cgroup_lruvec(memcg, pgdat);
 		cooling_active_list(lruvec);
 
@@ -1103,10 +916,6 @@ static void coldness(mmap_info *info)
 	unsigned long nr_to_inactive = 0;
 	unsigned long nr_inactive_failed = 0;
 	unsigned long nr_to_scan = 0;
-	// unsigned long nr_inactived = 0;
-	// unsigned long nr_isloate_failed = 0;
-	// unsigned long nr_ref_zero = 0;
-	// unsigned long nr_nolru = 0;
 
 	size = READ_ONCE(meta->size);
 	head = READ_ONCE(meta->head);
@@ -1124,7 +933,6 @@ static void coldness(mmap_info *info)
 		struct page *page;
 		int ret;
 		unsigned long pfn;
-		// enum lru_list lru;
 		cond_resched();
 
 		ret = -EBUSY;
@@ -1139,7 +947,6 @@ static void coldness(mmap_info *info)
 			continue;
 		}
 #else
-		/* 物理地址处理*/
 		pfn = PHYS_PFN(addr);
 
 		if (!pfn_valid(pfn))
@@ -1149,37 +956,12 @@ static void coldness(mmap_info *info)
 		/* TODO: vaddr validate */
 		if (!PageLRU(page)) {
 			continue;
-			/*
-            if (unlikely(!get_page_unless_zero(page))){
-                continue;
-            }
-            if (PageActive(page))
-                ClearPageActive(page);
-            continue;*/
 		}
 		pgdat = page_pgdat(page);
 		ret = move_page_to_inactive_lru(page_folio(page));
 		if (ret)
 			goto skipped;
-		/*
-        switch (ret){
-            case DONE:
-                break;
-            case INACTIVED:
-                nr_inactived++;
-                goto skipped;
-            case ISOLATE_FAILED:
-                nr_isloate_failed++;
-                goto skipped;
-            case REF_ZERO:
-                nr_ref_zero++;
-                goto skipped;
-            case NOLRU:
-                nr_nolru++;
-                goto skipped;
-            default:
-                goto skipped;
-        }*/
+		
 		nr_to_inactive++;
 		continue;
 skipped:
@@ -1211,15 +993,6 @@ static unsigned long demote_node_memcgs(pg_data_t *pgdat,
 	//pr_info("demote_node_memcgs demote %ld", nr_to_demote);
 	do {
 		/* we need to scan file lrus first */
-		/* enum lru_list {
-        LRU_INACTIVE_ANON = LRU_BASE,
-        LRU_ACTIVE_ANON = LRU_BASE + LRU_ACTIVE,
-        LRU_INACTIVE_FILE = LRU_BASE + LRU_FILE,
-        LRU_ACTIVE_FILE = LRU_BASE + LRU_FILE + LRU_ACTIVE,
-        LRU_UNEVICTABLE,
-        NR_LRU_LISTS
-        };
-        */
 		enum lru_list lru, tmp;
 
 		for_each_evictable_lru(tmp) {
@@ -1237,10 +1010,6 @@ static unsigned long demote_node_memcgs(pg_data_t *pgdat,
 								    memcg);
 
 				if (tmg_mem_cgroup_below_min(memcg)) {
-					/*
-                    * Hard protection.
-                    * If there is no reclaimable memory, OOM.
-                    */
 					continue;
 				}
 
@@ -1280,7 +1049,6 @@ static unsigned long promote_page_list(struct list_head *page_list)
 	unsigned long nr_skiped = 0;
 
 	while (!list_empty(page_list)) {
-		//cond_resched();
 		struct folio *folio;
 
 		folio = lru_to_folio(page_list);
@@ -1293,8 +1061,6 @@ static unsigned long promote_page_list(struct list_head *page_list)
 			goto __keep_locked;
 		if (folio_test_writeback(folio))
 			goto __keep_locked;
-		//if (PageTransHuge(page))
-		//	goto __keep_locked;
 
 		nr_to_promote++;
 		list_add(&folio->lru, &promote_pages);
@@ -1337,9 +1103,6 @@ static unsigned long need_lowertier_promotion(pg_data_t *pgdat)
 	return lruvec_size;
 }
 
-/*
- * 物理页面的3%，最低50M，最高1500MB
-*/
 unsigned long get_promotion_watermark(unsigned long max_nr_pages)
 {
 	max_nr_pages = max_nr_pages * 3 / 100; // 3%
@@ -1351,9 +1114,6 @@ unsigned long get_promotion_watermark(unsigned long max_nr_pages)
 		return max_nr_pages;
 }
 
-/*
- * 物理页面的2%，最低50M，最高1000MB
-*/
 unsigned long get_demotion_watermark(unsigned long max_nr_pages)
 {
 	max_nr_pages = max_nr_pages * 2 / 100; // 2%
@@ -1420,11 +1180,7 @@ static void hotness(mmap_info *info)
 	unsigned long tail;
 	unsigned long size;
 	unsigned long nr_to_scan = 0;
-
-	// unsigned long nr_actived = 0;
 	unsigned long nr_to_active = 0;
-	// unsigned long nr_unevictable = 0;
-	// unsigned long nr_failed_active = 0;
 
 	struct mmap_meta *meta = (struct mmap_meta *)info->buffer;
 	size = READ_ONCE(meta->size);
@@ -1443,7 +1199,6 @@ static void hotness(mmap_info *info)
 		unsigned long addr;
 		struct page *page;
 		unsigned long pfn;
-		// int ret;
 		cond_resched();
 
 		addr = READ_ONCE(meta->pglist[head % size]);
@@ -1461,19 +1216,13 @@ static void hotness(mmap_info *info)
 		}
 		//pr_info("get vaddr %lx struct page addr: %lx", addr, page);
 #else
-		/* 物理地址处理*/
 		pfn = PHYS_PFN(addr);
 
 		if (!pfn_valid(pfn))
 			continue;
 		page = pfn_to_page(pfn);
-
-		/* TODO: vaddr validate */
-		/* x86 没有 phys_to_page 这个函数*/
-		//page = phys_to_page(addr);
 #endif
 		if (!PageLRU(page)) {
-			// lru cache
 			continue;
 		}
 		pgdat = page_pgdat(page);
@@ -1502,7 +1251,6 @@ static int cold_kworker(mmap_info *info)
 
 		coldness(info);
 
-		//msleep_interruptible(tmms_coldness_period_in_ms);
 		schedule_timeout_interruptible(usecs_to_jiffies(100));
 	}
 	return 0;
@@ -1518,7 +1266,6 @@ static int hot_kworker(mmap_info *info)
 			break;
 		hotness(info);
 
-		//msleep_interruptible(tmms_hotness_period_in_ms);
 		schedule_timeout_interruptible(usecs_to_jiffies(100));
 	}
 	return 0;
@@ -1529,7 +1276,6 @@ static bool promotion_available(unsigned long *nr_to_promote)
 {
 	pg_data_t *pgdat;
 	unsigned long max_nr_pages, nr_free_pages;
-	// unsigned long nr_isolated;
 	unsigned long fasttier_max_watermark;
 
 	pgdat = NODE_DATA(FASTNODE);
@@ -1562,22 +1308,12 @@ static unsigned long isolate_lru_pages_promote(unsigned long nr_to_scan,
 	while (scan < nr_to_scan && !list_empty(src)) {
 		struct folio *folio;
 		unsigned long nr_pages;
-		/* get page from lru head */
-		//page = lru_head_to_page(src);
 		folio = lru_to_folio(src);
-		//nr_pages = compound_nr(page);
 		nr_pages = folio_nr_pages(folio);
 		scan += nr_pages;
 
-		/* Skip compound page*/
-		//if (PageCompound(page))
-		//	continue;
-
 		prefetchw_prev_lru_folio(folio, src, flags);
 		VM_WARN_ON(!folio_test_lru(folio));
-		/* 5.15 返回和 5.10 函数返回不同，5.10 返回0
-         * returns 0 on success, -ve errno on failure.
-        */
 		if (!tmg___isolate_lru_folio_prepare(folio, 0)) {
 			list_move_tail(&folio->lru, src);
 			//pr_err("isolate_lru_page_prepare");
@@ -1586,7 +1322,6 @@ static unsigned long isolate_lru_pages_promote(unsigned long nr_to_scan,
 		if (unlikely(!folio_try_get(folio))) {
 			list_move_tail(&folio->lru, src);
 			//pr_err("get_page_unless_zero");
-
 			continue;
 		}
 		if (!folio_test_clear_lru(folio)) {
@@ -1634,7 +1369,6 @@ static unsigned long promote_active_list(unsigned long nr_to_scan,
 #if LINUX_VERSION_CODE == KERNEL_VERSION(6, 6, 0)
 	put_pages_list(&page_list);
 #endif
-	//	tmg_free_unref_page_list(&page_list);
 
 	return nr_promoted;
 }
@@ -1788,13 +1522,8 @@ void cooling(void)
 		      tmg_node_page_state(fast, NR_INACTIVE_FILE) +
 		      tmg_node_page_state(fast, NR_ACTIVE_FILE);
 
-	//fasttier_max_watermark = get_promotion_watermark(max_nr_pages);
-	//fasttier_min_watermark = get_demotion_watermark(max_nr_pages);
 	fasttier_max_watermark = max_nr_pages / 20;
 	nr_need_promoted = need_lowertier_promotion(slow);
-
-	/*if (nr_inactive > fasttier_max_watermark &&  nr_active_anon < (max_nr_pages * 2 / 3)  )
-            return;*/
 
 	fast_cooling =
 		kthread_run(cooling_kthread, (void *)fast, "fast_cooling");
@@ -1813,13 +1542,6 @@ void cooling(void)
 	pr_info("cooling slow node.");
 }
 
-/*
-void cooling(void)
-{
-    set_cooling(true);
-    wake_up_interruptible(&migrater->cooling_wait);
-}
-*/
 static void kmigrater_run(void)
 {
 	if (!migrater->kdemoted)
@@ -1943,18 +1665,9 @@ int init_kallsyms(void)
 		return -1;
 	}
 
-#if LINUX_VERSION_CODE == KERNEL_VERSION(5, 10, 0)
-	get_func_ptr(__isolate_lru_page_prepare);
-	get_func_ptr(mem_cgroup_uncharge_list);
-#endif
 	get_func_ptr(mem_cgroup_iter);
-	//get_func_ptr(lock_page_lruvec_irq);
 	get_func_ptr(lru_add_drain);
 	get_func_ptr(mem_cgroup_calculate_protection);
-//	get_func_ptr(free_unref_page_list);
-#if LINUX_VERSION_CODE == KERNEL_VERSION(5, 15, 0)
-	get_func_ptr(__mem_cgroup_uncharge_list);
-#endif
 	get_func_ptr(migrate_pages);
 	get_func_ptr(mem_cgroup_update_lru_size);
 	get_func_ptr(follow_page);
