@@ -394,7 +394,9 @@ static int __init csv_smcr_reserve_mem(void)
 		pr_info("CSV-SMCR: reserve mem - paddr 0x%016llx, size 0x%016llx\n",
 			csv_smcr[i].start, csv_smcr[i].size);
 	}
-
+#ifdef CONFIG_SYSFS
+	check_mul_overflow(1UL << CSV_MR_ALIGN_BITS, csv_smcr_num, &csv3_meta);
+#endif
 	return 0;
 
 failure:
