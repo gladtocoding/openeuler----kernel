@@ -103,9 +103,10 @@ enum rmi_ripas {
 #define RMI_FEATURE_REGISTER_0_MAX_RECS_ORDER	GENMASK(41, 38)
 #define RMI_FEATURE_REGISTER_0_Reserved		GENMASK(63, 42)
 
-#define RMI_REALM_PARAM_FLAG_LPA2		BIT(0)
-#define RMI_REALM_PARAM_FLAG_SVE		BIT(1)
-#define RMI_REALM_PARAM_FLAG_PMU		BIT(2)
+#define RMI_REALM_PARAM_FLAG_LPA2 BIT(0)
+#define RMI_REALM_PARAM_FLAG_SVE BIT(1)
+#define RMI_REALM_PARAM_FLAG_PMU BIT(2)
+#define RMI_REALM_PARAM_FLAG_CCAL BIT(3)
 
 /*
  * Note many of these fields are smaller than u64 but all fields have u64
