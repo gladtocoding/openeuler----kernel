@@ -11,6 +11,7 @@
 #include <asm/virt.h>
 
 #include <asm/kvm_pgtable.h>
+#include <asm/kvm_rme_ccal.h>
 #include <asm/cca_base.h>
 
 static unsigned long rmm_feat_reg0;
@@ -566,6 +567,9 @@ static int realm_create_rtt_levels(struct realm *realm,
 				   int max_level,
 				   struct kvm_mmu_memory_cache *mc)
 {
+	if (is_ccal_rvm(realm))
+		return ccal_create_rtt_levels(realm, ipa, level, max_level);
+
 	if (level == max_level)
 		return 0;
 
@@ -726,6 +730,12 @@ void kvm_realm_unmap_range(struct kvm *kvm, unsigned long start,
 
 	if (realm->state == REALM_STATE_NONE)
 		return;
+	
+	if (is_ccal_rvm(realm)) {
+		if (unmap_private)
+			realm_ccal_destroy_data_range(kvm, start, end);
+		return;
+	}
 
 	realm_unmap_shared_range(kvm, find_map_level(realm, start, end),
 				 start, end, may_block);
@@ -1111,9 +1121,13 @@ static int kvm_populate_realm(struct kvm *kvm,
 	 */
 	while (ipa_base < ipa_end) {
 		phys_addr_t end = min(ipa_end, ipa_base + SZ_2M);
+		int ret;
 
-		int ret = populate_region(kvm, ipa_base, end,
-					  args->flags);
+		if (is_ccal_rvm(&kvm->arch.realm))
+			ret = realm_ccal_populate_region(kvm, ipa_base, ipa_end,
+							 &end, args->flags);
+		else
+			ret = populate_region(kvm, ipa_base, end, args->flags);
 
 		if (ret)
 			return ret;
@@ -1176,6 +1190,9 @@ static int realm_set_ipa_state(struct kvm_vcpu *vcpu,
 	}
 
 	*top_ipa = ipa;
+
+	if (is_ccal_rvm(realm))
+		return ret;
 
 	if (ripas == RMI_EMPTY && ipa != start)
 		realm_unmap_private_range(kvm, start, ipa, false);
@@ -1355,6 +1372,9 @@ static int kvm_rme_config_realm(struct kvm *kvm, struct kvm_enable_cap *cap)
 	case ARM_RME_CONFIG_HASH_ALGO:
 		r = config_realm_hash_algo(realm, &cfg);
 		break;
+	case ARM_RME_CFG_CCAL:
+		config_realm_ccal(realm);
+		break;
 	default:
 		r = -EINVAL;
 	}
@@ -1403,6 +1423,18 @@ int _kvm_realm_enable_cap(struct kvm *kvm, struct kvm_enable_cap *cap)
 	case KVM_CAP_ARM_RME_ACTIVATE_REALM:
 		r = kvm_activate_realm(kvm);
 		break;
+	case KVM_CAP_ARM_RME_MAP_RAM_CCAL: {
+		struct arm_rme_populate_realm args;
+		void __user *argp = u64_to_user_ptr(cap->args[1]);
+
+		if (copy_from_user(&args, argp, sizeof(args))) {
+			r = -EFAULT;
+			break;
+		}
+
+		r = realm_ccal_map_ram(kvm, &args);
+		break;
+	}
 	default:
 		r = -EINVAL;
 		break;
