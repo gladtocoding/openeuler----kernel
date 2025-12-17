@@ -223,12 +223,9 @@ static int ubcore_create_jetty_rsrc(struct ubcore_topo_map *topo_map)
 				return ret;
 			}
 
-			ubcore_log_info(
-				"Created jetty rsrc: node %d dev %d primary die %d, eid: " EID_FMT
-				", idx: %d\n",
+			ubcore_log_info("Created jetty rsrc: node %d dev %d primary die %d, eid: " EID_FMT ", idx: %d\n",
 				cur_node_info->id, dev_idx, die_idx,
-				EID_RAW_ARGS(
-				cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid),
+				EID_RAW_ARGS(cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid),
 				eid_info.eid_index);
 		}
 	}
