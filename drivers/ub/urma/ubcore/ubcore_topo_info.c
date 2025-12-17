@@ -315,7 +315,11 @@ static int find_primary_eid_in_ues(struct ubcore_topo_agg_dev *agg_dev,
 
 int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 {
+<<<<<<< HEAD
 	int node_id, dev_id;
+=======
+	int node_id, dev_id, iodie_id, port_id;
+>>>>>>> 7288cd8f789b... urma: adapt to new topo info for ubcore/ubagg.
 	struct ubcore_topo_node *cur_node_info;
 
 	if (!g_ubcore_topo_map) {
@@ -328,9 +332,41 @@ int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 		cur_node_info = g_ubcore_topo_map->topo_infos + node_id;
 		for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
 			if (is_eid_match(cur_node_info->agg_devs[dev_id].agg_eid,
+<<<<<<< HEAD
 							(char *)eid->raw)) {
 				ubcore_log_err("input eid is bonding eid!\n");
 				return -EINVAL;
+=======
+				 (char *)eid->raw)) {
+				ubcore_log_err("input eid is bonding eid!\n");
+				return -EINVAL;
+			}
+
+			for (iodie_id = 0; iodie_id < IODIE_NUM; iodie_id++) {
+				if (is_eid_match(
+						cur_node_info->agg_devs[dev_id].ues[iodie_id].primary_eid,
+						(char *)eid->raw)) {
+					(void)memcpy(primary_eid,
+							cur_node_info->agg_devs[dev_id].ues[iodie_id].primary_eid,
+							EID_LEN);
+					ubcore_log_warn("find primary eid, primary eid: "EID_FMT".\n",
+						EID_ARGS(*primary_eid));
+					return 0;
+				}
+				for (port_id = 0; port_id < MAX_PORT_NUM; port_id++) {
+					if (is_eid_match(cur_node_info->agg_devs[dev_id].ues[iodie_id].port_eid[port_id],
+							(char *)eid->raw)) {
+						(void)memcpy(primary_eid,
+								cur_node_info->agg_devs[dev_id].ues[iodie_id].primary_eid,
+								EID_LEN);
+						ubcore_log_warn("find primary eid by port eid, port_eid: "EID_FMT",\
+							primary eid: "EID_FMT".\n",
+							EID_ARGS(*eid),
+							EID_ARGS(*primary_eid));
+						return 0;
+					}
+				}
+>>>>>>> 7288cd8f789b... urma: adapt to new topo info for ubcore/ubagg.
 			}
 
 			if (find_primary_eid_in_ues(
@@ -356,10 +392,17 @@ static struct ubcore_topo_node *
 	for (node_id = 0; node_id < topo_map->node_num; node_id++) {
 		for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
 			if (memcmp(agg_eid, topo_map->topo_infos[node_id].agg_devs[dev_id].agg_eid,
+<<<<<<< HEAD
 					sizeof(*agg_eid)) == 0) {
 				*device_id = dev_id;
 				return &topo_map->topo_infos[node_id];
 			}
+=======
+				sizeof(*agg_eid)) == 0) {
+					*device_id = dev_id;
+					return &topo_map->topo_infos[node_id];
+				}
+>>>>>>> 7288cd8f789b... urma: adapt to new topo info for ubcore/ubagg.
 		}
 	}
 
@@ -445,7 +488,11 @@ int ubcore_get_primary_eid_by_agg_eid(union ubcore_eid *agg_eid,
 			if (memcmp(agg_eid, topo_map->topo_infos[node_id].agg_devs[dev_id].agg_eid,
 					sizeof(*agg_eid)) == 0) {
 				*primary_eid = *((union ubcore_eid *)
+<<<<<<< HEAD
 				topo_map->topo_infos[node_id].agg_devs[dev_id].ues[0].primary_eid);
+=======
+					topo_map->topo_infos[node_id].agg_devs[dev_id].ues[0].primary_eid);
+>>>>>>> 7288cd8f789b... urma: adapt to new topo info for ubcore/ubagg.
 				return 0;
 			}
 		}
@@ -482,16 +529,27 @@ static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 	for (iodie_id = 0; iodie_id < IODIE_NUM; iodie_id++) {
 		for (port_id = 0; port_id < PORT_NUM; port_id++) {
 			remote_port_id = src_topo_info->links[iodie_id][port_id].peer_port;
+<<<<<<< HEAD
 			if (remote_port_id == UINT32_MAX)
 				continue;
 
 			if (src_topo_info->links[iodie_id][port_id].peer_node
 				== dst_topo_info->id) {
+=======
+			if (remote_port_id == UINT32_MAX) {
+				continue;
+			}
+			if (src_topo_info->links[iodie_id][port_id].peer_node == dst_topo_info->id) {
+>>>>>>> 7288cd8f789b... urma: adapt to new topo info for ubcore/ubagg.
 				has_link = true;
 				break;
 			}
 		}
+<<<<<<< HEAD
 		if (has_link == true)
+=======
+		if (has_link == true) {
+>>>>>>> 7288cd8f789b... urma: adapt to new topo info for ubcore/ubagg.
 			break;
 
 	}
@@ -507,6 +565,18 @@ static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 			sizeof(union ubcore_eid));
 		(void)memcpy(&route_list->buf[num + iodie_id].dst,
 			dst_agg_dev->ues[iodie_id].primary_eid,
+			sizeof(union ubcore_eid));
+	}
+	if (has_link == false) {
+		ubcore_log_err("No links to dst eid.\n");
+		return -EINVAL;
+	}
+	for (iodie_id = 0; iodie_id < IODIE_NUM; iodie_id++) {
+		route_list->buf[num + iodie_id].flag.bs.ctp = 1;
+		route_list->buf[num + iodie_id].hops = 0;
+		(void)memcpy(&route_list->buf[num + iodie_id].src, src_agg_dev->ues[iodie_id].primary_eid,
+			sizeof(union ubcore_eid));
+		(void)memcpy(&route_list->buf[num + iodie_id].dst, dst_agg_dev->ues[iodie_id].primary_eid,
 			sizeof(union ubcore_eid));
 	}
 

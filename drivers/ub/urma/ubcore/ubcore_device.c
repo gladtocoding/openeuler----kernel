@@ -62,7 +62,11 @@ static LIST_HEAD(g_ubcore_net_list);
 static DEFINE_SPINLOCK(g_ubcore_net_lock);
 static DECLARE_RWSEM(g_ubcore_net_rwsem);
 
+<<<<<<< HEAD
 static bool g_shared_ns;
+=======
+static bool g_shared_ns = false;
+>>>>>>> 7288cd8f789b... urma: adapt to new topo info for ubcore/ubagg.
 
 static void ubcore_global_release_file(struct kref *ref)
 {
