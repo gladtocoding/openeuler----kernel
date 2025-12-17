@@ -1305,7 +1305,11 @@ static int update_link_info(struct ubagg_topo_node *new_topo_info,
 						sizeof(struct ubagg_topo_link)) != 0) {
 					ubagg_log_err("link is not the same, new: ");
 					ubagg_log_err(
+<<<<<<< HEAD
 						"peer_node[%u]/peer_iodie[%u]/peer_port[%u], ",
+=======
+						"peer_node[%u]/peer_iodie[%u]/peer_port[%u], "
+>>>>>>> e98ac008994f... urma: adapt to new topo info for ubcore/ubagg.
 						new_topo_info->links[iodie_id][port_id].peer_node,
 						new_topo_info->links[iodie_id][port_id].peer_iodie,
 						new_topo_info->links[iodie_id][port_id].peer_port);
@@ -1702,11 +1706,19 @@ static int ubagg_add_dev_by_uvs(struct ubagg_topo_map *topo_map)
 			ubagg_log_err("generate master dev name failed\n");
 			return -1;
 		}
+<<<<<<< HEAD
 
 		(void)snprintf(arg.master_dev_name, UBAGG_MAX_DEV_NAME_LEN, "%s",
 				master_dev_name);
 		fill_add_dev_cfg(&cur_node_info->agg_devs[dev_id], &arg);
 
+=======
+
+		(void)snprintf(arg.master_dev_name, UBAGG_MAX_DEV_NAME_LEN, "%s",
+				master_dev_name);
+		fill_add_dev_cfg(&cur_node_info->agg_devs[dev_id], &arg);
+
+>>>>>>> e98ac008994f... urma: adapt to new topo info for ubcore/ubagg.
 		if (add_dev_by_uvs(&arg) != 0) {
 			release_bond_device_id_with_name(master_dev_name);
 			kfree(master_dev_name);
@@ -1743,11 +1755,19 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 		/* print link table for this node */
 		for (iodie_idx = 0; iodie_idx < IODIE_NUM; iodie_idx++) {
 			for (port_idx = 0; port_idx < MAX_PORT_NUM; port_idx++) {
+<<<<<<< HEAD
 				ubagg_log_info("link[iodie_idx:%d][port_idx:%d] -> ",
 					iodie_idx,
 					port_idx);
 				ubagg_log_info(
 					"peer_node: %u, peer_iodie: %u, peer_port: %u\n",
+=======
+				ubagg_log_info("link[iodie_idx:%d][port_idx:%d] -> ");
+				ubagg_log_info(
+					"peer_node: %u, peer_iodie: %u, peer_port: %u\n",
+					iodie_idx,
+					port_idx,
+>>>>>>> e98ac008994f... urma: adapt to new topo info for ubcore/ubagg.
 					node->links[iodie_idx][port_idx].peer_node,
 					node->links[iodie_idx][port_idx].peer_iodie,
 					node->links[iodie_idx][port_idx].peer_port);

@@ -162,7 +162,11 @@ static int update_link_info(struct ubcore_topo_node *new_topo_info,
 					sizeof(struct ubcore_topo_link)) != 0) {
 					ubcore_log_err("link is not the same, ");
 					ubcore_log_err(
+<<<<<<< HEAD
 						"new: peer_node[%u]/peer_iodie[%u]/peer_port[%u], ",
+=======
+						"new: peer_node[%u]/peer_iodie[%u]/peer_port[%u], "
+>>>>>>> e98ac008994f... urma: adapt to new topo info for ubcore/ubagg.
 						new_topo_info->links[iodie_id][port_id].peer_node,
 						new_topo_info->links[iodie_id][port_id].peer_iodie,
 						new_topo_info->links[iodie_id][port_id].peer_port);
@@ -272,6 +276,7 @@ void ubcore_show_topo_map(struct ubcore_topo_map *topo_map)
 		"========================== topo map end =============================\n");
 }
 
+<<<<<<< HEAD
 static int find_primary_eid_in_ues(struct ubcore_topo_agg_dev *agg_dev,
 								const char *eid_raw,
 								union ubcore_eid *primary_eid)
@@ -317,7 +322,55 @@ int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 {
 	int node_id, dev_id;
 	struct ubcore_topo_node *cur_node_info;
+=======
+static int find_primary_eid_in_ues(struct ubcore_agg_dev *agg_dev,
+								const char *eid_raw,
+								union ubcore_eid *primary_eid)
+{
+	int iodie_id, port_id;
 
+	for (iodie_id = 0; iodie_id < IODIE_NUM; iodie_id++) {
+		if (is_eid_match(agg_dev->ues[iodie_id].primary_eid,
+			eid_raw)) {
+			(void)memcpy(
+				primary_eid,
+				agg_dev->ues[iodie_id].primary_eid,
+				EID_LEN);
+			ubcore_log_warn(
+				"find primary eid, primary eid: "EID_FMT".\n",
+				EID_ARGS(*primary_eid));
+			return 0;
+		}
+>>>>>>> e98ac008994f... urma: adapt to new topo info for ubcore/ubagg.
+
+		for (port_id = 0; port_id < MAX_PORT_NUM; port_id++) {
+			if (is_eid_match(
+				agg_dev->ues[iodie_id].port_eid[port_id],
+				eid_raw)) {
+				(void)memcpy(
+					primary_eid,
+					agg_dev->ues[iodie_id].primary_eid,
+					EID_LEN);
+				ubcore_log_warn(
+					"find primary eid by port eid, port_eid: "EID_FMT
+					", ");
+				ubcore_log_warn(
+					"primary eid: "EID_FMT".\n",
+					EID_ARGS(*(union ubcore_eid *)eid_raw),
+					EID_ARGS(*primary_eid));
+				return 0;
+			}
+		}
+	}
+
+	return -EINVAL;
+}
+
+int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
+{
+	int node_id, dev_id;
+	struct ubcore_topo_node *cur_node_info;
+	
 	if (!g_ubcore_topo_map) {
 		ubcore_log_info("ubcore topo map doesn't exist, eid is primary_eid.\n");
 		(void)memcpy(primary_eid, eid, EID_LEN);
