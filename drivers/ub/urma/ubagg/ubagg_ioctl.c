@@ -1305,7 +1305,11 @@ static int update_link_info(struct ubagg_topo_node *new_topo_info,
 						sizeof(struct ubagg_topo_link)) != 0) {
 					ubagg_log_err("link is not the same, new: ");
 					ubagg_log_err(
+<<<<<<< HEAD
 						"peer_node[%u]/peer_iodie[%u]/peer_port[%u], ",
+=======
+						"peer_node[%u]/peer_iodie[%u]/peer_port[%u], "
+>>>>>>> f1d57e6f24c5... urma: support uvs query chip_id
 						new_topo_info->links[iodie_id][port_id].peer_node,
 						new_topo_info->links[iodie_id][port_id].peer_iodie,
 						new_topo_info->links[iodie_id][port_id].peer_port);
@@ -1409,7 +1413,10 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 			ubagg_log_err("primary slave %d eid is invalid\n", i);
 			continue;
 		}
+<<<<<<< HEAD
 
+=======
+>>>>>>> f1d57e6f24c5... urma: support uvs query chip_id
 		dev = ubcore_get_device_by_eid(&arg->slave_eid[i].primary_eid,
 					       UBCORE_TRANSPORT_UB);
 		if (dev == NULL) {
@@ -1743,11 +1750,18 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 		/* print link table for this node */
 		for (iodie_idx = 0; iodie_idx < IODIE_NUM; iodie_idx++) {
 			for (port_idx = 0; port_idx < MAX_PORT_NUM; port_idx++) {
+<<<<<<< HEAD
 				ubagg_log_info("link[iodie_idx:%d][port_idx:%d] -> ",
 					iodie_idx,
 					port_idx);
 				ubagg_log_info(
 					"peer_node: %u, peer_iodie: %u, peer_port: %u\n",
+=======
+				ubagg_log_info("link[iodie_idx:%d][port_idx:%d] -> "
+					"peer_node: %u, peer_iodie: %u, peer_port: %u\n",
+					iodie_idx,
+					port_idx,
+>>>>>>> f1d57e6f24c5... urma: support uvs query chip_id
 					node->links[iodie_idx][port_idx].peer_node,
 					node->links[iodie_idx][port_idx].peer_iodie,
 					node->links[iodie_idx][port_idx].peer_port);
@@ -1767,6 +1781,7 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 					node->agg_devs[dev_idx].ues[iodie_idx].socket_id);
 
 				ubagg_log_info("------ primary_eid[%d]: " EID_FMT "\n", iodie_idx,
+<<<<<<< HEAD
 					EID_RAW_ARGS(
 					node->agg_devs[dev_idx].ues[iodie_idx].primary_eid));
 
@@ -1777,6 +1792,17 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 					node->agg_devs[dev_idx].ues[
 						iodie_idx].port_eid[port_idx]
 					));
+=======
+					EID_RAW_ARGS(
+						node->agg_devs[dev_idx].ues[iodie_idx].primary_eid));
+
+				for (port_idx = 0; port_idx < MAX_PORT_NUM; port_idx++) {
+					ubagg_log_info("-------- port_eid[%d][%d]: " EID_FMT "\n",
+						iodie_idx, port_idx,
+						EID_RAW_ARGS(
+						node->agg_devs[dev_idx].ues[iodie_idx].port_eid[port_idx]
+						));
+>>>>>>> f1d57e6f24c5... urma: support uvs query chip_id
 				}
 			}
 		}

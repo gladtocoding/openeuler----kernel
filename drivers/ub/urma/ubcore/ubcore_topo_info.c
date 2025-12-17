@@ -318,6 +318,11 @@ int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 	int node_id, dev_id;
 	struct ubcore_topo_node *cur_node_info;
 
+int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
+{
+	int node_id, dev_id;
+	struct ubcore_topo_node *cur_node_info;
+	
 	if (!g_ubcore_topo_map) {
 		ubcore_log_info("ubcore topo map doesn't exist, eid is primary_eid.\n");
 		(void)memcpy(primary_eid, eid, EID_LEN);
@@ -507,6 +512,18 @@ static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 			sizeof(union ubcore_eid));
 		(void)memcpy(&route_list->buf[num + iodie_id].dst,
 			dst_agg_dev->ues[iodie_id].primary_eid,
+			sizeof(union ubcore_eid));
+	}
+	if (has_link == false) {
+		ubcore_log_err("No links to dst eid.\n");
+		return -EINVAL;
+	}
+	for (iodie_id = 0; iodie_id < IODIE_NUM; iodie_id++) {
+		route_list->buf[num + iodie_id].flag.bs.ctp = 1;
+		route_list->buf[num + iodie_id].hops = 0;
+		(void)memcpy(&route_list->buf[num + iodie_id].src, src_agg_dev->ues[iodie_id].primary_eid,
+			sizeof(union ubcore_eid));
+		(void)memcpy(&route_list->buf[num + iodie_id].dst, dst_agg_dev->ues[iodie_id].primary_eid,
 			sizeof(union ubcore_eid));
 	}
 

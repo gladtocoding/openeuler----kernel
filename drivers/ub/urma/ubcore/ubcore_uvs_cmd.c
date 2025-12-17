@@ -215,7 +215,6 @@ static int ubcore_create_jetty_rsrc(struct ubcore_topo_map *topo_map)
 				ubcore_log_err("Failed to get eid index\n");
 				return ret;
 			}
-
 			ret = ubcore_call_cm_eid_ops(dev, &eid_info,
 						UBCORE_MGMT_EVENT_EID_ADD);
 			if (ret != 0) {
