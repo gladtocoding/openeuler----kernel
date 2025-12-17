@@ -1700,6 +1700,7 @@ static int ubagg_add_dev_by_uvs(struct ubagg_topo_map *topo_map)
 					EID_RAW_ARGS(agg_eid));
 			continue;
 		}
+<<<<<<< HEAD
 
 		master_dev_name = generate_master_dev_name();
 		if (master_dev_name == NULL) {
@@ -1708,6 +1709,15 @@ static int ubagg_add_dev_by_uvs(struct ubagg_topo_map *topo_map)
 		}
 <<<<<<< HEAD
 
+=======
+
+		master_dev_name = generate_master_dev_name();
+		if (master_dev_name == NULL) {
+			ubagg_log_err("generate master dev name failed\n");
+			return -1;
+		}
+
+>>>>>>> eca9e3dec585... urma: adapt to new topo info for ubcore/ubagg.
 		(void)snprintf(arg.master_dev_name, UBAGG_MAX_DEV_NAME_LEN, "%s",
 				master_dev_name);
 		fill_add_dev_cfg(&cur_node_info->agg_devs[dev_id], &arg);
@@ -1756,14 +1766,20 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 		for (iodie_idx = 0; iodie_idx < IODIE_NUM; iodie_idx++) {
 			for (port_idx = 0; port_idx < MAX_PORT_NUM; port_idx++) {
 <<<<<<< HEAD
+<<<<<<< HEAD
 				ubagg_log_info("link[iodie_idx:%d][port_idx:%d] -> ",
 					iodie_idx,
 					port_idx);
 				ubagg_log_info(
 					"peer_node: %u, peer_iodie: %u, peer_port: %u\n",
 =======
+=======
+>>>>>>> eb1046a8813b... urma: adapt to new topo info for ubcore/ubagg.
 				ubagg_log_info("link[iodie_idx:%d][port_idx:%d] -> ");
 				ubagg_log_info(
+=======
+				ubagg_log_info("link[iodie_idx:%d][port_idx:%d] -> "
+>>>>>>> eca9e3dec585... urma: adapt to new topo info for ubcore/ubagg.
 					"peer_node: %u, peer_iodie: %u, peer_port: %u\n",
 					iodie_idx,
 					port_idx,
@@ -1787,6 +1803,7 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 					node->agg_devs[dev_idx].ues[iodie_idx].socket_id);
 
 				ubagg_log_info("------ primary_eid[%d]: " EID_FMT "\n", iodie_idx,
+<<<<<<< HEAD
 					EID_RAW_ARGS(
 					node->agg_devs[dev_idx].ues[iodie_idx].primary_eid));
 
@@ -1797,6 +1814,17 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 					node->agg_devs[dev_idx].ues[
 						iodie_idx].port_eid[port_idx]
 					));
+=======
+					EID_RAW_ARGS(
+						node->agg_devs[dev_idx].ues[iodie_idx].primary_eid));
+
+				for (port_idx = 0; port_idx < MAX_PORT_NUM; port_idx++) {
+					ubagg_log_info("-------- port_eid[%d][%d]: " EID_FMT "\n",
+						iodie_idx, port_idx,
+						EID_RAW_ARGS(
+						node->agg_devs[dev_idx].ues[iodie_idx].port_eid[port_idx]
+						));
+>>>>>>> eca9e3dec585... urma: adapt to new topo info for ubcore/ubagg.
 				}
 			}
 		}

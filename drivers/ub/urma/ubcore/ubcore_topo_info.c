@@ -277,6 +277,7 @@ void ubcore_show_topo_map(struct ubcore_topo_map *topo_map)
 }
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 static int find_primary_eid_in_ues(struct ubcore_topo_agg_dev *agg_dev,
 								const char *eid_raw,
 								union ubcore_eid *primary_eid)
@@ -323,9 +324,16 @@ int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 	int node_id, dev_id;
 	struct ubcore_topo_node *cur_node_info;
 =======
+=======
+>>>>>>> eb1046a8813b... urma: adapt to new topo info for ubcore/ubagg.
 static int find_primary_eid_in_ues(struct ubcore_agg_dev *agg_dev,
 								const char *eid_raw,
 								union ubcore_eid *primary_eid)
+=======
+static int find_primary_eid_in_ues(struct ubcore_agg_dev *agg_dev, 
+								   const char *eid_raw, 
+								   union ubcore_eid *primary_eid)
+>>>>>>> eca9e3dec585... urma: adapt to new topo info for ubcore/ubagg.
 {
 	int iodie_id, port_id;
 
@@ -341,7 +349,11 @@ static int find_primary_eid_in_ues(struct ubcore_agg_dev *agg_dev,
 				EID_ARGS(*primary_eid));
 			return 0;
 		}
+<<<<<<< HEAD
 >>>>>>> e98ac008994f... urma: adapt to new topo info for ubcore/ubagg.
+=======
+<<<<<<< HEAD
+>>>>>>> eb1046a8813b... urma: adapt to new topo info for ubcore/ubagg.
 
 		for (port_id = 0; port_id < MAX_PORT_NUM; port_id++) {
 			if (is_eid_match(
@@ -366,6 +378,30 @@ static int find_primary_eid_in_ues(struct ubcore_agg_dev *agg_dev,
 	return -EINVAL;
 }
 
+=======
+		
+		for (port_id = 0; port_id < MAX_PORT_NUM; port_id++) {
+			if (is_eid_match(
+				agg_dev->ues[iodie_id].port_eid[port_id],
+				eid_raw)) {
+				(void)memcpy(
+					primary_eid,
+					agg_dev->ues[iodie_id].primary_eid,
+					EID_LEN);
+				ubcore_log_warn(
+					"find primary eid by port eid, port_eid: "EID_FMT", "
+					"primary eid: "EID_FMT".\n",
+					EID_ARGS(*(union ubcore_eid *)eid_raw),
+					EID_ARGS(*primary_eid));
+				return 0;
+			}
+		}
+	}
+	
+	return -EINVAL;
+}
+
+>>>>>>> eca9e3dec585... urma: adapt to new topo info for ubcore/ubagg.
 int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 {
 	int node_id, dev_id;
@@ -380,15 +416,24 @@ int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 	for (node_id = 0; node_id < g_ubcore_topo_map->node_num; node_id++) {
 		cur_node_info = g_ubcore_topo_map->topo_infos + node_id;
 		for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
+<<<<<<< HEAD
 			if (is_eid_match(cur_node_info->agg_devs[dev_id].agg_eid,
+=======
+			if (is_eid_match(cur_node_info->agg_devs[dev_id].agg_eid, 
+>>>>>>> eca9e3dec585... urma: adapt to new topo info for ubcore/ubagg.
 							(char *)eid->raw)) {
 				ubcore_log_err("input eid is bonding eid!\n");
 				return -EINVAL;
 			}
 
 			if (find_primary_eid_in_ues(
+<<<<<<< HEAD
 				&cur_node_info->agg_devs[dev_id],
 				(char *)eid->raw,
+=======
+				&cur_node_info->agg_devs[dev_id], 
+				(char *)eid->raw, 
+>>>>>>> eca9e3dec585... urma: adapt to new topo info for ubcore/ubagg.
 				primary_eid) == 0)
 				return 0;
 
