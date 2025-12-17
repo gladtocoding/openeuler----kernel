@@ -48,7 +48,7 @@ ubcore_create_topo_map_from_user(struct ubcore_topo_node *user_topo_infos,
 	int ret = 0;
 
 	if (!user_topo_infos || node_num <= 0 ||
-	    node_num > MAX_NODE_NUM) {
+		node_num > MAX_NODE_NUM) {
 		ubcore_log_err("Invalid param\n");
 		return NULL;
 	}
@@ -93,7 +93,7 @@ bool is_eid_valid(const char *eid)
 }
 
 static int find_cur_node_index(struct ubcore_topo_map *topo_map,
-			       uint32_t *node_index)
+				   uint32_t *node_index)
 {
 	int i;
 
@@ -421,6 +421,7 @@ int ubcore_get_primary_eid_by_agg_eid(union ubcore_eid *agg_eid,
 	return -EINVAL;
 }
 
+// 路由是什么粒度？---通过agg_eid定位dev，以primary eid对为单位进行路由
 static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 	union ubcore_eid *dst_v_eid, struct ubcore_route_list *route_list)
 {

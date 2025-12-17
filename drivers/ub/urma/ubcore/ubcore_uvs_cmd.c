@@ -70,7 +70,7 @@ static int ubcore_eidtbl_del_entry(struct ubcore_device *dev,
 		if (memcmp(dev->eid_table.eid_entries[i].eid.raw, eid->raw,
 			   UBCORE_EID_SIZE) == 0) {
 			(void)memset(&dev->eid_table.eid_entries[i], 0,
-				     sizeof(struct ubcore_eid_entry));
+					 sizeof(struct ubcore_eid_entry));
 			*eid_idx = i;
 			ubcore_log_info("dev:%s, del eid: %pI6c, idx: %u\n",
 					dev->dev_name, eid, i);
@@ -85,7 +85,7 @@ static int ubcore_eidtbl_del_entry(struct ubcore_device *dev,
 }
 
 static inline void ubcore_dispatch_eid_change(struct ubcore_device *dev,
-					      uint32_t eid_idx)
+						  uint32_t eid_idx)
 {
 	struct ubcore_event event;
 
@@ -97,8 +97,8 @@ static inline void ubcore_dispatch_eid_change(struct ubcore_device *dev,
 }
 
 static int ubcore_eidtbl_update_entry(struct ubcore_device *dev,
-				      union ubcore_eid *eid, uint32_t eid_idx,
-				      bool is_add, struct net *net)
+					  union ubcore_eid *eid, uint32_t eid_idx,
+					  bool is_add, struct net *net)
 {
 	if (dev->eid_table.eid_entries == NULL)
 		return -EINVAL;
@@ -111,7 +111,7 @@ static int ubcore_eidtbl_update_entry(struct ubcore_device *dev,
 		dev->eid_table.eid_entries[eid_idx].eid = *eid;
 	else
 		(void)memset(&dev->eid_table.eid_entries[eid_idx].eid, 0,
-			     sizeof(union ubcore_eid));
+				 sizeof(union ubcore_eid));
 	/* dispatch eid change for both eid add and remove */
 	ubcore_dispatch_eid_change(dev, eid_idx);
 
@@ -229,7 +229,7 @@ static int ubcore_create_jetty_rsrc(struct ubcore_topo_map *topo_map)
 }
 
 static int ubcore_cmd_set_topo(struct ubcore_global_file *file,
-			       struct ubcore_cmd_hdr *hdr)
+				   struct ubcore_cmd_hdr *hdr)
 {
 	struct ubcore_cmd_set_topo arg;
 	struct ubcore_topo_map *new_topo_map;
@@ -241,7 +241,7 @@ static int ubcore_cmd_set_topo(struct ubcore_global_file *file,
 		return ret;
 
 	if (arg.in.topo_info == NULL || arg.in.topo_num == 0 ||
-	    arg.in.topo_num > MAX_NODE_NUM) {
+		arg.in.topo_num > MAX_NODE_NUM) {
 		ubcore_log_err("Invalid set_topo_info param\n");
 		return -EINVAL;
 	}
@@ -298,7 +298,7 @@ static int ubcore_cmd_get_route_list(struct ubcore_global_file *file,
 }
 
 typedef int (*ubcore_uvs_global_cmd_handler)(struct ubcore_global_file *file,
-					     struct ubcore_cmd_hdr *hdr);
+						 struct ubcore_cmd_hdr *hdr);
 struct ubcore_uvs_global_cmd_func {
 	ubcore_uvs_global_cmd_handler func;
 	bool need_cap_verify;
@@ -314,15 +314,15 @@ int ubcore_uvs_global_cmd_parse(struct ubcore_global_file *file,
 	struct ubcore_cmd_hdr *hdr)
 {
 	if (hdr->command < UBCORE_CMD_SET_TOPO ||
-	    hdr->command >= UBCORE_CMD_GLOBAL_LAST ||
-	    g_ubcore_uvs_global_cmd_funcs[hdr->command].func == NULL) {
+		hdr->command >= UBCORE_CMD_GLOBAL_LAST ||
+		g_ubcore_uvs_global_cmd_funcs[hdr->command].func == NULL) {
 		ubcore_log_err("bad ubcore global command: %d.\n",
-			       (int)hdr->command);
+				   (int)hdr->command);
 		return -EINVAL;
 	}
 
 	if (g_ubcore_uvs_global_cmd_funcs[hdr->command].need_cap_verify &&
-	    !capable(CAP_NET_ADMIN)) {
+		!capable(CAP_NET_ADMIN)) {
 		ubcore_log_err(
 			"failed cap verify, ubcore global command: %d.\n",
 			(int)hdr->command);

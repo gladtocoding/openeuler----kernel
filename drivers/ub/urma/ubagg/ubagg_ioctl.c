@@ -55,9 +55,9 @@ static struct ubagg_ht_param g_ubagg_ht_params[] = {
 					sizeof(struct hlist_node),
 				sizeof(struct ubcore_jetty), sizeof(uint32_t) },
 	[UBAGG_HT_JFR_HT] = { UBAGG_BITMAP_SIZE,
-			      sizeof(struct ubagg_jfr_hash_node) -
-				      sizeof(struct hlist_node),
-			      sizeof(struct ubcore_jfr), sizeof(uint32_t) },
+				  sizeof(struct ubagg_jfr_hash_node) -
+					  sizeof(struct hlist_node),
+				  sizeof(struct ubcore_jfr), sizeof(uint32_t) },
 };
 
 static void ubagg_dev_release(struct kref *kref)
@@ -173,7 +173,7 @@ static bool ubagg_dev_exists(char *dev_name)
 
 	list_for_each_entry(dev, &g_ubagg_dev_list, list_node) {
 		if (strncmp(dev_name, dev->master_dev_name,
-			    UBAGG_MAX_DEV_NAME_LEN) == 0)
+				UBAGG_MAX_DEV_NAME_LEN) == 0)
 			return true;
 	}
 	return false;
@@ -186,7 +186,7 @@ static struct ubagg_device *ubagg_find_dev_by_name(char *dev_name)
 	spin_lock(&g_ubagg_dev_list_lock);
 	list_for_each_entry(dev, &g_ubagg_dev_list, list_node) {
 		if (strncmp(dev_name, dev->master_dev_name,
-			    UBAGG_MAX_DEV_NAME_LEN) == 0) {
+				UBAGG_MAX_DEV_NAME_LEN) == 0) {
 			spin_unlock(&g_ubagg_dev_list_lock);
 			return dev;
 		}
@@ -204,7 +204,7 @@ ubagg_find_dev_by_name_and_rmv_from_list(char *dev_name)
 	spin_lock_irqsave(&g_ubagg_dev_list_lock, flags);
 	list_for_each_entry(dev, &g_ubagg_dev_list, list_node) {
 		if (strncmp(dev_name, dev->master_dev_name,
-			    UBAGG_MAX_DEV_NAME_LEN) == 0) {
+				UBAGG_MAX_DEV_NAME_LEN) == 0) {
 			target = dev;
 			list_del(&dev->list_node);
 			ubagg_dev_ref_put(dev);
@@ -228,8 +228,8 @@ static bool get_slave_dev(char *dev_name, struct ubagg_slave_device *slave_dev)
 	slave_dev->slave_dev_num = ubagg_dev->slave_dev_num;
 	for (i = 0; i < ubagg_dev->slave_dev_num; i++)
 		(void)memcpy(slave_dev->slave_dev_name[i],
-			     ubagg_dev->slave_dev_name[i],
-			     UBAGG_MAX_DEV_NAME_LEN);
+				 ubagg_dev->slave_dev_name[i],
+				 UBAGG_MAX_DEV_NAME_LEN);
 	return true;
 }
 
@@ -272,13 +272,13 @@ static struct ubagg_topo_info_out *get_topo_info(void)
 	if (out == NULL)
 		return NULL;
 	(void)memcpy(out->topo_info, topo_map->topo_infos,
-		     sizeof(topo_map->topo_infos));
+			 sizeof(topo_map->topo_infos));
 	out->node_num = topo_map->node_num;
 	return out;
 }
 
 static int ubagg_get_topo_info(struct ubcore_device *dev,
-			       struct ubcore_user_ctl *user_ctl)
+				   struct ubcore_user_ctl *user_ctl)
 {
 	struct ubagg_topo_info_out *topo_info_out = NULL;
 	int ret;
@@ -286,7 +286,7 @@ static int ubagg_get_topo_info(struct ubcore_device *dev,
 	topo_info_out = get_topo_info();
 	if (!topo_info_out) {
 		ubagg_log_err("ubagg dev topo info does not exist:%s",
-			      dev->dev_name);
+				  dev->dev_name);
 		return -ENXIO;
 	}
 
@@ -311,7 +311,7 @@ static int ubagg_get_topo_info(struct ubcore_device *dev,
 }
 
 static int ubagg_get_jfr_id(struct ubcore_device *dev,
-			    struct ubcore_user_ctl *user_ctl)
+				struct ubcore_user_ctl *user_ctl)
 {
 	struct ubagg_device *ubagg_dev = to_ubagg_dev(dev);
 	uint32_t id;
@@ -332,7 +332,7 @@ static int ubagg_get_jfr_id(struct ubcore_device *dev,
 }
 
 static int ubagg_get_jetty_id(struct ubcore_device *dev,
-			      struct ubcore_user_ctl *user_ctl)
+				  struct ubcore_user_ctl *user_ctl)
 {
 	struct ubagg_device *ubagg_dev = to_ubagg_dev(dev);
 	uint32_t id;
@@ -353,7 +353,7 @@ static int ubagg_get_jetty_id(struct ubcore_device *dev,
 }
 
 static int ubagg_get_seg_info(struct ubcore_device *dev,
-			      struct ubcore_user_ctl *user_ctl)
+				  struct ubcore_user_ctl *user_ctl)
 {
 	struct ubagg_device *ubagg_dev = to_ubagg_dev(dev);
 	struct ubagg_hash_table *ubagg_seg_ht = NULL;
@@ -366,7 +366,7 @@ static int ubagg_get_seg_info(struct ubcore_device *dev,
 	}
 
 	if (user_ctl->in.addr != 0 &&
-	    user_ctl->in.len != sizeof(struct seg_info_req)) {
+		user_ctl->in.len != sizeof(struct seg_info_req)) {
 		ubagg_log_err("Invalid user in");
 		return -1;
 	}
@@ -382,7 +382,7 @@ static int ubagg_get_seg_info(struct ubcore_device *dev,
 		return -1;
 	}
 	memcpy((void *)user_ctl->out.addr, tmp_seg->ex_info.slaves,
-	       sizeof(tmp_seg->ex_info.slaves));
+		   sizeof(tmp_seg->ex_info.slaves));
 	spin_unlock(&ubagg_seg_ht->lock);
 	return 0;
 }
@@ -400,7 +400,7 @@ static int ubagg_get_jetty_info(struct ubcore_device *dev,
 	}
 
 	if (user_ctl->in.addr != 0 &&
-	    user_ctl->in.len != sizeof(struct jetty_info_req)) {
+		user_ctl->in.len != sizeof(struct jetty_info_req)) {
 		ubagg_log_err("Invalid user in");
 		return -1;
 	}
@@ -416,11 +416,11 @@ static int ubagg_get_jetty_info(struct ubcore_device *dev,
 		if (tmp_jfr == NULL) {
 			spin_unlock(&ht->lock);
 			ubagg_log_err("Failed to find jfr, jetty_id:%u.\n",
-				      req->jetty_id.id);
+					  req->jetty_id.id);
 			return -1;
 		}
 		memcpy((void *)user_ctl->out.addr, &tmp_jfr->ex_info,
-		       sizeof(tmp_jfr->ex_info));
+			   sizeof(tmp_jfr->ex_info));
 		spin_unlock(&ht->lock);
 	} else {
 		struct ubagg_jetty_hash_node *tmp_jetty = NULL;
@@ -432,11 +432,11 @@ static int ubagg_get_jetty_info(struct ubcore_device *dev,
 		if (tmp_jetty == NULL) {
 			spin_unlock(&ht->lock);
 			ubagg_log_err("Failed to find jetty, jetty_id:%u.\n",
-				      req->jetty_id.id);
+					  req->jetty_id.id);
 			return -1;
 		}
 		memcpy((void *)user_ctl->out.addr, &tmp_jetty->ex_info,
-		       sizeof(tmp_jetty->ex_info));
+			   sizeof(tmp_jetty->ex_info));
 		spin_unlock(&ht->lock);
 	}
 	return 0;
@@ -472,7 +472,7 @@ int ubagg_user_ctl(struct ubcore_device *dev, struct ubcore_user_ctl *user_ctl)
 		break;
 	default:
 		ubagg_log_err("unsupported ubagg userctl opcde:%u",
-			      user_ctl->in.opcode);
+				  user_ctl->in.opcode);
 		ret = -ENXIO;
 	}
 
@@ -489,7 +489,7 @@ int ubagg_config_device(struct ubcore_device *dev,
 
 static struct ubcore_ucontext *
 ubagg_alloc_ucontext(struct ubcore_device *dev, uint32_t eid_index,
-		     struct ubcore_udrv_priv *udrv_data)
+			 struct ubcore_udrv_priv *udrv_data)
 {
 	(void)dev;
 	(void)eid_index;
@@ -511,8 +511,8 @@ static int ubagg_query_device_attr(struct ubcore_device *dev,
 }
 
 struct ubcore_jfc *ubagg_create_jfc(struct ubcore_device *ub_dev,
-				    struct ubcore_jfc_cfg *cfg,
-				    struct ubcore_udata *udata)
+					struct ubcore_jfc_cfg *cfg,
+					struct ubcore_udata *udata)
 {
 	struct ubagg_device *ubagg_dev =
 		ubagg_container_of(ub_dev, struct ubagg_device, ub_dev);
@@ -520,7 +520,7 @@ struct ubcore_jfc *ubagg_create_jfc(struct ubcore_device *ub_dev,
 	int id;
 
 	if (ubagg_dev == NULL || ub_dev == NULL || cfg == NULL ||
-	    udata == NULL || udata->uctx == NULL)
+		udata == NULL || udata->uctx == NULL)
 		return NULL;
 
 	jfc = kzalloc(sizeof(struct ubagg_jfc), GFP_KERNEL);
@@ -542,7 +542,7 @@ struct ubcore_jfc *ubagg_create_jfc(struct ubcore_device *ub_dev,
 		(jfc->base.id + 1) % UBAGG_BITMAP_MAX_SIZE;
 	spin_unlock(&ubagg_dev->jfc_bitmap->lock);
 	ubagg_log_info("ubagg jfc created successfully, id: %u.\n",
-		       jfc->base.id);
+			   jfc->base.id);
 	return &jfc->base;
 }
 
@@ -565,8 +565,8 @@ int ubagg_destroy_jfc(struct ubcore_jfc *jfc)
 }
 
 struct ubcore_jfs *ubagg_create_jfs(struct ubcore_device *ub_dev,
-				    struct ubcore_jfs_cfg *cfg,
-				    struct ubcore_udata *udata)
+					struct ubcore_jfs_cfg *cfg,
+					struct ubcore_udata *udata)
 {
 	struct ubagg_device *ubagg_dev =
 		ubagg_container_of(ub_dev, struct ubagg_device, ub_dev);
@@ -574,7 +574,7 @@ struct ubcore_jfs *ubagg_create_jfs(struct ubcore_device *ub_dev,
 	int id;
 
 	if (ub_dev == NULL || cfg == NULL || udata == NULL ||
-	    udata->uctx == NULL)
+		udata->uctx == NULL)
 		return NULL;
 	spin_lock(&ubagg_dev->jfs_bitmap->lock);
 	id = ubagg_bitmap_alloc_idx_from_offset_nolock(
@@ -601,7 +601,7 @@ struct ubcore_jfs *ubagg_create_jfs(struct ubcore_device *ub_dev,
 	jfs->base.jfs_id.id = id;
 
 	ubagg_log_info("ubagg create jfs successfully, id: %u.\n",
-		       jfs->base.jfs_id.id);
+			   jfs->base.jfs_id.id);
 	return &jfs->base;
 }
 
@@ -623,8 +623,8 @@ int ubagg_destroy_jfs(struct ubcore_jfs *jfs)
 }
 
 struct ubcore_jfr *ubagg_create_jfr(struct ubcore_device *ub_dev,
-				    struct ubcore_jfr_cfg *cfg,
-				    struct ubcore_udata *udata)
+					struct ubcore_jfr_cfg *cfg,
+					struct ubcore_udata *udata)
 {
 	struct ubagg_device *ubagg_dev =
 		ubagg_container_of(ub_dev, struct ubagg_device, ub_dev);
@@ -635,7 +635,7 @@ struct ubcore_jfr *ubagg_create_jfr(struct ubcore_device *ub_dev,
 	int id;
 
 	if (ub_dev == NULL || cfg == NULL || udata == NULL ||
-	    udata->uctx == NULL || cfg->id >= UBAGG_BITMAP_MAX_SIZE)
+		udata->uctx == NULL || cfg->id >= UBAGG_BITMAP_MAX_SIZE)
 		return NULL;
 
 	id = cfg->id;
@@ -652,8 +652,8 @@ struct ubcore_jfr *ubagg_create_jfr(struct ubcore_device *ub_dev,
 		}
 		ubagg_dev->jfr_bitmap->alloc_idx =
 			(id + 1) % UBAGG_BITMAP_MAX_SIZE == 0 ?
-				      BITMAP_OFFSET :
-				      (id + 1) % UBAGG_BITMAP_MAX_SIZE;
+					  BITMAP_OFFSET :
+					  (id + 1) % UBAGG_BITMAP_MAX_SIZE;
 		spin_unlock(&ubagg_dev->jfr_bitmap->lock);
 	} else {
 		if (ubagg_bitmap_use_id(ubagg_dev->jfr_bitmap, id) != 0) {
@@ -678,8 +678,8 @@ struct ubcore_jfr *ubagg_create_jfr(struct ubcore_device *ub_dev,
 	jfr->token_id = id;
 
 	ret = copy_from_user(&jfr->ex_info,
-			     (void __user *)udata->udrv_data->in_addr,
-			     udata->udrv_data->in_len);
+				 (void __user *)udata->udrv_data->in_addr,
+				 udata->udrv_data->in_len);
 	if (ret != 0) {
 		ubagg_log_err("ubagg fail to copy from user, ret:%d.\n", ret);
 		goto FREE_JFR;
@@ -702,7 +702,7 @@ struct ubcore_jfr *ubagg_create_jfr(struct ubcore_device *ub_dev,
 	spin_unlock(&ubagg_jfr_ht->lock);
 
 	ubagg_log_info("ubagg create jfr_ctx successfully, id: %u.\n",
-		       jfr->base.jfr_id.id);
+			   jfr->base.jfr_id.id);
 	return &jfr->base;
 
 FREE_JFR:
@@ -746,7 +746,7 @@ struct ubcore_jetty *ubagg_create_jetty(struct ubcore_device *dev,
 	int id;
 
 	if (dev == NULL || cfg == NULL || udata == NULL ||
-	    cfg->id >= UBAGG_BITMAP_MAX_SIZE)
+		cfg->id >= UBAGG_BITMAP_MAX_SIZE)
 		return NULL;
 
 	id = cfg->id;
@@ -763,8 +763,8 @@ struct ubcore_jetty *ubagg_create_jetty(struct ubcore_device *dev,
 		}
 		ubagg_dev->jetty_bitmap->alloc_idx =
 			(id + 1) % UBAGG_BITMAP_MAX_SIZE == 0 ?
-				      BITMAP_OFFSET :
-				      (id + 1) % UBAGG_BITMAP_MAX_SIZE;
+					  BITMAP_OFFSET :
+					  (id + 1) % UBAGG_BITMAP_MAX_SIZE;
 		spin_unlock(&ubagg_dev->jetty_bitmap->lock);
 	} else {
 		if (ubagg_bitmap_use_id(ubagg_dev->jetty_bitmap, id) != 0) {
@@ -788,8 +788,8 @@ struct ubcore_jetty *ubagg_create_jetty(struct ubcore_device *dev,
 	jetty->base.jetty_id.id = id;
 	jetty->token_id = id;
 	ret = copy_from_user(&jetty->ex_info,
-			     (void __user *)udata->udrv_data->in_addr,
-			     udata->udrv_data->in_len);
+				 (void __user *)udata->udrv_data->in_addr,
+				 udata->udrv_data->in_len);
 	if (ret != 0) {
 		ubagg_log_err("ubagg fail to copy from user, ret:%d.\n", ret);
 		goto FREE_JETTY;
@@ -803,7 +803,7 @@ struct ubcore_jetty *ubagg_create_jetty(struct ubcore_device *dev,
 		ubagg_log_err("id:%u already exists.\n", id);
 		// should remove it
 		ubagg_hash_table_remove_nolock(ubagg_jetty_ht,
-					       &tmp_jetty->hnode);
+						   &tmp_jetty->hnode);
 		spin_unlock(&ubagg_jetty_ht->lock);
 		kfree(tmp_jetty);
 		goto FREE_ID;
@@ -813,7 +813,7 @@ struct ubcore_jetty *ubagg_create_jetty(struct ubcore_device *dev,
 	spin_unlock(&ubagg_jetty_ht->lock);
 
 	ubagg_log_info("ubagg create jetty_ctx successfully, jetty_id: %d\n",
-		       jetty->base.jetty_id.id);
+			   jetty->base.jetty_id.id);
 	return &jetty->base;
 
 FREE_JETTY:
@@ -846,7 +846,7 @@ int ubagg_destroy_jetty(struct ubcore_jetty *jetty)
 }
 
 int ubagg_query_device_status(struct ubcore_device *dev,
-			      struct ubcore_device_status *status)
+				  struct ubcore_device_status *status)
 {
 	int i;
 
@@ -1021,9 +1021,9 @@ static struct ubagg_device *ubagg_dev_create(struct ubagg_add_dev *arg)
 	int ret, i;
 
 	if (arg->in.slave_dev_num <= 0 ||
-	    arg->in.slave_dev_num > UBAGG_MAX_DEV_NUM) {
+		arg->in.slave_dev_num > UBAGG_MAX_DEV_NUM) {
 		ubagg_log_err("slave dev num is invalid, slave_dev_num:%d\n",
-			      arg->in.slave_dev_num);
+				  arg->in.slave_dev_num);
 		return NULL;
 	}
 
@@ -1034,16 +1034,16 @@ static struct ubagg_device *ubagg_dev_create(struct ubagg_add_dev *arg)
 
 	// init ubagg device
 	(void)memcpy(ubagg_dev->master_dev_name, arg->in.master_dev_name,
-		     UBAGG_MAX_DEV_NAME_LEN);
+			 UBAGG_MAX_DEV_NAME_LEN);
 	ubagg_dev->slave_dev_num = arg->in.slave_dev_num;
 	for (i = 0; i < arg->in.slave_dev_num; i++) {
 		(void)memcpy(ubagg_dev->slave_dev_name[i],
-			     arg->in.slave_dev_name[i], UBAGG_MAX_DEV_NAME_LEN);
+				 arg->in.slave_dev_name[i], UBAGG_MAX_DEV_NAME_LEN);
 	}
 
 	// init ubcore_device
 	(void)memcpy(ubagg_dev->ub_dev.dev_name, arg->in.master_dev_name,
-		     UBAGG_MAX_DEV_NAME_LEN);
+			 UBAGG_MAX_DEV_NAME_LEN);
 	ubagg_dev->ub_dev.ops = &g_ubagg_dev_ops;
 
 	ubagg_dev->ub_dev.attr.tp_maintainer = false;
@@ -1060,7 +1060,7 @@ static struct ubagg_device *ubagg_dev_create(struct ubagg_add_dev *arg)
 	ret = ubcore_register_device(&ubagg_dev->ub_dev);
 	if (ret != 0) {
 		ubagg_log_err("ubcore register device fail, name:%s\n",
-			      arg->in.master_dev_name);
+				  arg->in.master_dev_name);
 		free_ubagg_dev_bitmap(ubagg_dev);
 		ubagg_dev_ref_put(ubagg_dev);
 		return NULL;
@@ -1069,16 +1069,16 @@ static struct ubagg_device *ubagg_dev_create(struct ubagg_add_dev *arg)
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].eid_index = 0;
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].net = &init_net;
 	(void)memcpy(&ubagg_dev->ub_dev.eid_table.eid_entries[0].eid,
-		     &arg->in.eid, UBAGG_EID_SIZE);
+			 &arg->in.eid, UBAGG_EID_SIZE);
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].valid = true;
 
 	spin_lock_irqsave(&g_ubagg_dev_list_lock, flags);
 	list_for_each_entry(cur, &g_ubagg_dev_list, list_node) {
 		if (strncmp(cur->ub_dev.dev_name, arg->in.master_dev_name,
-			    UBAGG_MAX_DEV_NAME_LEN) == 0) {
+				UBAGG_MAX_DEV_NAME_LEN) == 0) {
 			spin_unlock_irqrestore(&g_ubagg_dev_list_lock, flags);
 			ubagg_log_err("ubagg dev: %s exists in list\n",
-				      arg->in.master_dev_name);
+					  arg->in.master_dev_name);
 			ubcore_unregister_device(&ubagg_dev->ub_dev);
 			free_ubagg_dev_bitmap(ubagg_dev);
 			ubagg_dev_ref_put(ubagg_dev);
@@ -1089,7 +1089,7 @@ static struct ubagg_device *ubagg_dev_create(struct ubagg_add_dev *arg)
 	spin_unlock_irqrestore(&g_ubagg_dev_list_lock, flags);
 	ubagg_dev_ref_get(ubagg_dev);
 	ubagg_log_info("ubagg dev: %s adds to list success\n",
-		       arg->in.master_dev_name);
+			   arg->in.master_dev_name);
 	return ubagg_dev;
 }
 
@@ -1102,7 +1102,7 @@ static void ubagg_dev_destroy(char *name)
 	spin_lock_irqsave(&g_ubagg_dev_list_lock, flags);
 	list_for_each_entry(dev, &g_ubagg_dev_list, list_node) {
 		if (strncmp(dev->ub_dev.dev_name, name,
-			    UBAGG_MAX_DEV_NAME_LEN) == 0) {
+				UBAGG_MAX_DEV_NAME_LEN) == 0) {
 			dev_exist = true;
 			list_del(&dev->list_node);
 			ubagg_dev_ref_put(dev);
@@ -1151,12 +1151,12 @@ static int add_dev(struct ubagg_cmd_hdr *hdr)
 
 	if (hdr->args_len != sizeof(struct ubagg_add_dev)) {
 		ubagg_log_err("add bond dev, hdr->args_len:%u is invalid\n",
-			      hdr->args_len);
+				  hdr->args_len);
 		return -EINVAL;
 	}
 
 	ret = copy_from_user(&arg, (void __user *)hdr->args_addr,
-			     hdr->args_len);
+				 hdr->args_len);
 	if (ret != 0) {
 		ubagg_log_err("copy_from_user fail.");
 		return ret;
@@ -1169,13 +1169,13 @@ static int add_dev(struct ubagg_cmd_hdr *hdr)
 
 	if (ubagg_dev_exists(arg.in.master_dev_name)) {
 		ubagg_log_err("ubagg dev already exist, name:%s\n",
-			      arg.in.master_dev_name);
+				  arg.in.master_dev_name);
 		return -EEXIST;
 	}
 	ubagg_dev = ubagg_dev_create(&arg);
 	if (ubagg_dev == NULL) {
 		ubagg_log_err("ubagg dev create fail, name:%s\n",
-			      arg.in.master_dev_name);
+				  arg.in.master_dev_name);
 		return -1;
 	}
 
@@ -1198,12 +1198,12 @@ static int rmv_dev(struct ubagg_cmd_hdr *hdr)
 
 	if (hdr->args_len != sizeof(struct ubagg_rmv_dev)) {
 		ubagg_log_err("rmv bond dev, hdr->args_len:%u is invalid\n",
-			      hdr->args_len);
+				  hdr->args_len);
 		return -EINVAL;
 	}
 
 	ret = copy_from_user(&arg, (void __user *)hdr->args_addr,
-			     hdr->args_len);
+				 hdr->args_len);
 	if (ret != 0) {
 		ubagg_log_err("copy_from_user fail.");
 		return ret;
@@ -1219,7 +1219,7 @@ static int rmv_dev(struct ubagg_cmd_hdr *hdr)
 		arg.in.master_dev_name);
 	if (ubagg_dev == NULL) {
 		ubagg_log_err("ubagg dev not exist, name:%s\n",
-			      arg.in.master_dev_name);
+				  arg.in.master_dev_name);
 		return -ENODEV;
 	}
 	ubagg_log_info("rmv ubagg dev from list success\n");
@@ -1249,7 +1249,7 @@ static bool is_eid_valid(const char *eid)
 }
 
 static int find_cur_node_index(struct ubagg_topo_map *topo_map,
-			       uint32_t *node_index)
+				   uint32_t *node_index)
 {
 	int i;
 
@@ -1363,7 +1363,11 @@ static bool has_add_dev_by_agg_eid(const char *agg_eid)
 }
 
 static void fill_add_dev_cfg(struct ubagg_topo_agg_dev *agg_dev,
+<<<<<<< HEAD
 			     struct ubagg_add_dev_by_uvs *arg)
+=======
+				 struct ubagg_add_dev_by_uvs *arg)
+>>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 {
 	int i, j, k;
 
@@ -1382,7 +1386,7 @@ static void fill_add_dev_cfg(struct ubagg_topo_agg_dev *agg_dev,
 
 static void
 set_ubagg_device_attr_by_ubcore_cap(struct ubcore_device *dev,
-				    struct ubcore_device_cap *dev_cap)
+					struct ubcore_device_cap *dev_cap)
 {
 	dev->attr.dev_cap = *dev_cap;
 }
@@ -1396,7 +1400,11 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 
 	// init ubagg device
 	(void)memcpy(ubagg_dev->master_dev_name, arg->master_dev_name,
+<<<<<<< HEAD
 		     UBAGG_MAX_DEV_NAME_LEN);
+=======
+			 UBAGG_MAX_DEV_NAME_LEN);
+>>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 	ubagg_log_info("master dev name: %s, eid : " EID_FMT "\n",
  	 	ubagg_dev->master_dev_name,
  	 	EID_ARGS(arg->agg_eid));
@@ -1407,7 +1415,7 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 		}
 	
 		dev = ubcore_get_device_by_eid(&arg->slave_eid[i].primary_eid,
-					       UBCORE_TRANSPORT_UB);
+						   UBCORE_TRANSPORT_UB);
 		if (dev == NULL) {
 			ubagg_log_err(
 				"primary slave %d dev not exist, eid: " EID_FMT
@@ -1417,10 +1425,10 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 		}
 		if (slave_dev_idx == 0)
 			set_ubagg_device_attr_by_ubcore_cap(&ubagg_dev->ub_dev,
-							    &dev->attr.dev_cap);
+								&dev->attr.dev_cap);
 
 		(void)memcpy(ubagg_dev->slave_dev_name[slave_dev_idx],
-			     dev->dev_name, UBAGG_MAX_DEV_NAME_LEN);
+				 dev->dev_name, UBAGG_MAX_DEV_NAME_LEN);
 		slave_dev_idx++;
 	}
 
@@ -1448,7 +1456,7 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 					&ubagg_dev->ub_dev, &dev->attr.dev_cap);
 
 			(void)memcpy(ubagg_dev->slave_dev_name[slave_dev_idx],
-				     dev->dev_name, UBAGG_MAX_DEV_NAME_LEN);
+					 dev->dev_name, UBAGG_MAX_DEV_NAME_LEN);
 			slave_dev_idx++;
 		}
 	}
@@ -1476,7 +1484,7 @@ static int init_ubagg_res(struct ubagg_device *ubagg_dev)
 
 	for (i = 0; i < UBAGG_HT_MAX; i++) {
 		ret = ubagg_hash_table_alloc(&ubagg_dev->ubagg_ht[i],
-					     &g_ubagg_ht_params[i]);
+						 &g_ubagg_ht_params[i]);
 		if (ret != 0) {
 			ubagg_log_err("Fail to init hash map:%d.\n", i);
 			goto FREE_HMAP;
@@ -1508,7 +1516,7 @@ static int init_ubagg_ubcore_dev(struct ubagg_device *ubagg_dev,
 	int ret = 0;
 
 	(void)memcpy(ubagg_dev->ub_dev.dev_name, arg->master_dev_name,
-		     UBAGG_MAX_DEV_NAME_LEN);
+			 UBAGG_MAX_DEV_NAME_LEN);
 	ubagg_dev->ub_dev.ops = &g_ubagg_dev_ops;
 	ubagg_dev->ub_dev.attr.tp_maintainer = false;
 	ubagg_dev->ub_dev.attr.dev_cap.max_eid_cnt = UBAGG_DEVICE_MAX_EID_CNT;
@@ -1516,7 +1524,7 @@ static int init_ubagg_ubcore_dev(struct ubagg_device *ubagg_dev,
 	ret = ubcore_register_device(&ubagg_dev->ub_dev);
 	if (ret != 0) {
 		ubagg_log_err("ubcore register device fail, name:%s\n",
-			      arg->master_dev_name);
+				  arg->master_dev_name);
 		free_ubagg_dev_bitmap(ubagg_dev);
 		ubagg_dev_ref_put(ubagg_dev);
 		return ret;
@@ -1525,7 +1533,11 @@ static int init_ubagg_ubcore_dev(struct ubagg_device *ubagg_dev,
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].eid_index = 0;
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].net = &init_net;
 	(void)memcpy(&ubagg_dev->ub_dev.eid_table.eid_entries[0].eid,
+<<<<<<< HEAD
 		     &arg->agg_eid, UBAGG_EID_SIZE);
+=======
+			 &arg->agg_eid, UBAGG_EID_SIZE);
+>>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].valid = true;
 
 	return 0;
@@ -1539,7 +1551,7 @@ static int add_dev_to_list(struct ubagg_device *ubagg_dev)
 	spin_lock_irqsave(&g_ubagg_dev_list_lock, flags);
 	list_for_each_entry(cur, &g_ubagg_dev_list, list_node) {
 		if (strncmp(cur->ub_dev.dev_name, ubagg_dev->ub_dev.dev_name,
-			    UBAGG_MAX_DEV_NAME_LEN) == 0) {
+				UBAGG_MAX_DEV_NAME_LEN) == 0) {
 			spin_unlock_irqrestore(&g_ubagg_dev_list_lock, flags);
 			ubcore_unregister_device(&ubagg_dev->ub_dev);
 			free_ubagg_dev_bitmap(ubagg_dev);
@@ -1561,7 +1573,7 @@ static void rmv_dev_from_list(struct ubagg_device *ubagg_dev)
 	spin_lock_irqsave(&g_ubagg_dev_list_lock, flags);
 	list_for_each_entry(cur, &g_ubagg_dev_list, list_node) {
 		if (strncmp(cur->ub_dev.dev_name, ubagg_dev->ub_dev.dev_name,
-			    UBAGG_MAX_DEV_NAME_LEN) == 0) {
+				UBAGG_MAX_DEV_NAME_LEN) == 0) {
 			list_del(&cur->list_node);
 			ubagg_dev_ref_put(ubagg_dev);
 			spin_unlock_irqrestore(&g_ubagg_dev_list_lock, flags);
@@ -1579,7 +1591,7 @@ static int add_dev_by_uvs(struct ubagg_add_dev_by_uvs *arg)
 
 	if (ubagg_dev_exists(arg->master_dev_name)) {
 		ubagg_log_err("ubagg dev already exist, name:%s\n",
-			      arg->master_dev_name);
+				  arg->master_dev_name);
 		return -EEXIST;
 	}
 
@@ -1590,25 +1602,25 @@ static int add_dev_by_uvs(struct ubagg_add_dev_by_uvs *arg)
 
 	if (init_ubagg_dev(ubagg_dev, arg) != 0) {
 		ubagg_log_err("init ubagg dev fail, name:%s\n",
-			      arg->master_dev_name);
+				  arg->master_dev_name);
 		goto PUT_DEV;
 	}
 
 	if (init_ubagg_res(ubagg_dev) != 0) {
 		ubagg_log_err("init ubagg res fail, name:%s\n",
-			      arg->master_dev_name);
+				  arg->master_dev_name);
 		goto PUT_DEV;
 	}
 
 	if (init_ubagg_ubcore_dev(ubagg_dev, arg) != 0) {
 		ubagg_log_err("init ubagg ubcore fail, name:%s\n",
-			      arg->master_dev_name);
+				  arg->master_dev_name);
 		goto UNINIT_UBAGG_RES;
 	}
 
 	if (add_dev_to_list(ubagg_dev) != 0) {
 		ubagg_log_err("add dev to list fail, name:%s\n",
-			      arg->master_dev_name);
+				  arg->master_dev_name);
 		goto UNINIT_UBCORE_DEV;
 	}
 
@@ -1656,13 +1668,17 @@ static void find_add_master_dev(const char *agg_eid, const char *name)
 	if (empty_index == -1) {
 		mutex_unlock(&g_name_eid_arr_lock);
 		ubagg_log_err("g_name_eid_arr is full, max dev num is %d",
-			      UBAGG_MAX_BONDING_DEV_NUM);
+				  UBAGG_MAX_BONDING_DEV_NUM);
 		return;
 	}
 	(void)memcpy(g_name_eid_arr[empty_index].agg_eid, agg_eid,
+<<<<<<< HEAD
 		     EID_LEN);
+=======
+			 EID_LEN);
+>>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 	(void)snprintf(g_name_eid_arr[empty_index].master_dev_name,
-		       UBAGG_MAX_DEV_NAME_LEN, "%s", name);
+			   UBAGG_MAX_DEV_NAME_LEN, "%s", name);
 	mutex_unlock(&g_name_eid_arr_lock);
 }
 
@@ -1704,6 +1720,10 @@ static int ubagg_add_dev_by_uvs(struct ubagg_topo_map *topo_map)
 		fill_add_dev_cfg(&cur_node_info->agg_devs[dev_id], &arg);
 
 		if (add_dev_by_uvs(&arg) != 0) {
+<<<<<<< HEAD
+=======
+			// TODO：是否需要释放前面加入的设备？
+>>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 			release_bond_device_id_with_name(master_dev_name);
 			kfree(master_dev_name);
 			ubagg_log_warn("add ubagg dev by uvs failed\n");
@@ -1796,13 +1816,13 @@ static int ubagg_set_topo_info(struct ubagg_cmd_hdr *hdr)
 	}
 
 	ret = copy_from_user(&arg, (void __user *)hdr->args_addr,
-			     hdr->args_len);
+				 hdr->args_len);
 	if (ret != 0) {
 		ubagg_log_err("copy_from_user fail.");
 		return ret;
 	}
 	if (arg.in.topo == NULL || arg.in.topo_num == 0 ||
-	    arg.in.topo_num > MAX_NODE_NUM) {
+		arg.in.topo_num > MAX_NODE_NUM) {
 		ubagg_log_err("Invalid set_topo_info param\n");
 		return -EINVAL;
 	}
@@ -1817,7 +1837,7 @@ static int ubagg_set_topo_info(struct ubagg_cmd_hdr *hdr)
 	} else {
 		// update topo_map
 		new_topo_map = create_ubagg_topo_map_from_user(arg.in.topo,
-							       arg.in.topo_num);
+								   arg.in.topo_num);
 		if (ubagg_update_topo_info(new_topo_map, topo_map) != 0) {
 			delete_ubagg_topo_map(new_topo_map);
 			ubagg_log_err("Failed to update topo info\n");
