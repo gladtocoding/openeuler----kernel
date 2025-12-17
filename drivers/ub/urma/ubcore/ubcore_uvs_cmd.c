@@ -187,7 +187,8 @@ static int ubcore_create_jetty_rsrc(struct ubcore_topo_map *topo_map)
 
 	for (dev_idx = 0; dev_idx < DEV_NUM; dev_idx++) {
 		for (die_idx = 0; die_idx < IODIE_NUM; die_idx++) {
-			if (!is_eid_valid(cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid))
+			if (!is_eid_valid(
+				cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid))
 				continue;
 
 			has_any_primary_eid = true;
@@ -198,9 +199,13 @@ static int ubcore_create_jetty_rsrc(struct ubcore_topo_map *topo_map)
 			dev = ubcore_get_device_by_eid(&eid_info.eid,
 								   UBCORE_TRANSPORT_UB);
 			if (dev == NULL) {
-				ubcore_log_err("primary dev not exist, node %d dev %d die %d, eid: " EID_FMT "\n",
-						cur_node_info->id, dev_idx, die_idx,
-						EID_RAW_ARGS(cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid));
+				ubcore_log_err(
+				"primary dev not exist, node %d dev %d die %d, eid: " EID_FMT
+				"\n",
+				cur_node_info->id, dev_idx, die_idx,
+				EID_RAW_ARGS(
+				cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid
+				));
 				return -1;
 			}
 
@@ -217,10 +222,12 @@ static int ubcore_create_jetty_rsrc(struct ubcore_topo_map *topo_map)
 				ubcore_log_err("Failed to call cm eid ops\n");
 				return ret;
 			}
-
-			ubcore_log_info("Created jetty rsrc: node %d dev %d primary die %d, eid: " EID_FMT ", idx: %d\n",
+			ubcore_log_info(
+				"Created jetty rsrc: node %d dev %d primary die %d, eid: " EID_FMT
+				", idx: %d\n",
 				cur_node_info->id, dev_idx, die_idx,
-				EID_RAW_ARGS(cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid),
+				EID_RAW_ARGS(
+				cur_node_info->agg_devs[dev_idx].ues[die_idx].primary_eid),
 				eid_info.eid_index);
 		}
 	}

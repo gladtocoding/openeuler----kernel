@@ -23,7 +23,11 @@ static inline bool ubcore_is_bonding_dev(struct ubcore_device *dev)
 }
 
 int ubcore_connect_exchange_udata_when_import_seg(struct ubcore_seg *seg,
+<<<<<<< HEAD
 						  struct ubcore_udata *udata, struct ubcore_device *dev);
+=======
+				struct ubcore_udata *udata, struct ubcore_device *dev);
+>>>>>>> d572341d8e65... urma: adapt to new topo info for ubcore/ubagg.
 
 int ubcore_connect_exchange_udata_when_import_jetty(
 	struct ubcore_tjetty_cfg *cfg, struct ubcore_udata *udata, bool is_jfr,

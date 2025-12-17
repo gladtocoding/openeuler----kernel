@@ -20,7 +20,11 @@
 #define DEV_NUM (128)
 
 struct ubagg_topo_ue {
+<<<<<<< HEAD
 	uint32_t chip_id;
+=======
+	uint32_t socket_id;
+>>>>>>> d572341d8e65... urma: adapt to new topo info for ubcore/ubagg.
 	char primary_eid[EID_LEN];
 	char port_eid[MAX_PORT_NUM][EID_LEN];
 };
