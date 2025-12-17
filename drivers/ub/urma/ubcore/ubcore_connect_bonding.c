@@ -124,6 +124,7 @@ static struct ubcore_device *ubcore_find_bonding_device(union ubcore_eid *eid)
 	}
 
 	for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
+<<<<<<< HEAD
 		if (!is_agg_dev_valid(&topo_info->agg_devs[dev_id]))
 			continue;
 
@@ -138,6 +139,20 @@ static struct ubcore_device *ubcore_find_bonding_device(union ubcore_eid *eid)
 			if (memcmp(eid,
 				(union ubcore_eid *)
 				topo_info->agg_devs[dev_id].ues[ue_id].primary_eid,
+=======
+		if (!is_agg_dev_valid(&topo_info->agg_devs[dev_id])) {
+			continue;
+		}
+
+		if (memcmp(eid, (union ubcore_eid *)topo_info->agg_devs[dev_id].agg_eid,
+			sizeof(union ubcore_eid)) == 0) {
+				is_found = true;
+				break;
+		}
+
+		for (ue_id = 0; ue_id < IODIE_NUM; ue_id++) {
+			if (memcmp(eid, (union ubcore_eid *)topo_info->agg_devs[dev_id].ues[ue_id].primary_eid,
+>>>>>>> 6ac9e93f18fa... urma: adapt to new topo info for ubcore/ubagg.
 				sizeof(union ubcore_eid)) == 0) {
 				is_found = true;
 				break;
@@ -282,7 +297,11 @@ static int send_jetty_info_resp(struct ubcore_device *dev, void *conn,
 }
 
 int ubcore_connect_exchange_udata_when_import_seg(struct ubcore_seg *seg,
+<<<<<<< HEAD
 				struct ubcore_udata *udata, struct ubcore_device *dev)
+=======
+						  struct ubcore_udata *udata, struct ubcore_device *dev)
+>>>>>>> 6ac9e93f18fa... urma: adapt to new topo info for ubcore/ubagg.
 {
 	struct ubcore_device *physical_dev = ubcore_find_physical_device(dev);
 	struct msg_seg_info_req req = { 0 };
