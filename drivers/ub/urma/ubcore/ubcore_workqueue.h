@@ -37,6 +37,7 @@ struct ubcore_front_back_work {
 };
 
 void ubcore_flush_workqueue(int queue_type);
+void ubcore_drain_workqueue(int queue_type);
 
 void ubcore_drain_workqueue(int queue_type);
 
