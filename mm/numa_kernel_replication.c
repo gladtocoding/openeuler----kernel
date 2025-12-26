@@ -625,6 +625,8 @@ static void replicate_pgtables(void)
 
 		init_mm.pgd_numa[nid] = node_desc[memory_nid].pgd;
 	}
+
+	init_mm.pgd = init_mm.pgd_numa[first_memory_node];
 }
 
 static void __init numa_replicate_kernel_text_disabled(void)
@@ -742,7 +744,7 @@ out:
 __setup("kernel_replication=", setup_kernel_replication);
 
 
-nodemask_t __ro_after_init replica_nodes = { { [0] = 1UL } };
+extern nodemask_t replica_nodes;
 
 /*
  * Let us pretend, that we have only single node fore replicas.

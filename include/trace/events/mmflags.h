@@ -51,7 +51,8 @@
 	gfpflag_string(__GFP_DIRECT_RECLAIM),	\
 	gfpflag_string(__GFP_KSWAPD_RECLAIM),	\
 	gfpflag_string(__GFP_ZEROTAGS),		\
-	gfpflag_string(__GFP_RELIABLE)
+	gfpflag_string(__GFP_RELIABLE),	\
+	gfpflag_string(__GFP_MAYDIE)
 
 #ifdef CONFIG_KASAN_HW_TAGS
 #define __def_gfpflag_names_kasan ,			\
@@ -96,6 +97,12 @@
 #define IF_HAVE_PG_POOL(_name)
 #endif
 
+#ifdef CONFIG_KERNEL_REPLICATION
+#define IF_HAVE_PG_REPLICATED(_name) ,{1UL << PG_##_name, __stringify(_name)}
+#else
+#define IF_HAVE_PG_REPLICATED(_name)
+#endif
+
 #ifdef CONFIG_ARCH_USES_PG_ARCH_X
 #define IF_HAVE_PG_ARCH_X(_name) ,{1UL << PG_##_name, __stringify(_name)}
 #else
@@ -132,6 +139,7 @@ IF_HAVE_PG_HWPOISON(hwpoison)						\
 IF_HAVE_PG_IDLE(idle)							\
 IF_HAVE_PG_IDLE(young)							\
 IF_HAVE_PG_POOL(pool)							\
+IF_HAVE_PG_REPLICATED(replicated)				\
 IF_HAVE_PG_ARCH_X(arch_2)						\
 IF_HAVE_PG_ARCH_X(arch_3)
 

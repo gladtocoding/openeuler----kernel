@@ -66,6 +66,7 @@
 #include <linux/coredump.h>
 #include <linux/time_namespace.h>
 #include <linux/user_events.h>
+#include <linux/numa_user_replication.h>
 
 #include <linux/uaccess.h>
 #include <asm/mmu_context.h>
@@ -275,6 +276,14 @@ static int __bprm_mm_init(struct linux_binprm *bprm)
 	vma->vm_start = vma->vm_end - PAGE_SIZE;
 	vm_flags_init(vma, VM_SOFTDIRTY | VM_STACK_FLAGS | VM_STACK_INCOMPLETE_SETUP);
 	vma->vm_page_prot = vm_get_page_prot(vma->vm_flags);
+
+#ifdef CONFIG_USER_REPLICATION
+	if (memcg_replication_enabled(mm)) {
+		__vm_flags_mod(vma, VM_REPLICA_INIT, VM_NONE);
+		if (vma_might_be_replicated(vma))
+			__vm_flags_mod(vma, VM_REPLICA_COMMIT, VM_NONE);
+	}
+#endif
 
 	err = insert_vm_struct(mm, vma);
 	if (err)
@@ -814,6 +823,15 @@ int setup_arg_pages(struct linux_binprm *bprm,
 		vm_flags &= ~VM_EXEC;
 	vm_flags |= mm->def_flags;
 	vm_flags |= VM_STACK_INCOMPLETE_SETUP;
+#ifdef CONFIG_USER_REPLICATION
+		if (memcg_replication_enabled(mm)) {
+			vm_flags |= VM_REPLICA_INIT;
+			if (vmflags_might_be_replicated(vm_flags))
+				vm_flags |= VM_REPLICA_COMMIT;
+			else
+				vm_flags &= ~VM_REPLICA_COMMIT;
+		}
+#endif
 
 	vma_iter_init(&vmi, mm, vma->vm_start);
 

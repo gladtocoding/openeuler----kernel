@@ -32,6 +32,7 @@
 #include <linux/sched/sysctl.h>
 #include <linux/userfaultfd_k.h>
 #include <linux/memory-tiers.h>
+#include <linux/numa_user_replication.h>
 #include <asm/cacheflush.h>
 #include <asm/mmu_context.h>
 #include <asm/tlbflush.h>
@@ -80,209 +81,234 @@ bool can_change_pte_writable(struct vm_area_struct *vma, unsigned long addr,
 	return pte_dirty(pte);
 }
 
-static long change_pte_range(struct mmu_gather *tlb,
-		struct vm_area_struct *vma, pmd_t *pmd, unsigned long addr,
-		unsigned long end, pgprot_t newprot, unsigned long cp_flags)
+static long change_pte_entry(struct mmu_gather *tlb,
+		struct vm_area_struct *vma, pte_t *pte, unsigned long addr,
+		pgprot_t newprot, unsigned long cp_flags)
 {
-	pte_t *pte, oldpte;
-	spinlock_t *ptl;
+	pte_t oldpte = ptep_get(pte);
 	long pages = 0;
 	int target_node = NUMA_NO_NODE;
 	bool prot_numa = cp_flags & MM_CP_PROT_NUMA;
 	bool uffd_wp = cp_flags & MM_CP_UFFD_WP;
 	bool uffd_wp_resolve = cp_flags & MM_CP_UFFD_WP_RESOLVE;
 
-	tlb_change_page_size(tlb, PAGE_SIZE);
-	pte = pte_offset_map_lock(vma->vm_mm, pmd, addr, &ptl);
-	if (!pte)
-		return -EAGAIN;
-
 	/* Get target node for single threaded private VMAs */
 	if (prot_numa && !(vma->vm_flags & VM_SHARED) &&
 	    atomic_read(&vma->vm_mm->mm_users) == 1)
 		target_node = numa_node_id();
 
+	if (pte_present(oldpte)) {
+		pte_t ptent;
+
+		/*
+		 * Avoid trapping faults against the zero or KSM
+		 * pages. See similar comment in change_huge_pmd.
+		 */
+		if (prot_numa) {
+			struct folio *folio;
+			int nid;
+			bool toptier;
+
+			/* Avoid TLB flush if possible */
+			if (pte_protnone(oldpte))
+				return pages;
+
+			folio = vm_normal_folio(vma, addr, oldpte);
+			if (!folio || folio_is_zone_device(folio) ||
+			    folio_test_ksm(folio))
+				return pages;
+
+			/* Skip fully replicated memory */
+			if (folio_test_replicated(folio))
+				return pages;
+
+			/* Also skip shared copy-on-write pages */
+			if (is_cow_mapping(vma->vm_flags) &&
+			    (folio_maybe_dma_pinned(folio) ||
+			     folio_likely_mapped_shared(folio)))
+				return pages;
+
+			/*
+			 * While migration can move some dirty pages,
+			 * it cannot move them all from MIGRATE_ASYNC
+			 * context.
+			 */
+			if (folio_is_file_lru(folio) &&
+			    folio_test_dirty(folio))
+				return pages;
+
+			/*
+			 * Don't mess with PTEs if page is already on the node
+			 * a single-threaded process is running on.
+			 */
+			nid = folio_nid(folio);
+			if (target_node == nid)
+				return pages;
+			toptier = node_is_toptier(nid);
+
+			/*
+			 * Skip scanning top tier node if normal numa
+			 * balancing is disabled
+			 */
+			if (!(sysctl_numa_balancing_mode & NUMA_BALANCING_NORMAL) &&
+			    toptier)
+				return pages;
+			if (folio_use_access_time(folio))
+				folio_xchg_access_time(folio,
+					jiffies_to_msecs(jiffies));
+		}
+
+		oldpte = ptep_modify_prot_start(vma, addr, pte);
+		ptent = pte_modify(oldpte, newprot);
+
+		if (uffd_wp)
+			ptent = pte_mkuffd_wp(ptent);
+		else if (uffd_wp_resolve)
+			ptent = pte_clear_uffd_wp(ptent);
+
+		/*
+		 * In some writable, shared mappings, we might want
+		 * to catch actual write access -- see
+		 * vma_wants_writenotify().
+		 *
+		 * In all writable, private mappings, we have to
+		 * properly handle COW.
+		 *
+		 * In both cases, we can sometimes still change PTEs
+		 * writable and avoid the write-fault handler, for
+		 * example, if a PTE is already dirty and no other
+		 * COW or special handling is required.
+		 */
+		if ((cp_flags & MM_CP_TRY_CHANGE_WRITABLE) &&
+		    !pte_write(ptent) &&
+		    can_change_pte_writable(vma, addr, ptent))
+			ptent = pte_mkwrite(ptent, vma);
+
+		ptep_modify_prot_commit(vma, addr, pte, oldpte, ptent);
+		if (pte_needs_flush(oldpte, ptent))
+			tlb_flush_pte_range(tlb, addr, PAGE_SIZE);
+		pages++;
+	} else if (is_swap_pte(oldpte)) {
+		swp_entry_t entry = pte_to_swp_entry(oldpte);
+		pte_t newpte;
+
+		if (is_writable_migration_entry(entry)) {
+			struct folio *folio = pfn_swap_entry_folio(entry);
+
+			/*
+			 * A protection check is difficult so
+			 * just be safe and disable write
+			 */
+			if (folio_test_anon(folio))
+				entry = make_readable_exclusive_migration_entry(
+						     swp_offset(entry));
+			else
+				entry = make_readable_migration_entry(swp_offset(entry));
+			newpte = swp_entry_to_pte(entry);
+			if (pte_swp_soft_dirty(oldpte))
+				newpte = pte_swp_mksoft_dirty(newpte);
+		} else if (is_writable_device_private_entry(entry)) {
+			/*
+			 * We do not preserve soft-dirtiness. See
+			 * copy_nonpresent_pte() for explanation.
+			 */
+			entry = make_readable_device_private_entry(
+						swp_offset(entry));
+			newpte = swp_entry_to_pte(entry);
+			if (pte_swp_uffd_wp(oldpte))
+				newpte = pte_swp_mkuffd_wp(newpte);
+		} else if (is_writable_device_exclusive_entry(entry)) {
+			entry = make_readable_device_exclusive_entry(
+						swp_offset(entry));
+			newpte = swp_entry_to_pte(entry);
+			if (pte_swp_soft_dirty(oldpte))
+				newpte = pte_swp_mksoft_dirty(newpte);
+			if (pte_swp_uffd_wp(oldpte))
+				newpte = pte_swp_mkuffd_wp(newpte);
+		} else if (is_pte_marker_entry(entry)) {
+			/*
+			 * Ignore error swap entries unconditionally,
+			 * because any access should sigbus anyway.
+			 */
+			if (is_poisoned_swp_entry(entry))
+				return pages;
+			/*
+			 * If this is uffd-wp pte marker and we'd like
+			 * to unprotect it, drop it; the next page
+			 * fault will trigger without uffd trapping.
+			 */
+			if (uffd_wp_resolve) {
+				pte_clear(vma->vm_mm, addr, pte);
+				pages++;
+			}
+			return pages;
+		} else {
+			newpte = oldpte;
+		}
+
+		if (uffd_wp)
+			newpte = pte_swp_mkuffd_wp(newpte);
+		else if (uffd_wp_resolve)
+			newpte = pte_swp_clear_uffd_wp(newpte);
+
+		if (!pte_same(oldpte, newpte)) {
+			set_pte_at(vma->vm_mm, addr, pte, newpte);
+			pages++;
+		}
+	} else {
+		/* It must be an none page, or what else?.. */
+		WARN_ON_ONCE(!pte_none(oldpte));
+
+		/*
+		 * Nobody plays with any none ptes besides
+		 * userfaultfd when applying the protections.
+		 */
+		if (likely(!uffd_wp))
+			return pages;
+
+		if (userfaultfd_wp_use_markers(vma)) {
+			/*
+			 * For file-backed mem, we need to be able to
+			 * wr-protect a none pte, because even if the
+			 * pte is none, the page/swap cache could
+			 * exist.  Doing that by install a marker.
+			 */
+			set_pte_at(vma->vm_mm, addr, pte,
+				   make_pte_marker(PTE_MARKER_UFFD_WP));
+			pages++;
+		}
+	}
+
+	return pages;
+}
+
+static long change_pte_range(struct mmu_gather *tlb,
+		struct vm_area_struct *vma, pmd_t *pmd, unsigned long addr,
+		unsigned long end, pgprot_t newprot, unsigned long cp_flags)
+{
+	pte_t *pte;
+	spinlock_t *ptl;
+	long pages = 0;
+
+	tlb_change_page_size(tlb, PAGE_SIZE);
+	pte = pte_offset_map_lock(vma->vm_mm, pmd, addr, &ptl);
+	if (!pte)
+		return -EAGAIN;
+
 	flush_tlb_batched_pending(vma->vm_mm);
 	arch_enter_lazy_mmu_mode();
 	do {
-		oldpte = ptep_get(pte);
-		if (pte_present(oldpte)) {
-			pte_t ptent;
-
-			/*
-			 * Avoid trapping faults against the zero or KSM
-			 * pages. See similar comment in change_huge_pmd.
-			 */
-			if (prot_numa) {
-				struct folio *folio;
-				int nid;
-				bool toptier;
-
-				/* Avoid TLB flush if possible */
-				if (pte_protnone(oldpte))
-					continue;
-
-				folio = vm_normal_folio(vma, addr, oldpte);
-				if (!folio || folio_is_zone_device(folio) ||
-				    folio_test_ksm(folio))
-					continue;
-
-				/* Also skip shared copy-on-write pages */
-				if (is_cow_mapping(vma->vm_flags) &&
-				    (folio_maybe_dma_pinned(folio) ||
-				     folio_likely_mapped_shared(folio)))
-					continue;
-
-				/*
-				 * While migration can move some dirty pages,
-				 * it cannot move them all from MIGRATE_ASYNC
-				 * context.
-				 */
-				if (folio_is_file_lru(folio) &&
-				    folio_test_dirty(folio))
-					continue;
-
-				/*
-				 * Don't mess with PTEs if page is already on the node
-				 * a single-threaded process is running on.
-				 */
-				nid = folio_nid(folio);
-				if (target_node == nid)
-					continue;
-				toptier = node_is_toptier(nid);
-
-				/*
-				 * Skip scanning top tier node if normal numa
-				 * balancing is disabled
-				 */
-				if (!(sysctl_numa_balancing_mode & NUMA_BALANCING_NORMAL) &&
-				    toptier)
-					continue;
-				if (folio_use_access_time(folio))
-					folio_xchg_access_time(folio,
-						jiffies_to_msecs(jiffies));
-			}
-
-			oldpte = ptep_modify_prot_start(vma, addr, pte);
-			ptent = pte_modify(oldpte, newprot);
-
-			if (uffd_wp)
-				ptent = pte_mkuffd_wp(ptent);
-			else if (uffd_wp_resolve)
-				ptent = pte_clear_uffd_wp(ptent);
-
-			/*
-			 * In some writable, shared mappings, we might want
-			 * to catch actual write access -- see
-			 * vma_wants_writenotify().
-			 *
-			 * In all writable, private mappings, we have to
-			 * properly handle COW.
-			 *
-			 * In both cases, we can sometimes still change PTEs
-			 * writable and avoid the write-fault handler, for
-			 * example, if a PTE is already dirty and no other
-			 * COW or special handling is required.
-			 */
-			if ((cp_flags & MM_CP_TRY_CHANGE_WRITABLE) &&
-			    !pte_write(ptent) &&
-			    can_change_pte_writable(vma, addr, ptent))
-				ptent = pte_mkwrite(ptent, vma);
-
-			ptep_modify_prot_commit(vma, addr, pte, oldpte, ptent);
-			if (pte_needs_flush(oldpte, ptent))
-				tlb_flush_pte_range(tlb, addr, PAGE_SIZE);
-			pages++;
-		} else if (is_swap_pte(oldpte)) {
-			swp_entry_t entry = pte_to_swp_entry(oldpte);
-			pte_t newpte;
-
-			if (is_writable_migration_entry(entry)) {
-				struct folio *folio = pfn_swap_entry_folio(entry);
-
-				/*
-				 * A protection check is difficult so
-				 * just be safe and disable write
-				 */
-				if (folio_test_anon(folio))
-					entry = make_readable_exclusive_migration_entry(
-							     swp_offset(entry));
-				else
-					entry = make_readable_migration_entry(swp_offset(entry));
-				newpte = swp_entry_to_pte(entry);
-				if (pte_swp_soft_dirty(oldpte))
-					newpte = pte_swp_mksoft_dirty(newpte);
-			} else if (is_writable_device_private_entry(entry)) {
-				/*
-				 * We do not preserve soft-dirtiness. See
-				 * copy_nonpresent_pte() for explanation.
-				 */
-				entry = make_readable_device_private_entry(
-							swp_offset(entry));
-				newpte = swp_entry_to_pte(entry);
-				if (pte_swp_uffd_wp(oldpte))
-					newpte = pte_swp_mkuffd_wp(newpte);
-			} else if (is_writable_device_exclusive_entry(entry)) {
-				entry = make_readable_device_exclusive_entry(
-							swp_offset(entry));
-				newpte = swp_entry_to_pte(entry);
-				if (pte_swp_soft_dirty(oldpte))
-					newpte = pte_swp_mksoft_dirty(newpte);
-				if (pte_swp_uffd_wp(oldpte))
-					newpte = pte_swp_mkuffd_wp(newpte);
-			} else if (is_pte_marker_entry(entry)) {
-				/*
-				 * Ignore error swap entries unconditionally,
-				 * because any access should sigbus anyway.
-				 */
-				if (is_poisoned_swp_entry(entry))
-					continue;
-				/*
-				 * If this is uffd-wp pte marker and we'd like
-				 * to unprotect it, drop it; the next page
-				 * fault will trigger without uffd trapping.
-				 */
-				if (uffd_wp_resolve) {
-					pte_clear(vma->vm_mm, addr, pte);
-					pages++;
-				}
-				continue;
-			} else {
-				newpte = oldpte;
-			}
-
-			if (uffd_wp)
-				newpte = pte_swp_mkuffd_wp(newpte);
-			else if (uffd_wp_resolve)
-				newpte = pte_swp_clear_uffd_wp(newpte);
-
-			if (!pte_same(oldpte, newpte)) {
-				set_pte_at(vma->vm_mm, addr, pte, newpte);
-				pages++;
-			}
-		} else {
-			/* It must be an none page, or what else?.. */
-			WARN_ON_ONCE(!pte_none(oldpte));
-
-			/*
-			 * Nobody plays with any none ptes besides
-			 * userfaultfd when applying the protections.
-			 */
-			if (likely(!uffd_wp))
-				continue;
-
-			if (userfaultfd_wp_use_markers(vma)) {
-				/*
-				 * For file-backed mem, we need to be able to
-				 * wr-protect a none pte, because even if the
-				 * pte is none, the page/swap cache could
-				 * exist.  Doing that by install a marker.
-				 */
-				set_pte_at(vma->vm_mm, addr, pte,
-					   make_pte_marker(PTE_MARKER_UFFD_WP));
-				pages++;
+		pages += change_pte_entry(tlb, vma, pte, addr, newprot, cp_flags);
+#ifdef CONFIG_USER_REPLICATION
+		if (numa_pgtable_replicated(pte)) {
+			unsigned long offset;
+			struct ptdesc *curr;
+			pte_t *curr_pte;
+			for_each_pgtable_replica(curr, curr_pte, pte, offset) {
+				change_pte_entry(tlb, vma, curr_pte, addr, newprot, cp_flags);
 			}
 		}
+#endif
 	} while (pte++, addr += PAGE_SIZE, addr != end);
 	arch_leave_lazy_mmu_mode();
 	pte_unmap_unlock(pte - 1, ptl);
@@ -492,7 +518,7 @@ static long change_protection_range(struct mmu_gather *tlb,
 	long pages = 0, ret;
 
 	BUG_ON(addr >= end);
-	pgd = pgd_offset(mm, addr);
+	pgd = pgd_offset_pgd(this_node_pgd(mm), addr);
 	tlb_start_vma(tlb, vma);
 	do {
 		next = pgd_addr_end(addr, end);
@@ -627,6 +653,13 @@ mprotect_fixup(struct vma_iterator *vmi, struct mmu_gather *tlb,
 		}
 	}
 
+#ifdef CONFIG_USER_REPLICATION
+	if (!(newflags & VM_REPLICA_COMMIT) && vma_has_replicas(vma)) {
+		if ((error = phys_deduplicate(vma, start, end - start, true)))
+			goto fail;
+	}
+#endif
+
 	/*
 	 * First try to merge with previous and/or next vma.
 	 */
@@ -698,6 +731,7 @@ static int do_mprotect_pkey(unsigned long start, size_t len,
 	const int grows = prot & (PROT_GROWSDOWN|PROT_GROWSUP);
 	const bool rier = (current->personality & READ_IMPLIES_EXEC) &&
 				(prot & PROT_READ);
+	bool arch_invalid_prot;
 	struct mmu_gather tlb;
 	struct vma_iterator vmi;
 
@@ -715,7 +749,11 @@ static int do_mprotect_pkey(unsigned long start, size_t len,
 	end = start + len;
 	if (end <= start)
 		return -ENOMEM;
-	if (!arch_validate_prot(prot, start))
+	arch_invalid_prot = !arch_validate_prot(prot, start);
+#ifdef CONFIG_USER_REPLICATION
+	arch_invalid_prot = arch_invalid_prot && (prot != PROT_REPLICA);
+#endif
+	if (arch_invalid_prot)
 		return -EINVAL;
 
 	reqprot = prot;
@@ -736,6 +774,22 @@ static int do_mprotect_pkey(unsigned long start, size_t len,
 	error = -ENOMEM;
 	if (!vma)
 		goto out;
+
+#ifdef CONFIG_USER_REPLICATION
+	if (prot == PROT_REPLICA) {
+		error = -EINVAL;
+		if (!vma_might_be_replicated(vma))
+			goto out;
+
+		if (!vma_has_replicas(vma))
+			vm_flags_set(vma, VM_REPLICA_COMMIT);
+		error = phys_duplicate(vma, start, len);
+		if (error)
+			pr_info("Failed to replicate memory -- start:%zx; len:%zx PID: %d NAME: %s\n",
+				 start, len, current->pid, current->comm);
+		goto out;
+	}
+#endif
 
 	if (unlikely(grows & PROT_GROWSDOWN)) {
 		if (vma->vm_start >= end)
@@ -786,6 +840,17 @@ static int do_mprotect_pkey(unsigned long start, size_t len,
 		new_vma_pkey = arch_override_mprotect_pkey(vma, prot, pkey);
 		newflags = calc_vm_prot_bits(prot, new_vma_pkey);
 		newflags |= (vma->vm_flags & ~mask_off_old_flags);
+
+#ifdef CONFIG_USER_REPLICATION
+		if (vma->vm_mm && memcg_replication_enabled(vma->vm_mm)) {
+			WARN_ON_ONCE(!numa_is_vma_replicant(vma));
+			newflags |= VM_REPLICA_INIT;
+			if (vmflags_might_be_replicated(newflags))
+				newflags |= VM_REPLICA_COMMIT;
+			else
+				newflags &= ~VM_REPLICA_COMMIT;
+		}
+#endif
 
 		/* newflags >> 4 shift VM_MAY% in place of VM_% */
 		if ((newflags & ~(newflags >> 4)) & VM_ACCESS_FLAGS) {

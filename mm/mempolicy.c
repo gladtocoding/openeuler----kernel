@@ -540,6 +540,11 @@ static int queue_folios_pte_range(pmd_t *pmd, unsigned long addr,
 			continue;
 		if (!queue_folio_required(folio, qp))
 			continue;
+		/*
+	 	 * If vma contains replicated memory, we are not going to move these pages.
+	 	 */
+		if (folio_test_replicated(folio))
+			continue;
 		if (flags & (MPOL_MF_MOVE | MPOL_MF_MOVE_ALL)) {
 			/*
 			 * MPOL_MF_STRICT must be specified if we get here.

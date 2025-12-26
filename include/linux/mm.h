@@ -336,12 +336,16 @@ extern unsigned int kobjsize(const void *objp);
 #define VM_HIGH_ARCH_BIT_3	35	/* bit only usable on 64-bit architectures */
 #define VM_HIGH_ARCH_BIT_4	36	/* bit only usable on 64-bit architectures */
 #define VM_HIGH_ARCH_BIT_5	37	/* bit only usable on 64-bit architectures */
+#define VM_HIGH_ARCH_BIT_6	39	/* bit only usable on 64-bit architectures */
+#define VM_HIGH_ARCH_BIT_7	40	/* bit only usable on 64-bit architectures */
 #define VM_HIGH_ARCH_0	BIT(VM_HIGH_ARCH_BIT_0)
 #define VM_HIGH_ARCH_1	BIT(VM_HIGH_ARCH_BIT_1)
 #define VM_HIGH_ARCH_2	BIT(VM_HIGH_ARCH_BIT_2)
 #define VM_HIGH_ARCH_3	BIT(VM_HIGH_ARCH_BIT_3)
 #define VM_HIGH_ARCH_4	BIT(VM_HIGH_ARCH_BIT_4)
 #define VM_HIGH_ARCH_5	BIT(VM_HIGH_ARCH_BIT_5)
+#define VM_HIGH_ARCH_6	BIT(VM_HIGH_ARCH_BIT_6)
+#define VM_HIGH_ARCH_7	BIT(VM_HIGH_ARCH_BIT_7)
 #endif /* CONFIG_ARCH_USES_HIGH_VMA_FLAGS */
 
 #ifdef CONFIG_ARCH_HAS_PKEYS
@@ -371,6 +375,21 @@ extern unsigned int kobjsize(const void *objp);
 #else
 # define VM_SHADOW_STACK	VM_NONE
 #endif
+
+#ifdef CONFIG_USER_REPLICATION
+/*
+ * Page tables for this vma will be replicated during page faults
+ */
+# define VM_REPLICA_INIT	VM_HIGH_ARCH_6
+/*
+ * Phys memory of this vma migth has replicas
+ * due to mprotect call or numa_balancer replication.
+ * Also, this flag is used by numa balancer as a hint, that this memory should
+ * be replicated. Obviously, that if this flag is set,
+ * VM_REPLICA_INIT also must be set.
+ */
+# define VM_REPLICA_COMMIT	VM_HIGH_ARCH_7
+#endif /* CONFIG_USER_REPLICATION */
 
 #if defined(CONFIG_X86)
 # define VM_PAT		VM_ARCH_1	/* PAT reserves whole VMA at once (x86) */
@@ -517,6 +536,20 @@ static inline bool fault_flag_allow_retry_first(enum fault_flag flags)
 	{ FAULT_FLAG_INTERRUPTIBLE,	"INTERRUPTIBLE" }, \
 	{ FAULT_FLAG_VMA_LOCK,		"VMA_LOCK" }
 
+typedef enum {
+	/* Switch to default handling */
+	REPLICA_NONE,
+	/*
+	 * User replication stops here,
+	 * already replicated levels need propagation
+	 */
+	REPLICA_PROPAGATE,
+	/* Keep replicating page tables */
+	REPLICA_KEEP,
+	/* Failed to replicate page table level */
+	REPLICA_FAIL,
+} replica_action_t;
+
 /*
  * vm_fault is filled by the pagefault handler and passed to the vma's
  * ->fault function. The vma's ->fault is responsible for returning a bitmask
@@ -571,9 +604,16 @@ struct vm_fault {
 					 * page table to avoid allocation from
 					 * atomic context.
 					 */
-	KABI_RESERVE(1)
-	KABI_RESERVE(2)
-	KABI_RESERVE(3)
+
+	KABI_EXTEND(unsigned long left_replicant)	/* Closest vmas that require replicated tables */
+	KABI_EXTEND(unsigned long right_replicant)
+	KABI_EXTEND(p4d_t *p4d)
+	KABI_EXTEND(pgd_t *pgd)
+	KABI_EXTEND(bool pte_replicated :1)
+	KABI_EXTEND(bool pmd_replicated :1)
+	KABI_EXTEND(bool pud_replicated :1)
+	KABI_EXTEND(bool p4d_replicated :1)
+	KABI_EXTEND(replica_action_t replica_action) /* last action performed with page table */
 };
 
 /*
@@ -3023,6 +3063,7 @@ static inline struct ptdesc *pagetable_alloc(gfp_t gfp, unsigned int order)
 	return page_ptdesc(page);
 }
 
+#ifdef CONFIG_KERNEL_REPLICATION
 static inline struct ptdesc *pagetable_alloc_node(int nid, gfp_t gfp,
 						  unsigned int order)
 {
@@ -3030,6 +3071,7 @@ static inline struct ptdesc *pagetable_alloc_node(int nid, gfp_t gfp,
 
 	return page_ptdesc(page);
 }
+#endif
 
 /**
  * pagetable_free - Free pagetables
@@ -3051,15 +3093,40 @@ void __init ptlock_cache_init(void);
 bool ptlock_alloc(struct ptdesc *ptdesc);
 void ptlock_free(struct ptdesc *ptdesc);
 
+#ifdef CONFIG_KERNEL_REPLICATION
+static inline spinlock_t *ptlock_ptr(struct ptdesc *ptdesc)
+{
+	return ptdesc->master_table->ptl;
+}
+#else
 static inline spinlock_t *ptlock_ptr(struct ptdesc *ptdesc)
 {
 	return ptdesc->ptl;
 }
+#endif
+
 #else /* ALLOC_SPLIT_PTLOCKS */
 static inline void ptlock_cache_init(void)
 {
 }
 
+#ifdef CONFIG_KERNEL_REPLICATION
+static inline bool ptlock_alloc(struct ptdesc *ptdesc)
+{
+	ptdesc->master_table = ptdesc;
+	return true;
+}
+
+static inline void ptlock_free(struct ptdesc *ptdesc)
+{
+	ptdesc->master_table = NULL;
+}
+
+static inline spinlock_t *ptlock_ptr(struct ptdesc *ptdesc)
+{
+	return &ptdesc->master_table->ptl;
+}
+#else
 static inline bool ptlock_alloc(struct ptdesc *ptdesc)
 {
 	return true;
@@ -3073,6 +3140,8 @@ static inline spinlock_t *ptlock_ptr(struct ptdesc *ptdesc)
 {
 	return &ptdesc->ptl;
 }
+#endif
+
 #endif /* ALLOC_SPLIT_PTLOCKS */
 
 static inline spinlock_t *pte_lockptr(struct mm_struct *mm, pmd_t *pmd)

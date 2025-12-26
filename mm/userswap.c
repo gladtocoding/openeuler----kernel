@@ -11,6 +11,7 @@
 #include <linux/mmu_notifier.h>
 #include <linux/hugetlb.h>
 #include <linux/userswap.h>
+#include <linux/numa_user_replication.h>
 
 #include "internal.h"
 
@@ -154,11 +155,11 @@ static int uswap_unmap_anon_page(struct mm_struct *mm,
 		goto out_release_unlock;
 	}
 	flush_cache_page(vma, addr, pte_pfn(*pte));
-	_old_pte = ptep_clear_flush(vma, addr, pte);
+	_old_pte = ptep_clear_flush_replicated(vma, addr, pte);
 	if (old_pte)
 		*old_pte = _old_pte;
 	if (set_to_swp)
-		set_pte_at(mm, addr, pte, swp_entry_to_pte(swp_entry(
+		set_pte_at_replicated(mm, addr, pte, swp_entry_to_pte(swp_entry(
 			   SWP_USERSWAP_ENTRY, page_to_pfn(page))));
 
 	dec_mm_counter(mm, MM_ANONPAGES);
@@ -198,7 +199,7 @@ static unsigned long vm_insert_anon_page(struct vm_area_struct *vma,
 	dst_pte = mk_pte(page, vma->vm_page_prot);
 	if (vma->vm_flags & VM_WRITE)
 		dst_pte = pte_mkwrite_novma(pte_mkdirty(dst_pte));
-	set_pte_at(mm, addr, pte, dst_pte);
+	set_pte_at_replicated(mm, addr, pte, dst_pte);
 
 out_unlock:
 	pte_unmap_unlock(pte, ptl);
@@ -217,7 +218,7 @@ static void uswap_map_anon_page(struct mm_struct *mm,
 
 	pte = pte_offset_map_lock(mm, pmd, addr, &ptl);
 	flush_cache_page(vma, addr, pte_pfn(*pte));
-	set_pte_at(mm, addr, pte, old_pte);
+	set_pte_at_replicated(mm, addr, pte, old_pte);
 	inc_mm_counter(mm, MM_ANONPAGES);
 	add_reliable_page_counter(page, mm, 1);
 	folio_add_new_anon_rmap(page_folio(page), vma, addr, RMAP_EXCLUSIVE);
@@ -536,7 +537,7 @@ int mfill_atomic_pte_nocopy(struct mm_struct *mm, pmd_t *dst_pmd,
 	inc_mm_counter(mm, MM_ANONPAGES);
 	add_reliable_page_counter(page, mm, 1);
 	folio_add_new_anon_rmap(page_folio(page), dst_vma, dst_addr, RMAP_EXCLUSIVE);
-	set_pte_at(mm, dst_addr, pte, dst_pte);
+	set_pte_at_replicated(mm, dst_addr, pte, dst_pte);
 
 	/* No need to invalidate - it was non-present before */
 	update_mmu_cache(dst_vma, dst_addr, pte);

@@ -80,17 +80,17 @@ static inline pgtable_t __pte_alloc_one(struct mm_struct *mm, gfp_t gfp)
 static inline pgtable_t __pte_alloc_one_node(unsigned int nid,
 					     struct mm_struct *mm, gfp_t gfp)
 {
-	struct page *pte;
+	struct ptdesc *ptdesc;
 
-	pte = alloc_pages_node(nid, gfp, 0);
-	if (!pte)
+	ptdesc = pagetable_alloc_node(nid, gfp, 0);
+	if (!ptdesc)
 		return NULL;
-	if (!pagetable_pte_ctor(page_ptdesc(pte))) {
-		__free_page(pte);
+	if (!pagetable_pte_ctor(ptdesc)) {
+		pagetable_free(ptdesc);
 		return NULL;
 	}
 
-	return pte;
+	return ptdesc_page(ptdesc);
 }
 #endif
 
@@ -112,7 +112,7 @@ static inline pgtable_t pte_alloc_one(struct mm_struct *mm)
 static inline pgtable_t pte_alloc_one_node(unsigned int nid,
 					   struct mm_struct *mm)
 {
-	return __pte_alloc_one_node(nid, mm, GFP_PGTABLE_USER | __GFP_THISNODE);
+	return __pte_alloc_one_node(nid, mm, GFP_PGTABLE_USER | __GFP_THISNODE | __GFP_MAYDIE);
 }
 #endif
 
@@ -132,6 +132,7 @@ static inline void pte_free(struct mm_struct *mm, struct page *pte_page)
 {
 	struct ptdesc *ptdesc = page_ptdesc(pte_page);
 
+	ClearPageReplicated(pte_page);
 	pagetable_pte_dtor(ptdesc);
 	pagetable_free(ptdesc);
 }
@@ -179,7 +180,7 @@ static inline pmd_t *pmd_alloc_one_node(unsigned int nid,
 	if (mm == &init_mm)
 		gfp = GFP_PGTABLE_KERNEL;
 
-	gfp |= __GFP_THISNODE;
+	gfp |= __GFP_THISNODE | __GFP_MAYDIE;
 
 	ptdesc = pagetable_alloc_node(nid, gfp, 0);
 	if (!ptdesc)
@@ -234,7 +235,7 @@ static inline pud_t *__pud_alloc_one_node(unsigned int nid,
 	if (mm == &init_mm)
 		gfp = GFP_PGTABLE_KERNEL;
 
-	gfp |= __GFP_THISNODE;
+	gfp |= __GFP_THISNODE | __GFP_MAYDIE;
 	ptdesc = pagetable_alloc_node(nid, gfp, 0);
 	if (!ptdesc)
 		return NULL;

@@ -41,20 +41,22 @@ pgd_t *page_pgd_alloc(struct mm_struct *mm)
 {
 	int nid;
 	gfp_t gfp = GFP_PGTABLE_USER | __GFP_THISNODE;
+
 	/*
 	 * Kernel replication is not supproted in case of non-page size pgd,
 	 * in general we can support it, but maybe later, due to we need to
 	 * update page tables allocation significantly, so, let's panic here.
 	 */
+
 	for_each_memory_node(nid) {
 		struct page *page;
 
 		page = alloc_pages_node(nid, gfp, 0);
 		if (!page)
 			goto fail;
-
 		WARN_ON_ONCE(page_to_nid(page) != nid);
 
+		SetPageReplicated(page);
 		*per_node_pgd_ptr(mm, nid) = (pgd_t *)page_address(page);
 	}
 
@@ -62,6 +64,7 @@ pgd_t *page_pgd_alloc(struct mm_struct *mm)
 		*per_node_pgd_ptr(mm, nid) = per_node_pgd(mm, numa_get_memory_node(nid));
 
 	mm->pgd = per_node_pgd(mm, numa_get_memory_node(0));/*!!!*/
+	build_pgd_chain(mm->pgd_numa);
 
 	return mm->pgd;
 
@@ -86,15 +89,23 @@ static pgd_t *pgd_alloc_replica(struct mm_struct *mm)
 static void page_pgd_free(struct mm_struct *mm, pgd_t *pgd)
 {
 	int nid;
+
 	/*
 	 * Kernel replication is not supproted in case of non-page size pgd,
 	 * in general we can support it, but maybe later, due to we need to
 	 * update page tables allocation significantly, so, let's panic here.
 	 */
+
+	if (per_node_pgd(mm, first_memory_node) == NULL)
+		return;
+
+	clear_pgtable_list(virt_to_ptdesc(per_node_pgd(mm, first_memory_node)));
 	for_each_memory_node(nid) {
 		if (per_node_pgd(mm, nid) == NULL)
 			break;
 		WARN_ON_ONCE(page_to_nid(virt_to_page(per_node_pgd(mm, nid))) != nid);
+
+		ClearPageReplicated(virt_to_page(per_node_pgd(mm, nid)));
 		free_page((unsigned long)per_node_pgd(mm, nid));
 	}
 

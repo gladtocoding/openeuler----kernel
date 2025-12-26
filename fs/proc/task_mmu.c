@@ -20,6 +20,7 @@
 #include <linux/shmem_fs.h>
 #include <linux/uaccess.h>
 #include <linux/pkeys.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/elf.h>
 #include <asm/tlb.h>
@@ -406,6 +407,10 @@ struct mem_size_stats {
 	u64 pss_dirty;
 	u64 pss_locked;
 	u64 swap_pss;
+#ifdef CONFIG_USER_REPLICATION
+	KABI_EXTEND(unsigned long replicated);
+	KABI_EXTEND(u64 pss_repl);
+#endif
 };
 
 static void smaps_page_accumulate(struct mem_size_stats *mss,
@@ -437,6 +442,20 @@ static void smaps_page_accumulate(struct mem_size_stats *mss,
 			mss->shared_clean += size;
 	}
 }
+
+#ifdef CONFIG_USER_REPLICATION
+static void smaps_page_accumulate_replicated(struct mem_size_stats *mss,
+		struct page *page, unsigned long size, unsigned long pss, bool private)
+{
+	mss->pss += pss;
+	mss->pss_repl += pss;
+
+	if (private)
+		mss->private_clean += size;
+	else
+		mss->shared_clean += size;
+}
+#endif
 
 static void smaps_account(struct mem_size_stats *mss, struct page *page,
 		bool compound, bool young, bool dirty, bool locked,
@@ -493,6 +512,42 @@ static void smaps_account(struct mem_size_stats *mss, struct page *page,
 	}
 }
 
+#ifdef CONFIG_USER_REPLICATION
+static void smaps_account_replicated(struct mem_size_stats *mss,
+		struct page **replica_pages, bool *numa_young)
+{
+	int nid;
+	int page_ref_count = 0;
+	unsigned long size = PAGE_SIZE;
+	unsigned long pss = PAGE_SIZE << PSS_SHIFT;
+
+	for_each_memory_node(nid) {
+		mss->replicated += size;
+		mss->resident += size;
+
+		if (numa_young[nid] || page_is_young(replica_pages[nid]) ||
+			PageReferenced(replica_pages[nid]))
+			mss->referenced += size;
+
+		if (!page_ref_count) {
+			page_ref_count = page_count(replica_pages[nid]);
+			pss /= page_ref_count;
+		} else
+			BUG_ON(page_ref_count != page_count(replica_pages[nid]));
+
+		smaps_page_accumulate_replicated(mss, replica_pages[nid], size, pss,
+				(page_ref_count == 1));
+	}
+	/*
+	 * We account original page-instance as anonymous page, not replicated
+	 */
+	mss->replicated -= size;
+	mss->anonymous += size;
+	mss->pss_repl -= pss;
+	mss->pss_anon += pss;
+}
+#endif
+
 #ifdef CONFIG_SHMEM
 static int smaps_pte_hole(unsigned long addr, unsigned long end,
 			  __always_unused int depth, struct mm_walk *walk)
@@ -529,11 +584,48 @@ static void smaps_pte_entry(pte_t *pte, unsigned long addr,
 	struct page *page = NULL;
 	bool migration = false, young = false, dirty = false;
 	pte_t ptent = ptep_get(pte);
+#ifdef CONFIG_USER_REPLICATION
+	bool numa_young[MAX_NUMNODES];
+	struct page *replica_pages[MAX_NUMNODES];
+#endif
 
 	if (pte_present(ptent)) {
 		page = vm_normal_page(vma, addr, ptent);
-		young = pte_young(ptent);
-		dirty = pte_dirty(ptent);
+#ifdef CONFIG_USER_REPLICATION
+		if (page && PageReplicated(page)) {
+			unsigned long offset;
+			struct ptdesc *curr;
+			pte_t *curr_pte;
+			bool start;
+			int nid;
+
+			for_each_pgtable(curr, curr_pte, pte, nid, offset, start) {
+				pte_t curr_ptent = ptep_get(curr_pte);
+				BUG_ON(pte_dirty(curr_ptent));
+				numa_young[nid] = pte_young(curr_ptent);
+				replica_pages[nid] = vm_normal_page(vma, addr, curr_ptent);
+			}
+		} else if (numa_pgtable_replicated(pte)) {
+			unsigned long offset;
+			struct ptdesc *curr;
+			pte_t *curr_pte;
+
+			young = pte_young(ptent);
+			dirty = pte_dirty(ptent);
+			for_each_pgtable_replica(curr, curr_pte, pte, offset) {
+				pte_t curr_ptent = ptep_get(curr_pte);
+
+				young |= pte_young(curr_ptent);
+				dirty |= pte_dirty(curr_ptent);
+				if (young && dirty)
+					break;
+			}
+		} else
+#endif
+		{
+			young = pte_young(ptent);
+			dirty = pte_dirty(ptent);
+		}
 	} else if (is_swap_pte(ptent)) {
 		swp_entry_t swpent = pte_to_swp_entry(ptent);
 
@@ -554,6 +646,7 @@ static void smaps_pte_entry(pte_t *pte, unsigned long addr,
 			if (is_migration_entry(swpent))
 				migration = true;
 			page = pfn_swap_entry_to_page(swpent);
+			BUG_ON(page && PageReplicated(page));
 		}
 	} else {
 		smaps_pte_hole_lookup(addr, walk);
@@ -563,7 +656,12 @@ static void smaps_pte_entry(pte_t *pte, unsigned long addr,
 	if (!page)
 		return;
 
-	smaps_account(mss, page, false, young, dirty, locked, migration);
+#ifdef CONFIG_USER_REPLICATION
+	if (PageReplicated(page))
+		smaps_account_replicated(mss, replica_pages, numa_young);
+	else
+#endif
+		smaps_account(mss, page, false, young, dirty, locked, migration);
 }
 
 #ifdef CONFIG_TRANSPARENT_HUGEPAGE
@@ -827,6 +925,10 @@ static void __show_smap(struct seq_file *m, const struct mem_size_stats *mss,
 			mss->pss_file >> PSS_SHIFT);
 		SEQ_PUT_DEC(" kB\nPss_Shmem:      ",
 			mss->pss_shmem >> PSS_SHIFT);
+#ifdef CONFIG_USER_REPLICATION
+		SEQ_PUT_DEC(" kb\nPss_Repl:       ",
+			mss->pss_repl >> PSS_SHIFT);
+#endif
 	}
 	SEQ_PUT_DEC(" kB\nShared_Clean:   ", mss->shared_clean);
 	SEQ_PUT_DEC(" kB\nShared_Dirty:   ", mss->shared_dirty);
@@ -834,6 +936,9 @@ static void __show_smap(struct seq_file *m, const struct mem_size_stats *mss,
 	SEQ_PUT_DEC(" kB\nPrivate_Dirty:  ", mss->private_dirty);
 	SEQ_PUT_DEC(" kB\nReferenced:     ", mss->referenced);
 	SEQ_PUT_DEC(" kB\nAnonymous:      ", mss->anonymous);
+#ifdef CONFIG_USER_REPLICATION
+	SEQ_PUT_DEC(" kB\nReplicated:     ", mss->replicated);
+#endif
 	SEQ_PUT_DEC(" kB\nKSM:            ", mss->ksm);
 	SEQ_PUT_DEC(" kB\nLazyFree:       ", mss->lazyfree);
 	SEQ_PUT_DEC(" kB\nAnonHugePages:  ", mss->anonymous_thp);

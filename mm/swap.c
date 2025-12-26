@@ -114,6 +114,8 @@ static void page_cache_release(struct folio *folio)
 
 void __folio_put(struct folio *folio)
 {
+	ClearPageReplicated(folio_page(folio, 0));
+
 	if (unlikely(folio_is_zone_device(folio))) {
 		free_zone_device_folio(folio);
 		return;
@@ -1000,13 +1002,16 @@ void folios_put_refs(struct folio_batch *folios, unsigned int *refs)
 			}
 			if (put_devmap_managed_page_refs(&folio->page, nr_refs))
 				continue;
-			if (folio_ref_sub_and_test(folio, nr_refs))
+			if (folio_ref_sub_and_test(folio, nr_refs)) {
+				ClearPageReplicated(folio_page(folio, 0));
 				free_zone_device_folio(folio);
+			}
 			continue;
 		}
 
 		if (!folio_ref_sub_and_test(folio, nr_refs))
 			continue;
+		ClearPageReplicated(folio_page(folio, 0));
 
 		/* hugetlb has its own memcg */
 		if (folio_test_hugetlb(folio)) {

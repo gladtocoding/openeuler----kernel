@@ -1308,6 +1308,19 @@ config KERNEL_REPLICATION
 	  Page tables are replicated partially, according to replicated kernel memory range.
 	  If unsure, say "n".
 
+config USER_REPLICATION
+	bool "infrastructure for userspace replication between NUMA nodes"
+	default n
+	depends on KERNEL_REPLICATION && !TRANSPARENT_HUGEPAGE
+	select ARCH_USES_HIGH_VMA_FLAGS
+
+	help
+	  Provide interfaces for per NUMA node replication of some userspace mappings.
+	  First of all it made for text, ro-data and ro after init data. This feature
+	  doesn't support THP now.
+
+	  If unsure, say "n".
+
 config IOMMU_MM_DATA
 	bool
 

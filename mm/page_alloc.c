@@ -205,6 +205,8 @@ nodemask_t node_states[NR_NODE_STATES] __read_mostly = {
 };
 EXPORT_SYMBOL(node_states);
 
+nodemask_t __read_mostly replica_nodes = { { [0] = 1UL } };
+
 gfp_t gfp_allowed_mask __read_mostly = GFP_BOOT_MASK;
 
 /*
@@ -3505,7 +3507,8 @@ __alloc_pages_may_oom(gfp_t gfp_mask, unsigned int order,
 	 *
 	 * The OOM killer may not free memory on a specific node.
 	 */
-	if (gfp_mask & (__GFP_RETRY_MAYFAIL | __GFP_THISNODE))
+	if ((gfp_mask & (__GFP_RETRY_MAYFAIL | __GFP_THISNODE)) &&
+		!(gfp_mask & __GFP_MAYDIE))
 		goto out;
 	/* The OOM killer does not needlessly kill tasks for lowmem */
 	if (ac->highest_zoneidx < ZONE_NORMAL)
@@ -4731,7 +4734,8 @@ out_retry:
 		return true;
 	}
 
-	if (*gfp & (__GFP_NORETRY | __GFP_RETRY_MAYFAIL | __GFP_THISNODE))
+	if ((*gfp & (__GFP_NORETRY | __GFP_RETRY_MAYFAIL | __GFP_THISNODE)) &&
+		!(*gfp & __GFP_MAYDIE))
 		goto out;
 
 	/* Coredumps can quickly deplete all memory reserves */

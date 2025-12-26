@@ -461,12 +461,41 @@ struct ptdesc {
 			pgtable_t pmd_huge_pte;
 		};
 	};
+#ifdef CONFIG_KERNEL_REPLICATION
+	KABI_REPLACE(
+		unsigned long __page_mapping,
+		union {
+			unsigned long __page_mapping;
+			struct llist_head replica_list_head; /* required for connecting */
+			struct llist_node replica_list_node; /* replicated tables into lists */
+		}
+	)
+	/*
+	 * master_table is used only for pte and pmd levels,
+	 * If we have, for example, 4 replicated pmd tables,
+	 * we need to use single lock to correctly serialize modifications of this level.
+	 * So, this field points to lock from original table.
+	 * If tables are not replicated, or table is master, master_lock
+	 * equals to ptl (or &ptl).
+	 */
+	KABI_REPLACE(
+		union {
+			struct mm_struct *pt_mm;
+			atomic_t pt_frag_refcount;
+		},
+		union {
+			struct mm_struct *pt_mm;
+			atomic_t pt_frag_refcount;
+			struct ptdesc *master_table;
+		}
+	)
+#else
 	unsigned long __page_mapping;
-
 	union {
 		struct mm_struct *pt_mm;
 		atomic_t pt_frag_refcount;
 	};
+#endif
 
 	union {
 		unsigned long _pt_pad_2;
@@ -715,6 +744,18 @@ struct mm_cid {
 	u64 time;
 	int cid;
 };
+
+typedef enum {
+	/* Used only in not yet initialized mm-instances.
+	 * It is matter for it to be zero. */
+	FORK_NO_REPLICA = 0,
+	/* Used when user-replication shoud not be inherited during forks
+	 * due to disabled user-replication in related mem cgroup. */
+	FORK_DISCARD_REPLICA,
+	/* Used when user-replication should be inherited during forks
+	 * due to enabled user-replication in related mem cgroup. */
+	FORK_KEEP_REPLICA
+} fork_policy_t;
 
 struct kioctx_table;
 struct iommu_mm_data;
@@ -986,7 +1027,13 @@ struct mm_struct {
 #else
 	KABI_RESERVE(1)
 #endif
+
+#ifdef CONFIG_USER_REPLICATION
+	KABI_USE2(2, bool cg_user_replication_active, fork_policy_t fork_policy)
+#else
 	KABI_RESERVE(2)
+#endif
+
 	KABI_RESERVE(3)
 	KABI_RESERVE(4)
 	KABI_RESERVE(5)
