@@ -96,6 +96,7 @@
 #include <linux/scs.h>
 #include <linux/io_uring.h>
 #include <linux/bpf.h>
+#include <linux/numa_user_replication.h>
 #include <linux/stackprotector.h>
 #include <linux/user_events.h>
 #include <linux/iommu.h>
@@ -749,6 +750,21 @@ static __latent_entropy int dup_mmap(struct mm_struct *mm,
 		 */
 		if (is_vm_hugetlb_page(tmp))
 			hugetlb_dup_vma_private(tmp);
+#ifdef CONFIG_USER_REPLICATION
+		/*
+		 * clear VM_REPLICA_... flags in case of discarding replication
+		 */
+		if (memcg_replication_enabled(oldmm) && !memcg_replication_enabled(mm)) {
+			vm_flags_clear(tmp, VM_REPLICA_INIT | VM_REPLICA_COMMIT);
+		}
+		/*
+		 * VM_LOCKED_MASK was cleared above, so tmp may possibly become
+		 * might_be_replicated.
+		 */
+		else if (memcg_replication_enabled(mm) && vma_might_be_replicated(tmp)) {
+			vm_flags_mod(tmp, VM_REPLICA_COMMIT, VM_NONE);
+		}
+#endif
 
 		/*
 		 * Link the vma into the MT. After using __mt_dup(), memory
@@ -1320,6 +1336,30 @@ static void mm_init_uprobes_state(struct mm_struct *mm)
 #endif
 }
 
+static void mm_init_numa_replication_state(struct mm_struct *mm)
+{
+#ifdef CONFIG_USER_REPLICATION
+	switch (mm->fork_policy) {
+		case FORK_NO_REPLICA:
+			mm->cg_user_replication_active =
+				get_mem_cgroup_from_mm(mm)->user_replication_active;
+			if (mm->cg_user_replication_active)
+				mm->fork_policy = FORK_KEEP_REPLICA;
+			else
+				mm->fork_policy = FORK_DISCARD_REPLICA;
+			break;
+		case FORK_DISCARD_REPLICA:
+			mm->cg_user_replication_active = 0;
+			break;
+		case FORK_KEEP_REPLICA:
+			BUG_ON(!mm->cg_user_replication_active);
+			break;
+		default:
+			BUG();
+	}
+#endif
+}
+
 static struct mm_struct *mm_init(struct mm_struct *mm, struct task_struct *p,
 	struct user_namespace *user_ns)
 {
@@ -1352,6 +1392,7 @@ static struct mm_struct *mm_init(struct mm_struct *mm, struct task_struct *p,
 	mm->pmd_huge_pte = NULL;
 #endif
 	mm_init_uprobes_state(mm);
+	mm_init_numa_replication_state(mm);
 	hugetlb_count_init(mm);
 
 	if (current->mm) {

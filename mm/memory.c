@@ -79,7 +79,7 @@
 #include <linux/sched/sysctl.h>
 #include <linux/userswap.h>
 #include <linux/dynamic_pool.h>
-#include <linux/numa_kernel_replication.h>
+#include <linux/numa_user_replication.h>
 
 #include <trace/events/kmem.h>
 
@@ -187,142 +187,232 @@ void mm_trace_rss_stat(struct mm_struct *mm, int member)
 }
 
 #ifdef CONFIG_KERNEL_REPLICATION
+#ifdef CONFIG_USER_REPLICATION
 
-static void free_pte_range(struct mmu_gather *tlb, pmd_t *pmd,
-			   unsigned long addr)
+static void free_pte_range(struct mmu_gather *tlb, pmd_t *pmd, unsigned long addr)
 {
 	unsigned long offset;
-	int nid;
+	struct ptdesc *curr, *tmp;
+	pmd_t *curr_pmd;
+	pte_t *curr_pte;
+	pgtable_t token = pmd_pgtable(*pmd);
+	bool pmd_replicated = numa_pgtable_replicated(pmd);
+	bool pte_replicated = numa_pgtable_replicated(page_to_virt(token));
+
+	pmd_clear(pmd);
+	if (pmd_replicated)
+		for_each_pgtable_replica(curr, curr_pmd, pmd, offset) {
+			pmd_clear(curr_pmd);
+		}
+
+	if (pte_replicated) {
+		for_each_pgtable_replica_safe(curr, tmp, curr_pte, page_to_virt(token), offset) {
+			cleanup_pte_list(ptdesc_page(curr));
+			pte_free_tlb(tlb, ptdesc_page(curr), addr);
+			mm_dec_nr_ptes(tlb->mm);
+		}
+	}
+	cleanup_pte_list(token);
+	pte_free_tlb(tlb, token, addr);
+	mm_dec_nr_ptes(tlb->mm);
+}
+
+static void __free_pmd_range(struct mmu_gather *tlb, pud_t *pud, unsigned long addr)
+{
+	unsigned long offset;
+	struct ptdesc *curr, *tmp;
+	pud_t *curr_pud;
+	pmd_t *curr_pmd;
+	pmd_t *pmd = pmd_offset(pud, addr);
+	bool pud_replicated = numa_pgtable_replicated(pud);
+	bool pmd_replicated = numa_pgtable_replicated(pmd);
+
+	pud_clear(pud);
+	if (pud_replicated)
+		for_each_pgtable_replica(curr, curr_pud, pud, offset) {
+			pud_clear(curr_pud);
+		}
+
+	if (pmd_replicated) {
+		for_each_pgtable_replica_safe(curr, tmp, curr_pmd, pmd, offset) {
+			cleanup_pmd_list(curr);
+			pmd_free_tlb(tlb, curr_pmd, addr);
+			mm_dec_nr_pmds(tlb->mm);
+		}
+	}
+	cleanup_pmd_list(virt_to_ptdesc(pmd));
+	pmd_free_tlb(tlb, pmd, addr);
+	mm_dec_nr_pmds(tlb->mm);
+}
+
+static inline void __free_pud_range(struct mmu_gather *tlb, p4d_t *p4d, unsigned long addr)
+{
+	unsigned long offset;
+	struct ptdesc *curr, *tmp;
+	p4d_t *curr_p4d;
+	pud_t *curr_pud;
+	pud_t *pud = pud_offset(p4d, addr);
+	bool p4d_replicated = numa_pgtable_replicated(p4d);
+	bool pud_replicated = numa_pgtable_replicated(pud);
+
+	p4d_clear(p4d);
+	if (p4d_replicated)
+		for_each_pgtable_replica(curr, curr_p4d, p4d, offset) {
+			p4d_clear(curr_p4d);
+		}
+
+	if (pud_replicated) {
+		for_each_pgtable_replica_safe(curr, tmp, curr_pud, pud, offset) {
+			cleanup_pud_list(curr);
+			pud_free_tlb(tlb, curr_pud, addr);
+			mm_dec_nr_puds(tlb->mm);
+		}
+	}
+	cleanup_pud_list(virt_to_ptdesc(pud));
+	pud_free_tlb(tlb, pud, addr);
+	mm_dec_nr_puds(tlb->mm);
+}
+
+static inline void __free_p4d_range(struct mmu_gather *tlb, pgd_t *pgd, unsigned long addr)
+{
+	unsigned long offset;
+	struct ptdesc *curr, *tmp;
+	pgd_t *curr_pgd;
+	p4d_t *curr_p4d;
+	p4d_t *p4d = p4d_offset(pgd, addr);
+	bool pgd_replicated = numa_pgtable_replicated(pgd);
+	bool p4d_replicated = numa_pgtable_replicated(p4d);
+
+	pgd_clear(pgd);
+	if (pgd_replicated)
+		for_each_pgtable_replica(curr, curr_pgd, pgd, offset) {
+			pgd_clear(curr_pgd);
+		}
+
+	if (p4d_replicated) {
+		for_each_pgtable_replica_safe(curr, tmp, curr_p4d, p4d, offset) {
+			cleanup_p4d_list(curr);
+			p4d_free_tlb(tlb, curr_p4d, addr);
+		}
+	}
+	cleanup_p4d_list(virt_to_ptdesc(p4d));
+	p4d_free_tlb(tlb, p4d, addr);
+}
+
+#else
+
+static void free_pte_range(struct mmu_gather *tlb, pmd_t *pmd, unsigned long addr)
+{
+	unsigned long offset;
+	struct ptdesc *curr;
 	pmd_t *curr_pmd;
 	pgtable_t token = pmd_pgtable(*pmd);
 
+	pmd_clear(pmd);
 	if (get_propagation_level() == PMD_PROPAGATION) {
-		for_each_pgtable_replica(pmd, tlb->mm, curr_pmd, nid, offset) {
+		for_each_pgtable_replica(curr, curr_pmd, pmd, offset) {
 			pmd_clear(curr_pmd);
 		}
-	} else {
-		pmd_clear(pmd);
 	}
 
 	pte_free_tlb(tlb, token, addr);
 	mm_dec_nr_ptes(tlb->mm);
-	(void)token;
 }
 
-static inline void __free_pmd_range(struct mmu_gather *tlb, pud_t *pud,
-				    unsigned long addr)
+static inline void __free_pmd_range(struct mmu_gather *tlb, pud_t *pud, unsigned long addr)
 {
 	unsigned long offset;
-	int nid;
+	struct ptdesc *curr;
 	pud_t *curr_pud;
 	pmd_t *pmd = pmd_offset(pud, addr);
 
+	pud_clear(pud);
 	if (get_propagation_level() == PUD_PROPAGATION) {
-		for_each_pgtable_replica(pud, tlb->mm, curr_pud, nid, offset) {
+		for_each_pgtable_replica(curr, curr_pud, pud, offset) {
 			pud_clear(curr_pud);
 		}
-	} else {
-		pud_clear(pud);
 	}
 
 	pmd_free_tlb(tlb, pmd, addr);
 	mm_dec_nr_pmds(tlb->mm);
-	(void)pmd;
 }
 
-static inline void __free_pud_range(struct mmu_gather *tlb, p4d_t *p4d,
-				    unsigned long addr)
+static inline void __free_pud_range(struct mmu_gather *tlb, p4d_t *p4d, unsigned long addr)
 {
 	unsigned long offset;
-	int nid;
+	struct ptdesc *curr;
 	p4d_t *curr_p4d;
 	pud_t *pud = pud_offset(p4d, addr);
 
+	p4d_clear(p4d);
 	if (get_propagation_level() == P4D_PROPAGATION) {
-		for_each_pgtable_replica(p4d, tlb->mm, curr_p4d, nid, offset) {
+		for_each_pgtable_replica(curr, curr_p4d, p4d, offset) {
 			p4d_clear(curr_p4d);
 		}
-	} else {
-		p4d_clear(p4d);
 	}
 
 	pud_free_tlb(tlb, pud, addr);
 	mm_dec_nr_puds(tlb->mm);
-	(void)pud;
 }
 
-static inline void __free_p4d_range(struct mmu_gather *tlb, pgd_t *pgd,
-				    unsigned long addr)
+static inline void __free_p4d_range(struct mmu_gather *tlb, pgd_t *pgd, unsigned long addr)
 {
 	unsigned long offset;
-	int nid;
+	struct ptdesc *curr;
 	pgd_t *curr_pgd;
-	p4d_t *p4d  = p4d_offset(pgd, addr);
+	p4d_t *p4d = p4d_offset(pgd, addr);
 
+	pgd_clear(pgd);
 	if (get_propagation_level() == PGD_PROPAGATION) {
-		for_each_pgtable_replica(pgd, tlb->mm, curr_pgd, nid, offset) {
+		for_each_pgtable_replica(curr, curr_pgd, pgd, offset) {
 			pgd_clear(curr_pgd);
 		}
-	} else {
-		pgd_clear(pgd);
 	}
+
 	p4d_free_tlb(tlb, p4d, addr);
-	/*
-	 * Why? If 4-level paging is enabled via kconfig,
-	 * all functions execept p4d_offset are empty,
-	 * and we get unused variable error
-	 */
-	(void)p4d;
+	(void) p4d;
 }
-#else
+
+#endif /* CONFIG_USER_REPLICATION */
+
+#else /* !CONFIG_KERNEL_REPLICATION */
 
 /*
  * Note: this doesn't free the actual pages themselves. That
  * has been handled earlier when unmapping all the memory regions.
  */
-static void free_pte_range(struct mmu_gather *tlb, pmd_t *pmd,
-			   unsigned long addr)
+static void free_pte_range(struct mmu_gather *tlb, pmd_t *pmd, unsigned long addr)
 {
 	pgtable_t token = pmd_pgtable(*pmd);
 	pmd_clear(pmd);
 	pte_free_tlb(tlb, token, addr);
 	mm_dec_nr_ptes(tlb->mm);
-	(void)token;
 }
 
-static void __free_pmd_range(struct mmu_gather *tlb, pud_t *pud,
-				    unsigned long addr)
+static void __free_pmd_range(struct mmu_gather *tlb, pud_t *pud, unsigned long addr)
 {
 	pmd_t *pmd = pmd_offset(pud, addr);
-
 	pud_clear(pud);
 	pmd_free_tlb(tlb, pmd, addr);
 	mm_dec_nr_pmds(tlb->mm);
-	(void)pmd;
 }
 
-static inline void __free_pud_range(struct mmu_gather *tlb, p4d_t *p4d,
-				    unsigned long addr)
+static inline void __free_pud_range(struct mmu_gather *tlb, p4d_t *p4d, unsigned long addr)
 {
 	pud_t *pud = pud_offset(p4d, addr);
-
 	p4d_clear(p4d);
 	pud_free_tlb(tlb, pud, addr);
 	mm_dec_nr_puds(tlb->mm);
-	(void)pud;
 }
 
-static inline void __free_p4d_range(struct mmu_gather *tlb, pgd_t *pgd,
-				    unsigned long addr)
+static inline void __free_p4d_range(struct mmu_gather *tlb, pgd_t *pgd, unsigned long addr)
 {
 	p4d_t *p4d = p4d_offset(pgd, addr);
-
 	pgd_clear(pgd);
 	p4d_free_tlb(tlb, p4d, addr);
-	(void)p4d;
 }
 
-#endif
+#endif /* CONFIG_KERNEL_REPLICATION */
 
 static inline void free_pmd_range(struct mmu_gather *tlb, pud_t *pud,
 				unsigned long addr, unsigned long end,
@@ -518,9 +608,12 @@ void free_pgtables(struct mmu_gather *tlb, struct ma_state *mas,
 
 			/*
 			 * Optimization: gather nearby vmas into one call down
+			 * We are able to optimize into one call only if all of them are replicated,
+			 * or all of them are not
 			 */
 			while (next && next->vm_start <= vma->vm_end + PMD_SIZE
-			       && !is_vm_hugetlb_page(next)) {
+			       && !is_vm_hugetlb_page(next)
+				   && (numa_is_vma_replicant(vma) == numa_is_vma_replicant(next))) {
 				vma = next;
 				next = mas_find(mas, ceiling - 1);
 				if (unlikely(xa_is_zero(next)))
@@ -871,7 +964,7 @@ static void restore_exclusive_pte(struct vm_area_struct *vma,
 		 */
 		WARN_ON_ONCE(1);
 
-	set_pte_at(vma->vm_mm, address, ptep, pte);
+	set_pte_at_replicated(vma->vm_mm, address, ptep, pte);
 
 	/*
 	 * No need to invalidate - it was non-present before. However
@@ -933,11 +1026,12 @@ copy_nonpresent_pte(struct mm_struct *dst_mm, struct mm_struct *src_mm,
 		/* Mark the swap entry as shared. */
 		if (pte_swp_exclusive(orig_pte)) {
 			pte = pte_swp_clear_exclusive(orig_pte);
-			set_pte_at(src_mm, addr, src_pte, pte);
+			set_pte_at_replicated(src_mm, addr, src_pte, pte);
 		}
 		rss[MM_SWAPENTS]++;
 	} else if (is_migration_entry(entry)) {
 		folio = pfn_swap_entry_folio(entry);
+		BUG_ON(folio_test_replicated(folio));
 
 		rss[mm_counter(folio)]++;
 
@@ -955,11 +1049,12 @@ copy_nonpresent_pte(struct mm_struct *dst_mm, struct mm_struct *src_mm,
 				pte = pte_swp_mksoft_dirty(pte);
 			if (pte_swp_uffd_wp(orig_pte))
 				pte = pte_swp_mkuffd_wp(pte);
-			set_pte_at(src_mm, addr, src_pte, pte);
+			set_pte_at_replicated(src_mm, addr, src_pte, pte);
 		}
 	} else if (is_device_private_entry(entry)) {
 		page = pfn_swap_entry_to_page(entry);
 		folio = page_folio(page);
+		BUG_ON(folio_test_replicated(folio));
 
 		/*
 		 * Update rss count even for unaddressable pages, as
@@ -989,7 +1084,7 @@ copy_nonpresent_pte(struct mm_struct *dst_mm, struct mm_struct *src_mm,
 			pte = swp_entry_to_pte(entry);
 			if (pte_swp_uffd_wp(orig_pte))
 				pte = pte_swp_mkuffd_wp(pte);
-			set_pte_at(src_mm, addr, src_pte, pte);
+			set_pte_at_replicated(src_mm, addr, src_pte, pte);
 		}
 	} else if (is_device_exclusive_entry(entry)) {
 		/*
@@ -1006,13 +1101,13 @@ copy_nonpresent_pte(struct mm_struct *dst_mm, struct mm_struct *src_mm,
 		pte_marker marker = copy_pte_marker(entry, dst_vma);
 
 		if (marker)
-			set_pte_at(dst_mm, addr, dst_pte,
+			set_pte_at_replicated(dst_mm, addr, dst_pte,
 				   make_pte_marker(marker));
 		return 0;
 	}
 	if (!userfaultfd_wp(dst_vma))
 		pte = pte_swp_clear_uffd_wp(pte);
-	set_pte_at(dst_mm, addr, dst_pte, pte);
+	set_pte_at_replicated(dst_mm, addr, dst_pte, pte);
 	return 0;
 }
 
@@ -1060,7 +1155,7 @@ copy_present_page(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma
 	if (userfaultfd_pte_wp(dst_vma, ptep_get(src_pte)))
 		/* Uffd-wp needs to be delivered to dest pte as well */
 		pte = pte_mkuffd_wp(pte);
-	set_pte_at(dst_vma->vm_mm, addr, dst_pte, pte);
+	set_pte_at_replicated(dst_vma->vm_mm, addr, dst_pte, pte);
 	return 0;
 }
 
@@ -1072,7 +1167,7 @@ static __always_inline void __copy_present_ptes(struct vm_area_struct *dst_vma,
 
 	/* If it's a COW mapping, write protect it both processes. */
 	if (is_cow_mapping(src_vma->vm_flags) && pte_write(pte)) {
-		wrprotect_ptes(src_mm, addr, src_pte, nr);
+		wrprotect_ptes_replicated(src_mm, addr, src_pte, nr);
 		pte = pte_wrprotect(pte);
 	}
 
@@ -1084,8 +1179,30 @@ static __always_inline void __copy_present_ptes(struct vm_area_struct *dst_vma,
 	if (!userfaultfd_wp(dst_vma))
 		pte = pte_clear_uffd_wp(pte);
 
-	set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);
+	set_ptes_replicated(dst_vma->vm_mm, addr, dst_pte, pte, nr);
 }
+
+#ifdef CONFIG_USER_REPLICATION
+static __always_inline void __copy_present_ptes_replicated(struct vm_area_struct *dst_vma,
+		struct vm_area_struct *src_vma, pte_t *dst_pte, pte_t *src_pte,
+		pte_t pte, pte_t *pte_numa, unsigned long addr)
+{
+	unsigned long offset;
+	struct ptdesc *curr;
+	pte_t *curr_pte;
+	bool start;
+	int nid;
+
+	BUG_ON(is_cow_mapping(src_vma->vm_flags) && pte_write(pte));
+	BUG_ON(src_vma->vm_flags & VM_SHARED);
+
+	for_each_memory_node(nid)
+		pte_numa[nid] = pte_mkold(pte_numa[nid]);
+
+	for_each_pgtable(curr, curr_pte, dst_pte, nid, offset, start)
+		set_pte_at(dst_vma->vm_mm, addr, curr_pte, pte_numa[nid]);
+}
+#endif
 
 /*
  * Copy one present PTE, trying to batch-process subsequent PTEs that map
@@ -1110,6 +1227,36 @@ copy_present_ptes(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma
 		goto copy_pte;
 
 	folio = page_folio(page);
+	BUG_ON(folio_test_replicated(folio) && folio_test_large(folio));
+
+#ifdef CONFIG_USER_REPLICATION
+	if (folio_test_replicated(folio)) {
+		pte_t pte_numa[MAX_NUMNODES];
+		unsigned long offset;
+		bool start;
+		struct ptdesc *curr;
+		pte_t *curr_pte;
+		int nid;
+
+		if (!memcg_replication_enabled(dst_vma->vm_mm)) {
+			err = copy_present_page(dst_vma, src_vma, dst_pte, src_pte,
+					addr, rss, prealloc, page);
+			return err ? err : 1;
+		}
+
+		for_each_pgtable(curr, curr_pte, src_pte, nid, offset, start) {
+			pte_numa[nid] = ptep_get(curr_pte);
+			struct page *curr_page = vm_normal_page(src_vma, addr, pte_numa[nid]);
+			get_page(curr_page);
+			rss[MM_ANONPAGES]++;
+			add_reliable_page_counter(curr_page, dst_vma->vm_mm, 1);
+		}
+
+		__copy_present_ptes_replicated(dst_vma, src_vma, dst_pte, src_pte,
+			pte, pte_numa, addr);
+		return 1;
+	}
+#endif
 
 	/*
 	 * If we likely have to copy, just don't bother with batching. Make
@@ -1224,7 +1371,7 @@ again:
 	 * (whereas vma_needs_copy() skips areas without anon_vma).  A rework
 	 * can remove such assumptions later, but this is good enough for now.
 	 */
-	dst_pte = pte_alloc_map_lock(dst_mm, dst_pmd, addr, &dst_ptl);
+	dst_pte = cpr_alloc_pte_map_lock(dst_mm, addr, src_pmd, dst_pmd, &dst_ptl);
 	if (!dst_pte) {
 		ret = -ENOMEM;
 		goto out;
@@ -1351,7 +1498,7 @@ copy_pmd_range(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,
 	pmd_t *src_pmd, *dst_pmd;
 	unsigned long next;
 
-	dst_pmd = pmd_alloc(dst_mm, dst_pud, addr);
+	dst_pmd = cpr_alloc_pmd(dst_mm, addr, src_pud, dst_pud);
 	if (!dst_pmd)
 		return -ENOMEM;
 	src_pmd = pmd_offset(src_pud, addr);
@@ -1388,7 +1535,7 @@ copy_pud_range(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,
 	pud_t *src_pud, *dst_pud;
 	unsigned long next;
 
-	dst_pud = pud_alloc(dst_mm, dst_p4d, addr);
+	dst_pud = cpr_alloc_pud(dst_mm, addr, src_p4d, dst_p4d);
 	if (!dst_pud)
 		return -ENOMEM;
 	src_pud = pud_offset(src_p4d, addr);
@@ -1424,7 +1571,7 @@ copy_p4d_range(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,
 	p4d_t *src_p4d, *dst_p4d;
 	unsigned long next;
 
-	dst_p4d = p4d_alloc(dst_mm, dst_pgd, addr);
+	dst_p4d = cpr_alloc_p4d(dst_mm, addr, src_pgd, dst_pgd);
 	if (!dst_p4d)
 		return -ENOMEM;
 	src_p4d = p4d_offset(src_pgd, addr);
@@ -1603,29 +1750,52 @@ zap_install_uffd_wp_if_needed(struct vm_area_struct *vma,
 }
 
 static __always_inline void zap_present_folio_ptes(struct mmu_gather *tlb,
-		struct vm_area_struct *vma, struct folio *folio,
-		struct page *page, pte_t *pte, pte_t ptent, unsigned int nr,
+		struct vm_area_struct *vma, struct folio *folio, struct page *page,
+		struct pgtable_private *ptes, pte_t *pte, pte_t ptent, unsigned int nr,
 		unsigned long addr, struct zap_details *details, int *rss,
 		bool *force_flush, bool *force_break)
 {
 	struct mm_struct *mm = tlb->mm;
 	bool delay_rmap = false;
+	int nid;
 
 	if (!folio_test_anon(folio)) {
-		ptent = get_and_clear_full_ptes(mm, addr, pte, nr, tlb->fullmm);
-		if (pte_dirty(ptent)) {
-			folio_mark_dirty(folio);
-			if (tlb_delay_rmap(tlb)) {
-				delay_rmap = true;
-				*force_flush = true;
+		if (ptes->pte_replicated) {
+			for_each_memory_node(nid) {
+				pte = ptes->pte_numa[nid];
+				ptent = get_and_clear_full_ptes(mm, addr, pte, nr, tlb->fullmm);
+				if (pte_dirty(ptent)) {
+					folio_mark_dirty(folio);
+					if (tlb_delay_rmap(tlb)) {
+						delay_rmap = true;
+						*force_flush = true;
+					}
+				}
+				if (pte_young(ptent) && likely(vma_has_recency(vma))) {
+					folio_mark_accessed(folio);
+				}
 			}
+		} else {
+			ptent = get_and_clear_full_ptes(mm, addr, pte, nr, tlb->fullmm);
+			if (pte_dirty(ptent)) {
+				folio_mark_dirty(folio);
+				if (tlb_delay_rmap(tlb)) {
+					delay_rmap = true;
+					*force_flush = true;
+				}
+			}
+			if (pte_young(ptent) && likely(vma_has_recency(vma)))
+				folio_mark_accessed(folio);
 		}
-		if (pte_young(ptent) && likely(vma_has_recency(vma)))
-			folio_mark_accessed(folio);
 		rss[mm_counter(folio)] -= nr;
 	} else {
 		/* We don't need up-to-date accessed/dirty bits. */
-		clear_full_ptes(mm, addr, pte, nr, tlb->fullmm);
+		if (ptes->pte_replicated) {
+			for_each_memory_node(nid)
+				clear_full_ptes(mm, addr, ptes->pte_numa[nid], nr, tlb->fullmm);
+		} else {
+			clear_full_ptes(mm, addr, pte, nr, tlb->fullmm);
+		}
 		rss[MM_ANONPAGES] -= nr;
 	}
 	add_reliable_folio_counter(folio, mm, -nr);
@@ -1650,13 +1820,47 @@ static __always_inline void zap_present_folio_ptes(struct mmu_gather *tlb,
 	}
 }
 
+#ifdef CONFIG_USER_REPLICATION
+static __always_inline void zap_present_folio_ptes_replicated(struct mmu_gather *tlb,
+		struct vm_area_struct *vma, struct pgtable_private *ptes,
+		pte_t *pte, pte_t ptent, unsigned long addr,
+		struct zap_details *details, int *rss,
+		bool *force_flush, bool *force_break)
+{
+	struct mm_struct *mm = tlb->mm;
+	int nid;
+
+	for_each_memory_node(nid) {
+		pte = ptes->pte_numa[nid];
+		ptent = ptep_get(pte);
+		ptes->replica_pages[nid] = vm_normal_page(vma, addr, ptent);
+
+		/* We don't need up-to-date accesses/dirty bits. */
+		clear_full_ptes(mm, addr, pte, 1, tlb->fullmm);
+		rss[MM_ANONPAGES]--;
+		add_reliable_page_counter(ptes->replica_pages[nid], mm, -1);
+	}
+
+	/* Checking a single PTE in a batch is sufficient. */
+	arch_check_zapped_pte(vma, ptent);
+	tlb_remove_tlb_entry(tlb, pte, addr);
+	if (unlikely(userfaultfd_pte_wp(vma, ptent)))
+		zap_install_uffd_wp_if_needed(vma, addr, pte, 1, details, ptent);
+
+	if (unlikely(__tlb_remove_replica_pages(tlb, ptes->replica_pages))) {
+		*force_flush = true;
+		*force_break = true;
+	}
+}
+#endif
+
 /*
  * Zap or skip at least one present PTE, trying to batch-process subsequent
  * PTEs that map consecutive pages of the same folio.
  *
  * Returns the number of processed (skipped or zapped) PTEs (at least 1).
  */
-static inline int zap_present_ptes(struct mmu_gather *tlb,
+static inline int zap_present_ptes(struct mmu_gather *tlb, struct pgtable_private *ptes,
 		struct vm_area_struct *vma, pte_t *pte, pte_t ptent,
 		unsigned int max_nr, unsigned long addr,
 		struct zap_details *details, int *rss, bool *force_flush,
@@ -1670,8 +1874,14 @@ static inline int zap_present_ptes(struct mmu_gather *tlb,
 
 	page = vm_normal_page(vma, addr, ptent);
 	if (!page) {
+		int nid;
 		/* We don't need up-to-date accessed/dirty bits. */
-		ptep_get_and_clear_full(mm, addr, pte, tlb->fullmm);
+		if (ptes->pte_replicated) {
+			for_each_memory_node(nid)
+				ptep_get_and_clear_full(mm, addr, ptes->pte_numa[nid], tlb->fullmm);
+		} else {
+			ptep_get_and_clear_full(mm, addr, pte, tlb->fullmm);
+		}
 		arch_check_zapped_pte(vma, ptent);
 		tlb_remove_tlb_entry(tlb, pte, addr);
 		if (userfaultfd_pte_wp(vma, ptent))
@@ -1685,6 +1895,16 @@ static inline int zap_present_ptes(struct mmu_gather *tlb,
 	if (unlikely(!should_zap_folio(details, folio)))
 		return 1;
 
+#ifdef CONFIG_USER_REPLICATION
+	if (folio_test_replicated(folio)) {
+		BUG_ON(!ptes->pte_replicated);
+
+		zap_present_folio_ptes_replicated(tlb, vma, ptes, pte, ptent, addr,
+						details, rss, force_flush, force_break);
+		return 1;
+	}
+#endif
+
 	/*
 	 * Make sure that the common "small folio" case is as fast as possible
 	 * by keeping the batching logic separate.
@@ -1693,12 +1913,12 @@ static inline int zap_present_ptes(struct mmu_gather *tlb,
 		nr = folio_pte_batch(folio, addr, pte, ptent, max_nr, fpb_flags,
 				     NULL, NULL, NULL);
 
-		zap_present_folio_ptes(tlb, vma, folio, page, pte, ptent, nr,
+		zap_present_folio_ptes(tlb, vma, folio, page, ptes, pte, ptent, nr,
 				       addr, details, rss, force_flush,
 				       force_break);
 		return nr;
 	}
-	zap_present_folio_ptes(tlb, vma, folio, page, pte, ptent, 1, addr,
+	zap_present_folio_ptes(tlb, vma, folio, page, ptes, pte, ptent, 1, addr,
 			       details, rss, force_flush, force_break);
 	return 1;
 }
@@ -1710,6 +1930,7 @@ static unsigned long zap_pte_range(struct mmu_gather *tlb,
 {
 	bool force_flush = false, force_break = false;
 	struct mm_struct *mm = tlb->mm;
+	struct pgtable_private ptes;
 	int rss[NR_MM_COUNTERS];
 	spinlock_t *ptl;
 	pte_t *start_pte;
@@ -1722,6 +1943,7 @@ static unsigned long zap_pte_range(struct mmu_gather *tlb,
 	start_pte = pte = pte_offset_map_lock(mm, pmd, addr, &ptl);
 	if (!pte)
 		return addr;
+	pgtable_update_pte(&ptes, pte);
 
 	flush_tlb_batched_pending(mm);
 	arch_enter_lazy_mmu_mode();
@@ -1730,6 +1952,7 @@ static unsigned long zap_pte_range(struct mmu_gather *tlb,
 		struct folio *folio;
 		struct page *page;
 		int max_nr;
+		int nid;
 
 		nr = 1;
 		if (pte_none(ptent))
@@ -1740,7 +1963,7 @@ static unsigned long zap_pte_range(struct mmu_gather *tlb,
 
 		if (pte_present(ptent)) {
 			max_nr = (end - addr) / PAGE_SIZE;
-			nr = zap_present_ptes(tlb, vma, pte, ptent, max_nr,
+			nr = zap_present_ptes(tlb, &ptes, vma, pte, ptent, max_nr,
 					      addr, details, rss, &force_flush,
 					      &force_break);
 			if (unlikely(force_break)) {
@@ -1755,6 +1978,7 @@ static unsigned long zap_pte_range(struct mmu_gather *tlb,
 		    is_device_exclusive_entry(entry)) {
 			page = pfn_swap_entry_to_page(entry);
 			folio = page_folio(page);
+			BUG_ON(folio_test_replicated(folio));
 			if (unlikely(!should_zap_folio(details, folio)))
 				continue;
 			/*
@@ -1779,6 +2003,7 @@ static unsigned long zap_pte_range(struct mmu_gather *tlb,
 			free_swap_and_cache_nr(entry, nr);
 		} else if (is_migration_entry(entry)) {
 			folio = pfn_swap_entry_folio(entry);
+			BUG_ON(folio_test_replicated(folio));
 			if (!should_zap_folio(details, folio))
 				continue;
 			rss[mm_counter(folio)]--;
@@ -1802,9 +2027,15 @@ static unsigned long zap_pte_range(struct mmu_gather *tlb,
 			/* We should have covered all the swap entry types */
 			WARN_ON_ONCE(1);
 		}
-		clear_not_present_full_ptes(mm, addr, pte, nr, tlb->fullmm);
+
+		if (ptes.pte_replicated) {
+			for_each_memory_node(nid)
+				clear_not_present_full_ptes(mm, addr, ptes.pte_numa[nid], nr, tlb->fullmm);
+		} else {
+			clear_not_present_full_ptes(mm, addr, pte, nr, tlb->fullmm);
+		}
 		zap_install_uffd_wp_if_needed(vma, addr, pte, nr, details, ptent);
-	} while (pte += nr, addr += PAGE_SIZE * nr, addr != end);
+	} while (pgtable_pte_step(&ptes, nr), pte += nr, addr += PAGE_SIZE * nr, addr != end);
 
 	add_mm_rss_vec(mm, rss);
 	arch_leave_lazy_mmu_mode();
@@ -2140,7 +2371,7 @@ static int insert_page_into_pte_locked(struct vm_area_struct *vma, pte_t *pte,
 	folio_get(folio);
 	inc_mm_counter(vma->vm_mm, mm_counter_file(folio));
 	folio_add_file_rmap_pte(folio, page, vma);
-	set_pte_at(vma->vm_mm, addr, pte, mk_pte(page, prot));
+	set_pte_at_replicated(vma->vm_mm, addr, pte, mk_pte(page, prot));
 	return 0;
 }
 
@@ -2432,7 +2663,7 @@ static vm_fault_t insert_pfn(struct vm_area_struct *vma, unsigned long addr,
 			}
 			entry = pte_mkyoung(entry);
 			entry = maybe_mkwrite(pte_mkdirty(entry), vma);
-			if (ptep_set_access_flags(vma, addr, pte, entry, 1))
+			if (ptep_set_access_flags_replicated(vma, addr, pte, entry, 1))
 				update_mmu_cache(vma, addr, pte);
 		}
 		goto out_unlock;
@@ -2449,7 +2680,7 @@ static vm_fault_t insert_pfn(struct vm_area_struct *vma, unsigned long addr,
 		entry = maybe_mkwrite(pte_mkdirty(entry), vma);
 	}
 
-	set_pte_at(mm, addr, pte, entry);
+	set_pte_at_replicated(mm, addr, pte, entry);
 	update_mmu_cache(vma, addr, pte); /* XXX: why not for insert_page? */
 
 out_unlock:
@@ -2647,7 +2878,7 @@ static int remap_pte_range(struct mm_struct *mm, pmd_t *pmd,
 			err = -EACCES;
 			break;
 		}
-		set_pte_at(mm, addr, pte, pte_mkspecial(pfn_pte(pfn, prot)));
+		set_pte_at_replicated(mm, addr, pte, pte_mkspecial(pfn_pte(pfn, prot)));
 		pfn++;
 	} while (pte++, addr += PAGE_SIZE, addr != end);
 	arch_leave_lazy_mmu_mode();
@@ -3185,7 +3416,7 @@ static inline int __wp_page_copy_user(struct page *dst, struct page *src,
 		}
 
 		entry = pte_mkyoung(vmf->orig_pte);
-		if (ptep_set_access_flags(vma, addr, vmf->pte, entry, 0))
+		if (ptep_set_access_flags_replicated(vma, addr, vmf->pte, entry, 0))
 			update_mmu_cache_range(vmf, vma, addr, vmf->pte, 1);
 	}
 
@@ -3363,7 +3594,7 @@ static inline void wp_page_reuse(struct vm_fault *vmf, struct folio *folio)
 	flush_cache_page(vma, vmf->address, pte_pfn(vmf->orig_pte));
 	entry = pte_mkyoung(vmf->orig_pte);
 	entry = maybe_mkwrite(pte_mkdirty(entry), vma);
-	if (ptep_set_access_flags(vma, vmf->address, vmf->pte, entry, 1))
+	if (ptep_set_access_flags_replicated(vma, vmf->address, vmf->pte, entry, 1))
 		update_mmu_cache_range(vmf, vma, vmf->address, vmf->pte, 1);
 	pte_unmap_unlock(vmf->pte, vmf->ptl);
 	count_vm_event(PGREUSE);
@@ -3527,7 +3758,7 @@ static vm_fault_t wp_page_copy(struct vm_fault *vmf)
 		 * that left a window where the new PTE could be loaded into
 		 * some TLBs while the old PTE remains in others.
 		 */
-		ptep_clear_flush(vma, vmf->address, vmf->pte);
+		ptep_clear_flush_replicated(vma, vmf->address, vmf->pte);
 		folio_add_new_anon_rmap(new_folio, vma, vmf->address, RMAP_EXCLUSIVE);
 		folio_add_lru_vma(new_folio, vma);
 		/*
@@ -3536,7 +3767,7 @@ static vm_fault_t wp_page_copy(struct vm_fault *vmf)
 		 * new page to be mapped directly into the secondary page table.
 		 */
 		BUG_ON(unshare && pte_write(entry));
-		set_pte_at_notify(mm, vmf->address, vmf->pte, entry);
+		set_pte_at_notify_replicated(mm, vmf->address, vmf->pte, entry);
 		update_mmu_cache_range(vmf, vma, vmf->address, vmf->pte, 1);
 		if (old_folio) {
 			/*
@@ -3792,8 +4023,10 @@ static vm_fault_t do_wp_page(struct vm_fault *vmf)
 
 	vmf->page = vm_normal_page(vma, vmf->address, vmf->orig_pte);
 
-	if (vmf->page)
+	if (vmf->page) {
 		folio = page_folio(vmf->page);
+		BUG_ON(folio_test_replicated(folio));
+	}
 
 	/*
 	 * Shared mapping: we are guaranteed to have VM_WRITE and
@@ -4051,7 +4284,7 @@ static vm_fault_t pte_marker_clear(struct vm_fault *vmf)
 	 * So is_pte_marker() check is not enough to safely drop the pte.
 	 */
 	if (pte_same(vmf->orig_pte, ptep_get(vmf->pte)))
-		pte_clear(vmf->vma->vm_mm, vmf->address, vmf->pte);
+		pte_clear_replicated(vmf->vma->vm_mm, vmf->address, vmf->pte);
 	pte_unmap_unlock(vmf->pte, vmf->ptl);
 	return 0;
 }
@@ -4378,6 +4611,8 @@ check_folio:
 	BUG_ON(!folio_test_anon(folio) && folio_test_mappedtodisk(folio));
 	BUG_ON(folio_test_anon(folio) && PageAnonExclusive(page));
 
+	BUG_ON(folio_test_replicated(folio));
+
 	/*
 	 * Check under PT lock (to protect against concurrent fork() sharing
 	 * the swap entry concurrently) for certainly exclusive pages.
@@ -4481,7 +4716,7 @@ check_folio:
 
 	VM_BUG_ON(!folio_test_anon(folio) ||
 			(pte_write(pte) && !PageAnonExclusive(page)));
-	set_ptes(vma->vm_mm, address, ptep, pte, nr_pages);
+	set_ptes_replicated(vma->vm_mm, address, ptep, pte, nr_pages);
 	arch_do_swap_page_nr(vma->vm_mm, vma, address,
 			pte, pte, nr_pages);
 
@@ -4660,7 +4895,7 @@ static vm_fault_t do_anonymous_page(struct vm_fault *vmf)
 
 	/* Use the zero-page for reads */
 	if (!(vmf->flags & FAULT_FLAG_WRITE) &&
-			!mm_forbids_zeropage(vma->vm_mm)) {
+			!mm_forbids_zeropage(vma->vm_mm) && !vma_has_replicas(vma)) {
 		entry = pte_mkspecial(pfn_pte(my_zero_pfn(vmf->address),
 						vma->vm_page_prot));
 		vmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd,
@@ -4739,7 +4974,7 @@ static vm_fault_t do_anonymous_page(struct vm_fault *vmf)
 setpte:
 	if (vmf_orig_pte_uffd_wp(vmf))
 		entry = pte_mkuffd_wp(entry);
-	set_ptes(vma->vm_mm, addr, vmf->pte, entry, nr_pages);
+	set_ptes_replicated(vma->vm_mm, addr, vmf->pte, entry, nr_pages);
 
 	/* No need to invalidate - it was non-present before */
 	update_mmu_cache_range(vmf, vma, addr, vmf->pte, nr_pages);
@@ -4948,7 +5183,7 @@ void set_pte_range(struct vm_fault *vmf, struct folio *folio,
 	} else {
 		folio_add_file_rmap_ptes(folio, page, nr, vma);
 	}
-	set_ptes(vma->vm_mm, addr, vmf->pte, entry, nr);
+	set_ptes_replicated(vma->vm_mm, addr, vmf->pte, entry, nr);
 
 	/* no need to invalidate: a not-present page won't be cached */
 	update_mmu_cache_range(vmf, vma, addr, vmf->pte, nr);
@@ -5003,6 +5238,8 @@ vm_fault_t finish_fault(struct vm_fault *vmf)
 		if (ret)
 			return ret;
 	}
+
+	BUG_ON(PageReplicated(page));
 
 	if (pmd_none(*vmf->pmd)) {
 		if (PageTransCompound(page)) {
@@ -5374,12 +5611,12 @@ static void numa_rebuild_single_mapping(struct vm_fault *vmf, struct vm_area_str
 {
 	pte_t pte, old_pte;
 
-	old_pte = ptep_modify_prot_start(vma, fault_addr, fault_pte);
+	old_pte = ptep_modify_prot_start_replicated(vma, fault_addr, fault_pte);
 	pte = pte_modify(old_pte, vma->vm_page_prot);
 	pte = pte_mkyoung(pte);
 	if (writable)
 		pte = pte_mkwrite(pte, vma);
-	ptep_modify_prot_commit(vma, fault_addr, fault_pte, old_pte, pte);
+	ptep_modify_prot_commit_replicated(vma, fault_addr, fault_pte, old_pte, pte);
 	update_mmu_cache_range(vmf, vma, fault_addr, fault_pte, 1);
 }
 
@@ -5422,6 +5659,37 @@ static void numa_rebuild_large_mapping(struct vm_fault *vmf, struct vm_area_stru
 	}
 }
 
+#ifdef CONFIG_USER_REPLICATION
+static int numa_replicate_page(struct vm_fault *vmf)
+{
+	struct vm_area_struct *vma = vmf->vma;
+	struct mm_struct *mm = vmf->vma->vm_mm;
+	struct mmu_gather tlb;
+	unsigned long start = vmf->address & PAGE_MASK;
+	unsigned long end = start + PAGE_SIZE;
+	int ret = 1;
+
+	/*
+	 * This should not be possible,
+	 * because we have just handled page fault up to pmd level,
+	 * so pmd tables must exist and be replicated.
+	 * In fact, even pte level tables must be replicated at this point.
+	 */
+	BUG_ON(pmd_none(*vmf->pmd) || !numa_pgtable_replicated(vmf->pmd));
+
+	tlb_gather_mmu(&tlb, mm);
+	tlb_start_vma(&tlb, vma);
+
+	if (phys_duplicate_pte_range(&tlb, vma, vmf->pmd, start, end) != end)
+		ret = 0;
+
+	tlb_end_vma(&tlb, vma);
+	tlb_finish_mmu(&tlb);
+
+	return ret;
+}
+#endif
+
 static vm_fault_t do_numa_page(struct vm_fault *vmf)
 {
 	struct vm_area_struct *vma = vmf->vma;
@@ -5462,6 +5730,8 @@ static vm_fault_t do_numa_page(struct vm_fault *vmf)
 	if (!folio || folio_is_zone_device(folio))
 		goto out_map;
 
+	BUG_ON(folio_test_replicated(folio));
+
 	/*
 	 * Avoid grouping on RO pages in general. RO pages shouldn't hurt as
 	 * much anyway since they can be in shared cache state. This misses
@@ -5491,13 +5761,47 @@ static vm_fault_t do_numa_page(struct vm_fault *vmf)
 	else
 		last_cpupid = folio_last_cpupid(folio);
 	target_nid = numa_migrate_prep(folio, vma, vmf->address, nid, &flags);
-	if (target_nid == NUMA_NO_NODE) {
+	if (target_nid == NUMA_NO_NODE && !vma_has_replicas(vma)) {
 		folio_put(folio);
 		goto out_map;
 	}
+
+	if (vma_has_replicas(vma))
+		BUG_ON(!numa_pgtable_replicated(vmf->pte));
+
 	pte_unmap_unlock(vmf->pte, vmf->ptl);
 	writable = false;
 	ignore_writable = true;
+
+#ifdef CONFIG_USER_REPLICATION
+	if (vma_has_replicas(vma)) {
+		/* Drop the reference count that was elevated in numa_migrate_prep() */
+		folio_put(folio);
+
+		if (numa_replicate_page(vmf)) {
+			vmf->replica_action = REPLICA_NONE;
+			if (target_nid != NUMA_NO_NODE)
+				nid = target_nid;
+			flags |= TNF_FAULT_LOCAL;
+			task_numa_fault(last_cpupid, nid, 1, flags);
+			return 0;
+		}
+
+		/*
+		 * Checking for spurious numa-fault.
+		 * See kernel/sched/fair.c:task_numa_work() for the same if-statement.
+		 */
+		if (vma->vm_file && ((vma->vm_flags & (VM_READ|VM_WRITE)) == VM_READ)) {
+			/* do not task_numa_fault() in the end of function */
+			nid = NUMA_NO_NODE;
+			goto out_unmap;
+		}
+
+		if (target_nid == NUMA_NO_NODE) {
+			goto out_unmap;
+		}
+	}
+#endif
 
 	/* Migrate to the requested node */
 	if (migrate_misplaced_folio(folio, vma, target_nid)) {
@@ -5506,8 +5810,11 @@ static vm_fault_t do_numa_page(struct vm_fault *vmf)
 		task_numa_fault(last_cpupid, nid, 1, flags);
 		return 0;
 	}
-
 	flags |= TNF_MIGRATE_FAIL;
+
+#ifdef CONFIG_USER_REPLICATION
+out_unmap:
+#endif
 	vmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd, 
 			               vmf->address, &vmf->ptl);
 	if (unlikely(!vmf->pte))
@@ -5680,7 +5987,7 @@ static vm_fault_t handle_pte_fault(struct vm_fault *vmf)
 			entry = pte_mkdirty(entry);
 	}
 	entry = pte_mkyoung(entry);
-	if (ptep_set_access_flags(vmf->vma, vmf->address, vmf->pte, entry,
+	if (ptep_set_access_flags_replicated(vmf->vma, vmf->address, vmf->pte, entry,
 				vmf->flags & FAULT_FLAG_WRITE)) {
 		update_mmu_cache_range(vmf, vmf->vma, vmf->address,
 				vmf->pte, 1);
@@ -5726,12 +6033,12 @@ static vm_fault_t __handle_mm_fault(struct vm_area_struct *vma,
 	p4d_t *p4d;
 	vm_fault_t ret;
 
-	pgd = pgd_offset(mm, address);
-	p4d = p4d_alloc(mm, pgd, address);
+	pgd = fault_pgd_offset(&vmf, address);
+	p4d = fault_p4d_alloc(&vmf, mm, pgd, address);
 	if (!p4d)
 		return VM_FAULT_OOM;
 
-	vmf.pud = pud_alloc(mm, p4d, address);
+	vmf.pud = fault_pud_alloc(&vmf, mm, p4d, address);
 	if (!vmf.pud)
 		return VM_FAULT_OOM;
 retry_pud:
@@ -5763,7 +6070,7 @@ retry_pud:
 		}
 	}
 
-	vmf.pmd = pmd_alloc(mm, vmf.pud, address);
+	vmf.pmd = fault_pmd_alloc(&vmf, mm, vmf.pud, address);
 	if (!vmf.pmd)
 		return VM_FAULT_OOM;
 
@@ -5804,6 +6111,8 @@ retry_pud:
 		}
 	}
 
+	if (fault_pte_alloc(&vmf))
+		return VM_FAULT_OOM;
 	return handle_pte_fault(&vmf);
 }
 
@@ -6847,6 +7156,25 @@ void __init ptlock_cache_init(void)
 			SLAB_PANIC, NULL);
 }
 
+#ifdef CONFIG_KERNEL_REPLICATION
+bool ptlock_alloc(struct ptdesc *ptdesc)
+{
+	spinlock_t *ptl;
+
+	ptl = kmem_cache_alloc(page_ptl_cachep, GFP_KERNEL);
+	if (!ptl)
+		return false;
+	ptdesc->ptl = ptl;
+	ptdesc->master_table = ptdesc;
+	return true;
+}
+
+void ptlock_free(struct ptdesc *ptdesc)
+{
+	kmem_cache_free(page_ptl_cachep, ptdesc->ptl);
+	ptdesc->master_table = NULL;
+}
+#else
 bool ptlock_alloc(struct ptdesc *ptdesc)
 {
 	spinlock_t *ptl;
@@ -6862,6 +7190,8 @@ void ptlock_free(struct ptdesc *ptdesc)
 {
 	kmem_cache_free(page_ptl_cachep, ptdesc->ptl);
 }
+#endif
+
 #endif
 
 /**

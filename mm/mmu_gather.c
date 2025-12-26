@@ -9,6 +9,7 @@
 #include <linux/smp.h>
 #include <linux/swap.h>
 #include <linux/rmap.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/pgalloc.h>
 #include <asm/tlb.h>
@@ -167,6 +168,19 @@ static bool __tlb_remove_folio_pages_size(struct mmu_gather *tlb,
 {
 	int flags = delay_rmap ? ENCODED_PAGE_BIT_DELAY_RMAP : 0;
 	struct mmu_gather_batch *batch;
+#ifndef CONFIG_USER_REPLICATION
+	/*
+	 * Make sure that we can always add another "page" + "nr_pages",
+	 * requiring two entries instead of only a single one.
+	 */
+	const int batch_reserve = 1;
+#else
+	/*
+	 * And also make sure that we can always add fully replicated pages,
+	 * requiring 'mem_nodes' entries.
+	 */
+	const int batch_reserve = max(1, num_node_state(N_MEMORY) - 1);
+#endif
 
 	VM_BUG_ON(!tlb->end);
 
@@ -188,19 +202,56 @@ static bool __tlb_remove_folio_pages_size(struct mmu_gather *tlb,
 		batch->encoded_pages[batch->nr++] = encode_page(page, flags);
 		batch->encoded_pages[batch->nr++] = encode_nr_pages(nr_pages);
 	}
-	/*
-	 * Make sure that we can always add another "page" + "nr_pages",
-	 * requiring two entries instead of only a single one.
-	 */
-	if (batch->nr >= batch->max - 1) {
+
+	if (batch->nr >= batch->max - batch_reserve) {
 		if (!tlb_next_batch(tlb))
 			return true;
 		batch = tlb->active;
 	}
-	VM_BUG_ON_PAGE(batch->nr > batch->max - 1, page);
+	VM_BUG_ON_PAGE(batch->nr > batch->max - batch_reserve, page);
 
 	return false;
 }
+
+#ifdef CONFIG_USER_REPLICATION
+bool __tlb_remove_replica_pages_size(struct mmu_gather *tlb, struct page **pages,
+		int page_size)
+{
+	struct mmu_gather_batch *batch;
+	/*
+	 * Make sure that we can always add another "page" + "nr_pages",
+	 * requiring two entries instead of only a single one.
+	 *
+	 * And also make sure that we can always add fully replicated pages,
+	 * requiring 'mem_nodes' entries.
+	 */
+	const int batch_reserve = max(1, num_node_state(N_MEMORY) - 1);
+	int nid;
+
+	VM_BUG_ON(!tlb->end);
+
+#ifdef CONFIG_MMU_GATHER_PAGE_SIZE
+	VM_WARN_ON(tlb->page_size != page_size);
+#endif
+
+	batch = tlb->active;
+	/*
+	 * Add the page and check if we are full. If so
+	 * force a flush.
+	 */
+	for_each_memory_node(nid)
+		batch->encoded_pages[batch->nr++] = encode_page(pages[nid], 0);
+
+	if (batch->nr >= batch->max - batch_reserve) {
+		if (!tlb_next_batch(tlb))
+			return true;
+		batch = tlb->active;
+	}
+	VM_BUG_ON_PAGE(batch->nr > batch->max - batch_reserve, pages[0]);
+
+	return false;
+}
+#endif
 
 bool __tlb_remove_folio_pages(struct mmu_gather *tlb, struct page *page,
 		unsigned int nr_pages, bool delay_rmap)

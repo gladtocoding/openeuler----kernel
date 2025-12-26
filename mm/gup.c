@@ -19,6 +19,7 @@
 #include <linux/mm_inline.h>
 #include <linux/sched/mm.h>
 #include <linux/shmem_fs.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/mmu_context.h>
 #include <asm/tlbflush.h>
@@ -441,7 +442,7 @@ static int follow_pfn_pte(struct vm_area_struct *vma, unsigned long address,
 		entry = pte_mkyoung(entry);
 
 		if (!pte_same(orig_entry, entry)) {
-			set_pte_at(vma->vm_mm, address, pte, entry);
+			set_pte_at_replicated(vma->vm_mm, address, pte, entry);
 			update_mmu_cache(vma, address, pte);
 		}
 	}

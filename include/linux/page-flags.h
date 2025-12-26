@@ -139,6 +139,10 @@ enum pageflags {
 #ifdef CONFIG_DYNAMIC_POOL
 	PG_pool,		/* Page is allocated from dynamic pool */
 #endif
+
+#ifdef CONFIG_KERNEL_REPLICATION
+	PG_replicated,
+#endif
 	__NR_PAGEFLAGS,
 
 	PG_readahead = PG_reclaim,
@@ -635,6 +639,12 @@ PAGEFLAG(Pool, pool, PF_NO_TAIL)
 PAGEFLAG_FALSE(Pool, pool)
 #endif
 
+#ifdef CONFIG_KERNEL_REPLICATION
+PAGEFLAG(Replicated, replicated, PF_ANY)
+#else
+PAGEFLAG_FALSE(Replicated, replicated)
+#endif
+
 /*
  * On an anonymous page mapped into a user virtual memory area,
  * page->mapping points to its anon_vma, not to a struct address_space;
@@ -1092,6 +1102,12 @@ static __always_inline void __ClearPageAnonExclusive(struct page *page)
 #define __PG_MLOCKED		0
 #endif
 
+#ifdef CONFIG_KERNEL_REPLICATION
+#define __PG_REPLICATED		(1UL << PG_replicated)
+#else
+#define __PG_REPLICATED		0
+#endif
+
 /*
  * Flags checked when a page is freed.  Pages being freed should not have
  * these flags set.  If they are, there is a problem.
@@ -1101,7 +1117,7 @@ static __always_inline void __ClearPageAnonExclusive(struct page *page)
 	 1UL << PG_private	| 1UL << PG_private_2	|	\
 	 1UL << PG_writeback	| 1UL << PG_reserved	|	\
 	 1UL << PG_slab		| 1UL << PG_active 	|	\
-	 1UL << PG_unevictable	| __PG_MLOCKED | LRU_GEN_MASK)
+	 1UL << PG_unevictable	| __PG_REPLICATED | __PG_MLOCKED | LRU_GEN_MASK)
 
 /*
  * Flags checked when a page is prepped for return by the page allocator.

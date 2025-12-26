@@ -31,6 +31,7 @@
 #include <linux/swapops.h>
 #include <linux/shmem_fs.h>
 #include <linux/mmu_notifier.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/tlb.h>
 
@@ -503,6 +504,12 @@ restart:
 		folio = vm_normal_folio(vma, addr, ptent);
 		if (!folio || folio_is_zone_device(folio))
 			continue;
+		/*
+		 * We do not care about replicated pages here,
+		 * they are unevictable and invisible for reclaim anyway
+		 */
+		if (folio_test_replicated(folio))
+			continue;
 
 		/*
 		 * If we encounter a large folio, only split it if it is not
@@ -560,7 +567,7 @@ restart:
 			continue;
 
 		if (!pageout && pte_young(ptent)) {
-			clear_young_dirty_ptes(vma, addr, pte, nr,
+			clear_young_dirty_ptes_replicated(vma, addr, pte, nr,
 					       CYDP_CLEAR_YOUNG);
 			tlb_remove_tlb_entries(tlb, pte, nr, addr);
 		}
@@ -724,10 +731,10 @@ static int madvise_free_pte_range(pmd_t *pmd, unsigned long addr,
 				nr = swap_pte_batch(pte, max_nr, ptent);
 				nr_swap -= nr;
 				free_swap_and_cache_nr(entry, nr);
-				clear_not_present_full_ptes(mm, addr, pte, nr, tlb->fullmm);
+				clear_not_present_full_ptes_replicated(mm, addr, pte, nr, tlb->fullmm);
 			} else if (is_hwpoison_entry(entry) ||
 				   is_poisoned_swp_entry(entry)) {
-				pte_clear_not_present_full(mm, addr, pte, tlb->fullmm);
+				pte_clear_not_present_full_replicated(mm, addr, pte, tlb->fullmm);
 			}
 			continue;
 		}
@@ -735,7 +742,8 @@ static int madvise_free_pte_range(pmd_t *pmd, unsigned long addr,
 		folio = vm_normal_folio(vma, addr, ptent);
 		if (!folio || folio_is_zone_device(folio))
 			continue;
-
+		if (folio_test_replicated(folio))
+			continue;
 		/*
 		 * If we encounter a large folio, only split it if it is not
 		 * fully mapped within the range we are operating on. Otherwise
@@ -803,7 +811,7 @@ static int madvise_free_pte_range(pmd_t *pmd, unsigned long addr,
 		}
 
 		if (pte_young(ptent) || pte_dirty(ptent)) {
-			clear_young_dirty_ptes(vma, addr, pte, nr, cydp_flags);
+			clear_young_dirty_ptes_replicated(vma, addr, pte, nr, cydp_flags);
 			tlb_remove_tlb_entries(tlb, pte, nr, addr);
 		}
 		folio_mark_lazyfree(folio);

@@ -40,6 +40,7 @@
 #include <linux/oom.h>
 #include <linux/numa.h>
 #include <linux/pagewalk.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/tlbflush.h>
 #include "internal.h"
@@ -1138,20 +1139,20 @@ static int write_protect_page(struct vm_area_struct *vma, struct page *page,
 		 *
 		 * See Documentation/mm/mmu_notifier.rst
 		 */
-		entry = ptep_clear_flush(vma, pvmw.address, pvmw.pte);
+		entry = ptep_clear_flush_replicated(vma, pvmw.address, pvmw.pte);
 		/*
 		 * Check that no O_DIRECT or similar I/O is in progress on the
 		 * page
 		 */
 		if (page_mapcount(page) + 1 + swapped != page_count(page)) {
-			set_pte_at(mm, pvmw.address, pvmw.pte, entry);
+			set_pte_at_replicated(mm, pvmw.address, pvmw.pte, entry);
 			goto out_unlock;
 		}
 
 		/* See folio_try_share_anon_rmap_pte(): clear PTE first. */
 		if (anon_exclusive &&
 		    folio_try_share_anon_rmap_pte(page_folio(page), page)) {
-			set_pte_at(mm, pvmw.address, pvmw.pte, entry);
+			set_pte_at_replicated(mm, pvmw.address, pvmw.pte, entry);
 			goto out_unlock;
 		}
 
@@ -1162,7 +1163,7 @@ static int write_protect_page(struct vm_area_struct *vma, struct page *page,
 		if (pte_write(entry))
 			entry = pte_wrprotect(entry);
 
-		set_pte_at_notify(mm, pvmw.address, pvmw.pte, entry);
+		set_pte_at_notify_replicated(mm, pvmw.address, pvmw.pte, entry);
 	}
 	*orig_pte = entry;
 	err = 0;
@@ -1263,8 +1264,8 @@ static int replace_page(struct vm_area_struct *vma, struct page *page,
 	 *
 	 * See Documentation/mm/mmu_notifier.rst
 	 */
-	ptep_clear_flush(vma, addr, ptep);
-	set_pte_at_notify(mm, addr, ptep, newpte);
+	ptep_clear_flush_replicated(vma, addr, ptep);
+	set_pte_at_notify_replicated(mm, addr, ptep, newpte);
 	add_reliable_page_counter(page, mm, -1);
 
 	folio = page_folio(page);
@@ -2392,7 +2393,7 @@ next_mm:
 			continue;
 		if (ksm_scan.address < vma->vm_start)
 			ksm_scan.address = vma->vm_start;
-		if (!vma->anon_vma)
+		if (!vma->anon_vma || vma_has_replicas(vma))
 			ksm_scan.address = vma->vm_end;
 
 		while (ksm_scan.address < vma->vm_end) {

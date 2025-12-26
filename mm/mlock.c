@@ -25,6 +25,7 @@
 #include <linux/memcontrol.h>
 #include <linux/mm_inline.h>
 #include <linux/secretmem.h>
+#include <linux/numa_user_replication.h>
 
 #include "internal.h"
 
@@ -490,6 +491,13 @@ static int mlock_fixup(struct vma_iterator *vmi, struct vm_area_struct *vma,
 		/* don't set VM_LOCKED or VM_LOCKONFAULT and don't count */
 		goto out;
 
+#ifdef CONFIG_USER_REPLICATION
+	if (!(newflags & VM_REPLICA_COMMIT) && vma_has_replicas(vma)) {
+		if ((ret = phys_deduplicate(vma, start, end - start, true)))
+			goto out;
+	}
+#endif
+
 	pgoff = vma->vm_pgoff + ((start - vma->vm_start) >> PAGE_SHIFT);
 	*prev = vma_merge(vmi, mm, *prev, start, end, newflags,
 			vma->anon_vma, vma->vm_file, pgoff, vma_policy(vma),
@@ -570,6 +578,18 @@ static int apply_vma_lock_flags(unsigned long start, size_t len,
 
 		newflags = vma->vm_flags & ~VM_LOCKED_MASK;
 		newflags |= flags;
+
+#ifdef CONFIG_USER_REPLICATION
+		if (vma->vm_mm && memcg_replication_enabled(vma->vm_mm)) {
+			WARN_ON_ONCE(!numa_is_vma_replicant(vma));
+			newflags |= VM_REPLICA_INIT;
+			if (vmflags_might_be_replicated(newflags))
+				newflags |= VM_REPLICA_COMMIT;
+			else
+				newflags &= ~VM_REPLICA_COMMIT;
+		}
+#endif
+
 		/* Here we know that  vma->vm_start <= nstart < vma->vm_end. */
 		tmp = vma->vm_end;
 		if (tmp > end)
@@ -766,6 +786,17 @@ static int apply_mlockall_flags(int flags)
 
 		newflags = vma->vm_flags & ~VM_LOCKED_MASK;
 		newflags |= to_add;
+
+#ifdef CONFIG_USER_REPLICATION
+		if (vma->vm_mm && memcg_replication_enabled(vma->vm_mm)) {
+			WARN_ON_ONCE(!numa_is_vma_replicant(vma));
+			newflags |= VM_REPLICA_INIT;
+			if (vmflags_might_be_replicated(newflags))
+				newflags |= VM_REPLICA_COMMIT;
+			else
+				newflags &= ~VM_REPLICA_COMMIT;
+		}
+#endif
 
 		/* Ignore errors */
 		mlock_fixup(&vmi, vma, &prev, vma->vm_start, vma->vm_end,

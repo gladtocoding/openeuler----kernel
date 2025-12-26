@@ -81,6 +81,7 @@
 #include <linux/audit.h>
 #include <linux/poll.h>
 #include <linux/nsproxy.h>
+#include <linux/numa_user_replication.h>
 #include <linux/oom.h>
 #include <linux/elf.h>
 #include <linux/pid_namespace.h>
@@ -3503,6 +3504,78 @@ static const struct file_operations proc_pid_xcall_operations = {
 };
 #endif
 
+#ifdef CONFIG_USER_REPLICATION
+
+static ssize_t numa_replication_read(struct file *file, char __user *buf,
+			size_t count, loff_t *ppos)
+{
+	struct task_struct *task = get_proc_task(file_inode(file));
+	struct mm_struct *mm;
+	char buffer[PROC_NUMBUF];
+	size_t len;
+	int ret;
+
+	if (!task)
+		return -ESRCH;
+
+	ret = 0;
+	mm = get_task_mm(task);
+	if (mm) {
+		len = snprintf(buffer, sizeof(buffer), "%d\n", memcg_replication_enabled(mm));
+		mmput(mm);
+		ret = simple_read_from_buffer(buf, count, ppos, buffer, len);
+	}
+
+	put_task_struct(task);
+
+	return ret;
+}
+
+static ssize_t numa_replication_write(struct file *file, const char __user *buf,
+			size_t count, loff_t *ppos)
+{
+	struct task_struct *task;
+	struct mm_struct *mm;
+	int val, ret;
+
+	ret = kstrtoint_from_user(buf, count, 0, &val);
+	if (ret < 0)
+		return ret;
+
+	if (!is_text_replicated())
+		return -EINVAL;
+
+	ret = -ESRCH;
+	task = get_proc_task(file_inode(file));
+	if (!task)
+		goto out_no_task;
+
+	mm = get_task_mm(task);
+	if (!mm)
+		goto out_no_mm;
+	ret = 0;
+
+	if ((val != 0 && val != 1) || (val == 0 && memcg_replication_enabled(mm)))
+		ret = -EINVAL;
+	else if (val == 1)
+		numa_mm_handle_replication(mm, true, FORK_DISCARD_REPLICA);
+
+	mmput(mm);
+out_no_mm:
+	put_task_struct(task);
+out_no_task:
+	if (ret < 0)
+		return ret;
+	return count;
+}
+
+static const struct file_operations proc_numa_replication_operations = {
+	.read	= numa_replication_read,
+	.write	= numa_replication_write,
+};
+
+#endif
+
 /*
  * Thread groups
  */
@@ -3548,6 +3621,9 @@ static const struct pid_entry tgid_base_stuff[] = {
 	REG("maps",       S_IRUGO, proc_pid_maps_operations),
 #ifdef CONFIG_NUMA
 	REG("numa_maps",  S_IRUGO, proc_pid_numa_maps_operations),
+#endif
+#ifdef CONFIG_USER_REPLICATION
+	REG("numa_replication", S_IRUSR|S_IWUSR, proc_numa_replication_operations),
 #endif
 	REG("mem",        S_IRUSR|S_IWUSR, proc_mem_operations),
 	LNK("cwd",        proc_cwd_link),

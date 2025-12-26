@@ -247,7 +247,15 @@ static inline void tlb_remove_table_sync_one(void) { }
  * If we can't allocate a page to make a big batch of page pointers
  * to work on, then just handle a few from the on-stack structure.
  */
+#ifndef CONFIG_USER_REPLICATION
 #define MMU_GATHER_BUNDLE	8
+#else
+#if MAX_NUMNODES < 8
+#define MMU_GATHER_BUNDLE	8
+#else
+#define MMU_GATHER_BUNDLE	MAX_NUMNODES
+#endif
+#endif
 
 struct mmu_gather_batch {
 	struct mmu_gather_batch	*next;
@@ -269,6 +277,12 @@ struct mmu_gather_batch {
 
 extern bool __tlb_remove_page_size(struct mmu_gather *tlb, struct page *page,
 		bool delay_rmap, int page_size);
+
+#ifdef CONFIG_USER_REPLICATION
+extern bool __tlb_remove_replica_pages_size(struct mmu_gather *tlb, struct page **pages,
+		int page_size);
+#endif
+
 bool __tlb_remove_folio_pages(struct mmu_gather *tlb, struct page *page,
 		unsigned int nr_pages, bool delay_rmap);
 
@@ -481,6 +495,14 @@ static __always_inline bool __tlb_remove_page(struct mmu_gather *tlb,
 {
 	return __tlb_remove_page_size(tlb, page, delay_rmap, PAGE_SIZE);
 }
+
+#ifdef CONFIG_USER_REPLICATION
+static __always_inline bool __tlb_remove_replica_pages(struct mmu_gather *tlb,
+		struct page **pages)
+{
+	return __tlb_remove_replica_pages_size(tlb, pages, PAGE_SIZE);
+}
+#endif
 
 /* tlb_remove_page
  *	Similar to __tlb_remove_page but will call tlb_flush_mmu() itself when

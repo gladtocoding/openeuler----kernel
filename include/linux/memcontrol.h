@@ -421,7 +421,11 @@ struct mem_cgroup {
 	struct dynamic_pool *dpool;
 #endif
 
+#ifdef CONFIG_USER_REPLICATION
+	KABI_USE(1, bool user_replication_active)
+#else
 	KABI_RESERVE(1)
+#endif
 	KABI_RESERVE(2)
 	KABI_RESERVE(3)
 	KABI_RESERVE(4)

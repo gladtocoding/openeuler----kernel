@@ -51,6 +51,7 @@
 #include <linux/sched/sysctl.h>
 #include <linux/memory-tiers.h>
 #include <linux/dynamic_pool.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/tlbflush.h>
 
@@ -264,7 +265,7 @@ static bool remove_migration_pte(struct folio *folio,
 							pvmw.address, rmap_flags);
 			else
 				folio_add_file_rmap_pte(folio, new, vma);
-			set_pte_at(vma->vm_mm, pvmw.address, pvmw.pte, pte);
+			set_pte_at_replicated(vma->vm_mm, pvmw.address, pvmw.pte, pte);
 		}
 		if (vma->vm_flags & VM_LOCKED)
 			mlock_drain_local();
@@ -2157,7 +2158,8 @@ static int add_page_for_migration(struct mm_struct *mm, const void __user *p,
 
 	err = -EFAULT;
 	vma = vma_lookup(mm, addr);
-	if (!vma || !vma_migratable(vma))
+	/* if page belongs to fully replicated vma, we don't want to move it here */
+	if (!vma || !vma_migratable(vma) || vma_has_replicas(vma))
 		goto out;
 
 	/* FOLL_DUMP to ignore special (like zero) pages */
@@ -2358,7 +2360,8 @@ static void do_pages_stat_array(struct mm_struct *mm, unsigned long nr_pages,
 		int err = -EFAULT;
 
 		vma = vma_lookup(mm, addr);
-		if (!vma)
+		/* Skip fully replicated vmas */
+		if (!vma || vma_has_replicas(vma))
 			goto set_status;
 
 		/* FOLL_DUMP to ignore special (like zero) pages */
@@ -2631,6 +2634,8 @@ int migrate_misplaced_folio(struct folio *folio, struct vm_area_struct *vma,
 	int nr_remaining;
 	unsigned int nr_succeeded;
 	LIST_HEAD(migratepages);
+
+	BUG_ON(folio_test_replicated(folio));
 
 	/*
 	 * Don't migrate file folios that are mapped in multiple processes

@@ -68,6 +68,7 @@
 #include <linux/sched/isolation.h>
 #include <linux/parser.h>
 #include <linux/dynamic_pool.h>
+#include <linux/numa_user_replication.h>
 
 #ifdef CONFIG_MEMCG_SWAP_QOS
 #include <linux/blkdev.h>
@@ -207,6 +208,9 @@ static struct move_charge_struct {
 	struct mm_struct  *mm;
 	struct mem_cgroup *from;
 	struct mem_cgroup *to;
+#ifdef CONFIG_USER_REPLICATION
+	struct mem_cgroup *to_repl;
+#endif
 	unsigned long flags;
 	unsigned long precharge;
 	unsigned long moved_charge;
@@ -4209,6 +4213,11 @@ static int mem_cgroup_move_charge_write(struct cgroup_subsys_state *css,
 	if (val & ~MOVE_MASK)
 		return -EINVAL;
 
+#ifdef CONFIG_USER_REPLICATION
+	if (memcg->user_replication_active)
+		return -EINVAL;
+#endif
+
 	/*
 	 * No kind of locking is needed in here, because ->can_attach() will
 	 * check this value once in the beginning of the process, and then carry
@@ -6125,6 +6134,46 @@ out_unlock:
 }
 #endif
 
+#ifdef CONFIG_USER_REPLICATION
+static int memory_numa_replication_show(struct seq_file *m, void *v)
+{
+	struct mem_cgroup *memcg = mem_cgroup_from_seq(m);
+	int replication_mode = READ_ONCE(memcg->user_replication_active);
+
+	if (replication_mode) {
+		seq_printf(m, "enabled\n");
+	} else {
+		seq_printf(m, "disabled\n");
+	}
+
+	return 0;
+}
+
+static ssize_t memory_numa_replication_write(struct kernfs_open_file *of, char *buf,
+			      size_t nbytes, loff_t off)
+{
+	struct mem_cgroup *memcg = mem_cgroup_from_css(of_css(of));
+	struct cgroup *cgrp = of_css(of)->cgroup;
+
+	buf = strstrip(buf);
+	if (!buf)
+		return -EINVAL;
+
+	if (cgroup_has_tasks(cgrp) || !is_text_replicated())
+		return -EINVAL;
+
+	if (!strcmp(buf, "enable")) {
+		WRITE_ONCE(memcg->move_charge_at_immigrate, MOVE_MASK);
+		WRITE_ONCE(memcg->user_replication_active, true);
+	} else if (!strcmp(buf, "disable")) {
+		WRITE_ONCE(memcg->user_replication_active, false);
+	} else {
+		return -EINVAL;
+	}
+
+	return nbytes;
+}
+#endif
 
 static struct cftype mem_cgroup_legacy_files[] = {
 	{
@@ -6362,6 +6411,14 @@ static struct cftype mem_cgroup_legacy_files[] = {
 		.name = "dhugetlb.2M.reserved_pages",
 		.write = mem_cgroup_dpool_2M_write,
 		.flags = CFTYPE_NO_PREFIX | CFTYPE_WORLD_WRITABLE | CFTYPE_NOT_ON_ROOT,
+	},
+#endif
+#ifdef CONFIG_USER_REPLICATION
+	{
+		.name = "numa_replication",
+		.flags = CFTYPE_NOT_ON_ROOT,
+		.seq_show = memory_numa_replication_show,
+		.write = memory_numa_replication_write,
 	},
 #endif
 	{ },	/* terminate */
@@ -6616,6 +6673,9 @@ mem_cgroup_css_alloc(struct cgroup_subsys_state *parent_css)
 #endif
 #ifdef CONFIG_MEMCG_V1_RECLAIM
 	memcg->high_async_ratio = HIGH_ASYNC_RATIO_BASE;
+#endif
+#ifdef CONFIG_USER_REPLICATION
+	memcg->user_replication_active = false;
 #endif
 	page_counter_set_high(&memcg->swap, PAGE_COUNTER_MAX);
 	if (parent) {
@@ -7386,11 +7446,28 @@ static void mem_cgroup_clear_mc(void)
 	spin_lock(&mc.lock);
 	mc.from = NULL;
 	mc.to = NULL;
+#ifdef CONFIG_USER_REPLICATION
+	mc.to_repl = NULL;
+#endif
 	mc.mm = NULL;
 	spin_unlock(&mc.lock);
 
 	mmput(mm);
 }
+
+#ifdef CONFIG_USER_REPLICATION
+static void mem_cgroup_clear_mc_replicated(void)
+{
+	struct mm_struct *mm = mc.mm;
+
+	spin_lock(&mc.lock);
+	mc.to_repl = NULL;
+	mc.mm = NULL;
+	spin_unlock(&mc.lock);
+
+	mmput(mm);
+}
+#endif
 
 static int mem_cgroup_can_attach(struct cgroup_taskset *tset)
 {
@@ -7401,10 +7478,14 @@ static int mem_cgroup_can_attach(struct cgroup_taskset *tset)
 	struct mm_struct *mm;
 	unsigned long move_flags;
 	int ret = 0;
-
+#ifdef CONFIG_USER_REPLICATION
+	/* charge immigration isn't supported on the default hierarchy */
+	bool bother_charge = !cgroup_subsys_on_dfl(memory_cgrp_subsys);
+#else
 	/* charge immigration isn't supported on the default hierarchy */
 	if (cgroup_subsys_on_dfl(memory_cgrp_subsys))
 		return 0;
+#endif
 
 	/*
 	 * Multi-process migrations only happen on the default hierarchy
@@ -7431,8 +7512,13 @@ static int mem_cgroup_can_attach(struct cgroup_taskset *tset)
 	 * So we need to save it, and keep it going.
 	 */
 	move_flags = READ_ONCE(memcg->move_charge_at_immigrate);
+#ifdef CONFIG_USER_REPLICATION
+	if (bother_charge)
+		bother_charge = !!(move_flags);
+#else
 	if (!move_flags)
 		return 0;
+#endif
 
 	from = mem_cgroup_from_task(p);
 
@@ -7441,6 +7527,35 @@ static int mem_cgroup_can_attach(struct cgroup_taskset *tset)
 	mm = get_task_mm(p);
 	if (!mm)
 		return 0;
+#ifdef CONFIG_USER_REPLICATION
+	if (mm->owner == p) {
+		VM_BUG_ON(mc.to_repl);
+		if (bother_charge) {
+			VM_BUG_ON(mc.from);
+			VM_BUG_ON(mc.to);
+			VM_BUG_ON(mc.precharge);
+			VM_BUG_ON(mc.moved_charge);
+			VM_BUG_ON(mc.moved_swap);
+		}
+
+		spin_lock(&mc.lock);
+		mc.mm = mm;
+		mc.to_repl = memcg;
+		if (bother_charge) {
+			mc.from = from;
+			mc.to = memcg;
+			mc.flags = move_flags;
+			/* We set mc.moving_task later */
+		}
+		spin_unlock(&mc.lock);
+
+		if (bother_charge) {
+			ret = mem_cgroup_precharge_mc(mm);
+			if (ret)
+				mem_cgroup_clear_mc();
+		}
+	}
+#else
 	/* We move charges only when we move a owner of the mm */
 	if (mm->owner == p) {
 		VM_BUG_ON(mc.from);
@@ -7460,7 +7575,9 @@ static int mem_cgroup_can_attach(struct cgroup_taskset *tset)
 		ret = mem_cgroup_precharge_mc(mm);
 		if (ret)
 			mem_cgroup_clear_mc();
-	} else {
+	}
+#endif
+	else {
 		mmput(mm);
 	}
 	return ret;
@@ -7470,6 +7587,10 @@ static void mem_cgroup_cancel_attach(struct cgroup_taskset *tset)
 {
 	if (mc.to)
 		mem_cgroup_clear_mc();
+#ifdef CONFIG_USER_REPLICATION
+	else if (mc.to_repl)
+		mem_cgroup_clear_mc_replicated();
+#endif
 }
 
 static int mem_cgroup_move_charge_pte_range(pmd_t *pmd,
@@ -7628,9 +7749,21 @@ retry:
 static void mem_cgroup_move_task(void)
 {
 	if (mc.to) {
+#ifdef CONFIG_USER_REPLICATION
+		BUG_ON(mc.to_repl != mc.to);
+		numa_mm_handle_replication(mc.mm,
+			mc.to_repl->user_replication_active, FORK_KEEP_REPLICA);
+#endif
 		mem_cgroup_move_charge();
 		mem_cgroup_clear_mc();
 	}
+#ifdef CONFIG_USER_REPLICATION
+	else if (mc.to_repl) {
+		numa_mm_handle_replication(mc.mm,
+			mc.to_repl->user_replication_active, FORK_KEEP_REPLICA);
+		mem_cgroup_clear_mc_replicated();
+	}
+#endif
 }
 
 #else	/* !CONFIG_MMU */
