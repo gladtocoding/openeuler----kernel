@@ -629,6 +629,7 @@ static int __format_metadata(struct dm_pool_metadata *pmd)
 	r = dm_btree_empty(&pmd->info, &pmd->root);
 	if (r < 0)
 		goto bad_cleanup_nb_tm;
+	dm_move_bm_cache(pmd->bm, pmd->root);
 
 	r = dm_btree_empty(&pmd->details_info, &pmd->details_root);
 	if (r < 0) {
@@ -747,6 +748,7 @@ static int __open_metadata(struct dm_pool_metadata *pmd)
 	 * root to avoid accessing broken btree.
 	 */
 	pmd->root = le64_to_cpu(disk_super->data_mapping_root);
+	dm_setup_bm_cache(pmd->bm, pmd->root);
 	pmd->details_root = le64_to_cpu(disk_super->device_details_root);
 
 	__setup_btree_details(pmd);
@@ -837,6 +839,7 @@ static int __begin_transaction(struct dm_pool_metadata *pmd)
 	disk_super = dm_block_data(sblock);
 	pmd->time = le32_to_cpu(disk_super->time);
 	pmd->root = le64_to_cpu(disk_super->data_mapping_root);
+	dm_setup_bm_cache(pmd->bm, pmd->root);
 	pmd->details_root = le64_to_cpu(disk_super->device_details_root);
 	pmd->trans_id = le64_to_cpu(disk_super->trans_id);
 	pmd->flags = le32_to_cpu(disk_super->flags);
@@ -1132,10 +1135,12 @@ static int __create_thin(struct dm_pool_metadata *pmd,
 		dm_btree_del(&pmd->bl_info, dev_root);
 		return r;
 	}
+	dm_move_bm_cache(pmd->bm, pmd->root);
 
 	r = __open_device(pmd, dev, 1, &td);
 	if (r) {
 		dm_btree_remove(&pmd->tl_info, pmd->root, &key, &pmd->root);
+		dm_move_bm_cache(pmd->bm, pmd->root);
 		dm_btree_del(&pmd->bl_info, dev_root);
 		return r;
 	}
@@ -1272,6 +1277,7 @@ static int __delete_device(struct dm_pool_metadata *pmd, dm_thin_id dev)
 	r = dm_btree_remove(&pmd->tl_info, pmd->root, &key, &pmd->root);
 	if (r)
 		return r;
+	dm_move_bm_cache(pmd->bm, pmd->root);
 
 	return 0;
 }
@@ -1678,6 +1684,8 @@ static int __insert(struct dm_thin_device *td, dm_block_t block,
 	if (r)
 		return r;
 
+	dm_move_bm_cache(pmd->bm, pmd->root);
+
 	td->changed = true;
 	if (inserted)
 		td->mapped_blocks++;
@@ -1723,6 +1731,7 @@ static int __remove_range(struct dm_thin_device *td, dm_block_t begin, dm_block_
 	r = dm_btree_remove(&pmd->tl_info, pmd->root, keys, &pmd->root);
 	if (r)
 		return r;
+	dm_move_bm_cache(pmd->bm, pmd->root);
 
 	/*
 	 * Remove leaves stops at the first unmapped entry, so we have to
@@ -1754,7 +1763,9 @@ static int __remove_range(struct dm_thin_device *td, dm_block_t begin, dm_block_
 	 */
 	value = cpu_to_le64(mapping_root);
 	__dm_bless_for_disk(&value);
-	return dm_btree_insert(&pmd->tl_info, pmd->root, keys, &value, &pmd->root);
+	r = dm_btree_insert(&pmd->tl_info, pmd->root, keys, &value, &pmd->root);
+	dm_move_bm_cache(pmd->bm, pmd->root);
+	return r;
 }
 
 int dm_thin_remove_range(struct dm_thin_device *td,
