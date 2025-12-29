@@ -1985,6 +1985,75 @@ int ubcore_set_ns_mode(bool shared)
 	return 0;
 }
 
+int ubcore_expose_dev_ns(char *device_name, uint32_t ns_fd)
+{
+	struct ubcore_device *dev;
+	struct net *net;
+	int ret = 0;
+
+	net = get_net_ns_by_fd(ns_fd);
+	if (IS_ERR(net)) {
+		ubcore_log_err("Failed to get ns by fd.\n");
+		return PTR_ERR(net);
+	}
+
+	dev = ubcore_find_device_with_name(device_name);
+	if (dev == NULL || dev->transport_type != UBCORE_TRANSPORT_UB) {
+		ubcore_log_err("Failed to find device.\n");
+		ret = -ENODEV;
+		goto put_net;
+	}
+
+	down_read(&g_ubcore_net_rwsem);
+	ret = ubcore_add_one_logic_device(dev, net);
+	up_read(&g_ubcore_net_rwsem);
+	if (ret != 0) {
+		ubcore_log_err("Failed to expose device %s to %u\n",
+			       device_name, ns_fd);
+		ret = -1;
+		goto put_device;
+	}
+
+	ubcore_log_info("Expose device %s to %u\n", device_name, ns_fd);
+
+put_device:
+	ubcore_put_device(dev);
+put_net:
+	put_net(net);
+	return ret;
+}
+
+int ubcore_unexpose_dev_ns(char *device_name, uint32_t ns_fd)
+{
+	struct ubcore_device *dev;
+	struct net *net;
+	int ret = 0;
+
+	net = get_net_ns_by_fd(ns_fd);
+	if (IS_ERR(net)) {
+		ubcore_log_err("Failed to get ns by fd.\n");
+		return PTR_ERR(net);
+	}
+
+	dev = ubcore_find_device_with_name(device_name);
+	if (dev == NULL || dev->transport_type != UBCORE_TRANSPORT_UB) {
+		ubcore_log_err("Failed to find device.\n");
+		ret = -ENODEV;
+		goto put_net;
+	}
+
+	down_read(&g_ubcore_net_rwsem);
+	ubcore_remove_one_logic_device(dev, net);
+	up_read(&g_ubcore_net_rwsem);
+
+	ubcore_log_info("Unexpose device %s to %u\n", device_name, ns_fd);
+
+	ubcore_put_device(dev);
+put_net:
+	put_net(net);
+	return ret;
+}
+
 void ubcore_net_exit(struct net *net)
 {
 	struct ubcore_net *unet = net_generic(net, g_ubcore_net_id);
