@@ -1363,11 +1363,7 @@ static bool has_add_dev_by_agg_eid(const char *agg_eid)
 }
 
 static void fill_add_dev_cfg(struct ubagg_topo_agg_dev *agg_dev,
-<<<<<<< HEAD
 			     struct ubagg_add_dev_by_uvs *arg)
-=======
-				 struct ubagg_add_dev_by_uvs *arg)
->>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 {
 	int i, j, k;
 
@@ -1400,11 +1396,7 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 
 	// init ubagg device
 	(void)memcpy(ubagg_dev->master_dev_name, arg->master_dev_name,
-<<<<<<< HEAD
 		     UBAGG_MAX_DEV_NAME_LEN);
-=======
-			 UBAGG_MAX_DEV_NAME_LEN);
->>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 	ubagg_log_info("master dev name: %s, eid : " EID_FMT "\n",
  	 	ubagg_dev->master_dev_name,
  	 	EID_ARGS(arg->agg_eid));
@@ -1533,11 +1525,7 @@ static int init_ubagg_ubcore_dev(struct ubagg_device *ubagg_dev,
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].eid_index = 0;
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].net = &init_net;
 	(void)memcpy(&ubagg_dev->ub_dev.eid_table.eid_entries[0].eid,
-<<<<<<< HEAD
 		     &arg->agg_eid, UBAGG_EID_SIZE);
-=======
-			 &arg->agg_eid, UBAGG_EID_SIZE);
->>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 	ubagg_dev->ub_dev.eid_table.eid_entries[0].valid = true;
 
 	return 0;
@@ -1672,11 +1660,7 @@ static void find_add_master_dev(const char *agg_eid, const char *name)
 		return;
 	}
 	(void)memcpy(g_name_eid_arr[empty_index].agg_eid, agg_eid,
-<<<<<<< HEAD
 		     EID_LEN);
-=======
-			 EID_LEN);
->>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 	(void)snprintf(g_name_eid_arr[empty_index].master_dev_name,
 			   UBAGG_MAX_DEV_NAME_LEN, "%s", name);
 	mutex_unlock(&g_name_eid_arr_lock);
@@ -1720,10 +1704,6 @@ static int ubagg_add_dev_by_uvs(struct ubagg_topo_map *topo_map)
 		fill_add_dev_cfg(&cur_node_info->agg_devs[dev_id], &arg);
 
 		if (add_dev_by_uvs(&arg) != 0) {
-<<<<<<< HEAD
-=======
-			// TODO：是否需要释放前面加入的设备？
->>>>>>> fc53a2309d3e... urma: adapt to new topo info for ubcore/ubagg.
 			release_bond_device_id_with_name(master_dev_name);
 			kfree(master_dev_name);
 			ubagg_log_warn("add ubagg dev by uvs failed\n");
