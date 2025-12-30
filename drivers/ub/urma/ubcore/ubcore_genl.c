@@ -101,6 +101,12 @@ static const struct genl_ops ubcore_genl_ops[] = {
 
 	  .flags = GENL_ADMIN_PERM,
 	  .doit = ubcore_unexpose_dev_ns_ops },
+	{ .cmd = UBCORE_CMD_SET_DEV_EID_NS,
+	  .policy = ubcore_policy,
+	  .maxattr = ARRAY_SIZE(ubcore_policy) - 1,
+
+	  .flags = GENL_ADMIN_PERM,
+	  .doit = ubcore_set_dev_eid_ns_ops },
 	{ .cmd = UBCORE_CMD_GET_TOPO_INFO,
 	  .policy = ubcore_policy,
 	  .maxattr = ARRAY_SIZE(ubcore_policy) - 1,

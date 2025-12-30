@@ -27,6 +27,7 @@
 #include "ubcore_uvs_cmd.h"
 #include "ubcore_vtp.h"
 #include "ubcore_connect_adapter.h"
+#include "ubcore_topo_info.h"
 #include "net/ubcore_session.h"
 #include "net/ubcore_cm.h"
 
@@ -2051,6 +2052,133 @@ int ubcore_unexpose_dev_ns(char *device_name, uint32_t ns_fd)
 	ubcore_put_device(dev);
 put_net:
 	put_net(net);
+	return ret;
+}
+
+static int ubcore_set_eid_ns_by_idx(struct ubcore_device *dev, uint32_t eid_idx,
+				struct net *net)
+{
+	spin_lock(&dev->eid_table.lock);
+	if (dev->eid_table.eid_entries == NULL) {
+		spin_unlock(&dev->eid_table.lock);
+		return -EINVAL;
+	}
+
+	if (eid_idx >= dev->attr.dev_cap.max_eid_cnt) {
+		ubcore_log_err("eid_idx is invalid\n, eid_idx:%u, max_eid_cnt:%u\n",
+			eid_idx, dev->attr.dev_cap.max_eid_cnt);
+		spin_unlock(&dev->eid_table.lock);
+		return -EINVAL;
+	}
+
+	ubcore_dispatch_async_event(&(struct ubcore_event){
+		.ub_dev = dev,
+		.event_type = UBCORE_EVENT_EID_CHANGE,
+		.element.eid_idx = eid_idx,
+	});
+	dev->eid_table.eid_entries[eid_idx].net = net;
+	spin_unlock(&dev->eid_table.lock);
+
+	return 0;
+}
+
+static int ubcore_set_eid_ns_by_eid(struct ubcore_device *dev, union ubcore_eid *eid,
+				struct net *net)
+{
+	uint32_t eid_idx;
+
+	spin_lock(&dev->eid_table.lock);
+	if (dev->eid_table.eid_entries == NULL) {
+		spin_unlock(&dev->eid_table.lock);
+		return -EINVAL;
+	}
+
+	for (eid_idx = 0; eid_idx < dev->attr.dev_cap.max_eid_cnt; eid_idx++) {
+		if (memcmp(&dev->eid_table.eid_entries[eid_idx].eid, eid,
+				sizeof(union ubcore_eid)) == 0) {
+			ubcore_dispatch_async_event(&(struct ubcore_event){
+				.ub_dev = dev,
+				.event_type = UBCORE_EVENT_EID_CHANGE,
+				.element.eid_idx = eid_idx,
+			});
+			dev->eid_table.eid_entries[eid_idx].net = net;
+			break;
+		}
+	}
+
+	spin_unlock(&dev->eid_table.lock);
+
+	return 0;
+}
+
+static int ubcore_get_eid_by_idx(struct ubcore_device *dev, uint32_t eid_idx,
+	union ubcore_eid *eid)
+{
+	spin_lock(&dev->eid_table.lock);
+	if (dev->eid_table.eid_entries == NULL) {
+		spin_unlock(&dev->eid_table.lock);
+		return -EINVAL;
+	}
+
+	if (eid_idx >= dev->attr.dev_cap.max_eid_cnt) {
+		ubcore_log_err("eid_idx is invalid\n, eid_idx:%u, max_eid_cnt:%u\n",
+			eid_idx, dev->attr.dev_cap.max_eid_cnt);
+		spin_unlock(&dev->eid_table.lock);
+		return -EINVAL;
+	}
+
+	*eid = dev->eid_table.eid_entries[eid_idx].eid;
+	spin_unlock(&dev->eid_table.lock);
+
+	return 0;
+}
+
+int ubcore_set_dev_eid_ns(char *device_name, uint32_t eid_index, uint32_t ns_fd)
+{
+	struct ubcore_logic_device *tmp_ldev = NULL;
+	struct ubcore_device *dev = NULL;
+	union ubcore_eid eid = { 0 };
+	bool is_ldev_exist = false;
+	struct net *net;
+	int ret = 0;
+
+	dev = ubcore_find_device_with_name(device_name);
+	if (dev == NULL) {
+		ubcore_log_err("find dev_name: %s failed.\n", device_name);
+		return -EPERM;
+	}
+
+	net = get_net_ns_by_fd(ns_fd);
+	if (IS_ERR(net)) {
+		ubcore_log_err("failed to get ns by fd.\n");
+		return PTR_ERR(net);
+	}
+
+	mutex_lock(&dev->ldev_mutex);
+	list_for_each_entry(tmp_ldev, &dev->ldev_list, node) {
+		if (net_eq(read_pnet(&tmp_ldev->net), net)) {
+			is_ldev_exist = true;
+			break;
+		}
+	}
+	mutex_unlock(&dev->ldev_mutex);
+
+	if (is_ldev_exist == false) {
+		ubcore_log_err("failed to find ldev for dev_name:%s, net_fd:%u.\n", device_name, ns_fd);
+		return -EPERM;
+	}
+
+	// get eid
+	ret = ubcore_get_eid_by_idx(dev, eid_index, &eid);
+	if (ret != 0) {
+		return ret;
+	}
+
+	// normal eid
+	ret = ubcore_set_eid_ns_by_idx(dev, eid_index, net);
+	ubcore_log_info("set dev:%s eid: "EID_FMT", idx: %u ns:%u\n",
+		device_name, EID_ARGS(dev->eid_table.eid_entries[eid_index].eid), eid_index, ns_fd);
+
 	return ret;
 }
 
