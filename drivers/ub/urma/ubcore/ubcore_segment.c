@@ -89,8 +89,7 @@ static bool ubcore_check_register_seg_access(struct ubcore_seg_cfg *cfg)
 		ubcore_log_err(
 			"Atomic access should be config with read and write access.\n");
 		return false;
-    }
-
+	}
 	return true;
 }
 
