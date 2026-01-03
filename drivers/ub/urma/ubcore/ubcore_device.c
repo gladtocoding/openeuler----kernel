@@ -2007,13 +2007,13 @@ int ubcore_expose_dev_ns(char *device_name, uint32_t ns_fd)
 
 	down_read(&g_ubcore_net_rwsem);
 	ret = ubcore_add_one_logic_device(dev, net);
-	up_read(&g_ubcore_net_rwsem);
 	if (ret != 0) {
 		ubcore_log_err("Failed to expose device %s to %u\n",
 			       device_name, ns_fd);
-		ret = -1;
+		up_read(&g_ubcore_net_rwsem);
 		goto put_device;
 	}
+	up_read(&g_ubcore_net_rwsem);
 
 	ubcore_log_info("Expose device %s to %u\n", device_name, ns_fd);
 
@@ -2049,6 +2049,7 @@ int ubcore_unexpose_dev_ns(char *device_name, uint32_t ns_fd)
 
 	ubcore_log_info("Unexpose device %s to %u\n", device_name, ns_fd);
 
+put_device:
 	ubcore_put_device(dev);
 put_net:
 	put_net(net);
