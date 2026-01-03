@@ -316,7 +316,7 @@ int ubcore_set_dev_eid_ns_ops(struct sk_buff *skb, struct genl_info *info)
 	
 	args_addr = nla_get_u64(info->attrs[UBCORE_HDR_ARGS_ADDR]);
 	ret = ubcore_copy_from_user(&arg, (void __user *)(uintptr_t)args_addr,
-				    sizeof(struct ubcore_cmd_set_eid_mode));
+				    sizeof(struct ubcore_cmd_update_ueid));
 	if (ret != 0)
 		return -EPERM;
 	
