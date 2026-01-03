@@ -33,6 +33,7 @@ static const struct nla_policy ubcore_policy[NUM_UBCORE_ATTR] = {
 	[UBCORE_ATTR_DEV_NAME] = { .type = NLA_STRING,
 				   .len = UBCORE_MAX_DEV_NAME - 1 },
 	[UBCORE_ATTR_NS_FD] = { .type = NLA_U32 },
+	[UBCORE_ATTR_EID_IDX] = { .type = NLA_U16},
 	[UBCORE_MSG_SEQ] = { .type = NLA_U32 },
 	[UBCORE_MSG_TYPE] = { .type = NLA_U32 },
 	[UBCORE_TRANSPORT_TYPE] = { .type = NLA_U32 },
