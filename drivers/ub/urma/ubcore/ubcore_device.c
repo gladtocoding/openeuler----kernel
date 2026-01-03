@@ -1986,6 +1986,27 @@ int ubcore_set_ns_mode(bool shared)
 	return 0;
 }
 
+static int ubcore_add_slave_logic_device(struct ubcore_device *dev, struct net *net)
+{
+	struct ubcore_topo_agg_dev *agg_dev;
+	struct ubcore_device *slave_dev;
+	int ue_idx, port_idx;
+
+	agg_dev = ubcore_get_agg_dev_by_agg_eid(&eid);
+	if (agg_dev != NULL) {
+		for (ue_idx = 0; ue_idx < IODIE_NUM; ue_idx++) {
+			union ubcore_eid *eid = (union ubcore_eid *)agg_dev->ues[ue_idx].primary_eid;
+			slave_dev = ubcore_get_device_by_eid(eid, UBCORE_TRANSPORT_UB);
+			if (slave_dev == NULL) {
+				ubcore_log_err("failed to get slave_dev for ue:%d.\n", ue_idx);
+				return -EPERM;
+			}
+			ubcore_remove_one_logic_device(dev, net);
+		}
+	}
+	return 0;
+}
+
 int ubcore_expose_dev_ns(char *device_name, uint32_t ns_fd)
 {
 	struct ubcore_device *dev;
@@ -2007,13 +2028,20 @@ int ubcore_expose_dev_ns(char *device_name, uint32_t ns_fd)
 
 	down_read(&g_ubcore_net_rwsem);
 	ret = ubcore_add_one_logic_device(dev, net);
-	up_read(&g_ubcore_net_rwsem);
 	if (ret != 0) {
 		ubcore_log_err("Failed to expose device %s to %u\n",
 			       device_name, ns_fd);
-		ret = -1;
+		up_read(&g_ubcore_net_rwsem);
 		goto put_device;
 	}
+	ret = ubcore_remove_slave_logic_device(dev, net);
+	if (ret != 0) {
+		ubcore_log_err("Failed to expose slave device %s to %u\n",
+			       device_name, ns_fd);
+		up_read(&g_ubcore_net_rwsem);
+		goto put_device;
+	}
+	up_read(&g_ubcore_net_rwsem);
 
 	ubcore_log_info("Expose device %s to %u\n", device_name, ns_fd);
 
@@ -2022,6 +2050,27 @@ put_device:
 put_net:
 	put_net(net);
 	return ret;
+}
+
+static int ubcore_remove_slave_logic_device(struct ubcore_device *dev, struct net *net)
+{
+	struct ubcore_topo_agg_dev *agg_dev;
+	struct ubcore_device *slave_dev;
+	int ue_idx, port_idx;
+
+	agg_dev = ubcore_get_agg_dev_by_agg_eid(&eid);
+	if (agg_dev != NULL) {
+		for (ue_idx = 0; ue_idx < IODIE_NUM; ue_idx++) {
+			union ubcore_eid *eid = (union ubcore_eid *)agg_dev->ues[ue_idx].primary_eid;
+			slave_dev = ubcore_get_device_by_eid(eid, UBCORE_TRANSPORT_UB);
+			if (slave_dev == NULL) {
+				ubcore_log_err("failed to get slave_dev for ue:%d.\n", ue_idx);
+				return -EPERM;
+			}
+			ubcore_remove_one_logic_device(dev, net);
+		}
+	}
+	return 0;
 }
 
 int ubcore_unexpose_dev_ns(char *device_name, uint32_t ns_fd)
@@ -2045,10 +2094,18 @@ int ubcore_unexpose_dev_ns(char *device_name, uint32_t ns_fd)
 
 	down_read(&g_ubcore_net_rwsem);
 	ubcore_remove_one_logic_device(dev, net);
+	ret = ubcore_remove_slave_logic_device(dev, net);
+	if (ret != 0) {
+		ubcore_log_err("Failed to unexpose slave device %s to %u\n",
+			       device_name, ns_fd);
+		up_read(&g_ubcore_net_rwsem);
+		goto put_device;
+	}
 	up_read(&g_ubcore_net_rwsem);
 
 	ubcore_log_info("Unexpose device %s to %u\n", device_name, ns_fd);
 
+put_device:
 	ubcore_put_device(dev);
 put_net:
 	put_net(net);
