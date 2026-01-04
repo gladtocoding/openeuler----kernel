@@ -755,7 +755,7 @@ struct ubcore_jetty *ubagg_create_jetty(struct ubcore_device *dev,
 		id = ubagg_bitmap_alloc_idx_from_offset_nolock(
 			ubagg_dev->jetty_bitmap,
 			ubagg_dev->jetty_bitmap->alloc_idx);
-		ubagg_log_err("jetty alloc bitmap, idx = %d\n", id);
+		ubagg_log_info("jetty alloc bitmap, idx = %d\n", id);
 		if (id <= 0) {
 			spin_unlock(&ubagg_dev->jetty_bitmap->lock);
 			ubagg_log_err("failed to alloc jetty_id.\n");
@@ -1143,7 +1143,7 @@ static int ubagg_check_add_dev_para_valid(struct ubagg_add_dev *arg)
 	return 0;
 }
 
-static int add_dev(struct ubagg_cmd_hdr *hdr)
+static int ubagg_cmd_add_dev(struct ubagg_cmd_hdr *hdr)
 {
 	struct ubagg_device *ubagg_dev;
 	struct ubagg_add_dev arg;
@@ -1190,7 +1190,7 @@ module_get_fail:
 	return -ENODEV;
 }
 
-static int rmv_dev(struct ubagg_cmd_hdr *hdr)
+static int ubagg_cmd_rmv_dev(struct ubagg_cmd_hdr *hdr)
 {
 	struct ubagg_rmv_dev arg;
 	struct ubagg_device *ubagg_dev;
@@ -1614,14 +1614,8 @@ static int add_dev_by_uvs(struct ubagg_add_dev_by_uvs *arg)
 		goto UNINIT_UBCORE_DEV;
 	}
 
-	if (!try_module_get(THIS_MODULE)) {
-		ubagg_log_err("try_module_get for ubagg fail.\n");
-		goto REMOVE_DEV_LIST;
-	}
 	return 0;
 
-REMOVE_DEV_LIST:
-	rmv_dev_from_list(ubagg_dev);
 UNINIT_UBCORE_DEV:
 	ubcore_unregister_device(&ubagg_dev->ub_dev);
 UNINIT_UBAGG_RES:
@@ -1752,7 +1746,7 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 		"========================== topo map end =============================\n");
 }
 
-static int ubagg_set_topo_info(struct ubagg_cmd_hdr *hdr)
+static int ubagg_cmd_set_topo_info(struct ubagg_cmd_hdr *hdr)
 {
 	struct ubagg_set_topo_info arg;
 	struct ubagg_topo_map *new_topo_map;
@@ -1817,6 +1811,317 @@ void ubagg_delete_topo_map(void)
 	delete_global_ubagg_topo_map();
 }
 
+static int ubagg_create_dev(struct ubagg_create_dev_arg *arg)
+{
+	struct ubagg_add_dev_by_uvs uvs_arg = {0};
+	struct ubagg_topo_agg_dev *agg_dev;
+	struct ubagg_topo_node *cur_node;
+	struct ubagg_topo_map *topo_map;
+	char *master_dev_name = NULL;
+	uint32_t cur_node_index = 0;
+	int ret;
+	int i;
+
+	if (is_eid_empty(arg->in.agg_eid.raw)) {
+		ubagg_log_err("agg_eid is empty\n");
+		return -EINVAL;
+	}
+
+	if (has_add_dev_by_agg_eid(arg->in.agg_eid.raw)) {
+		ubagg_log_err("has add dev by aggr eid: " EID_FMT "\n",
+				   EID_RAW_ARGS(arg->in.agg_eid.raw));
+		return -EEXIST;
+	}
+
+	topo_map = get_global_ubagg_map();
+	if (topo_map == NULL) {
+		ubagg_log_err("global topo map is NULL\n");
+		return -EINVAL;
+	}
+
+	if (find_cur_node_index(topo_map, &cur_node_index) != 0) {
+		ubagg_log_err("find cur node index failed\n");
+		return -EINVAL;
+	}
+	cur_node = &(topo_map->topo_infos[cur_node_index]);
+
+	for (i = 0; i < DEV_NUM; i++)
+		if (is_eid_match(cur_node->agg_devs[i].agg_eid, arg->in.agg_eid.raw)) {
+			agg_dev = &(cur_node->agg_devs[i]);
+			break;
+		}
+
+	if (agg_dev == NULL) {
+		ubagg_log_err("eid: " EID_FMT " not found in current node\n",
+					EID_RAW_ARGS(arg->in.agg_eid.raw));
+		return -ENODEV;
+	}
+
+	master_dev_name = generate_master_dev_name();
+	if (master_dev_name == NULL) {
+		ubagg_log_err("generate master dev name failed\n");
+		return -ENOMEM;
+	}
+	(void)snprintf(uvs_arg.master_dev_name, UBAGG_MAX_DEV_NAME_LEN, "%s",
+				master_dev_name);
+
+	fill_add_dev_cfg(agg_dev, &uvs_arg);
+
+	ret = add_dev_by_uvs(&uvs_arg);
+	if (ret != 0) {
+		release_bond_device_id_with_name(master_dev_name);
+		kfree(master_dev_name);
+		ubagg_log_err("add ubagg dev by uvs failed, ret:%d\n", ret);
+		return ret;
+	}
+
+	find_add_master_dev(arg->in.agg_eid.raw, master_dev_name);
+	kfree(master_dev_name);
+	return 0;
+}
+
+static int ubagg_cmd_create_dev(struct ubagg_cmd_hdr *hdr)
+{
+	struct ubagg_create_dev_arg arg;
+	int ret;
+
+	if (hdr->args_len != sizeof(struct ubagg_create_dev_arg)) {
+		ubagg_log_err("create dev, args_len invalid: %u\n",
+				  hdr->args_len);
+		return -EINVAL;
+	}
+
+	ret = copy_from_user(&arg, (void __user *)hdr->args_addr, hdr->args_len);
+	if (ret != 0) {
+		ubagg_log_err("copy_from_user fail.\n");
+		return -EFAULT;
+	}
+
+	ret = ubagg_create_dev(&arg);
+	if (ret != 0) {
+		ubagg_log_err("ubagg_create_dev failed, ret:%d\n", ret);
+		return ret;
+	}
+
+	return 0;
+}
+
+static int ubagg_find_name_by_agg_eid(const char *agg_eid, char *master_dev_name)
+{
+	int ret = -1;
+	int i;
+
+	if (!master_dev_name)
+		return -EINVAL;
+
+	mutex_lock(&g_name_eid_arr_lock);
+	for (i = 0; i < UBAGG_MAX_BONDING_DEV_NUM; i++) {
+		if (is_eid_match(agg_eid, g_name_eid_arr[i].agg_eid)) {
+			(void)strscpy(master_dev_name, g_name_eid_arr[i].master_dev_name,
+				UBAGG_MAX_DEV_NAME_LEN);
+			ret = 0;
+			break;
+		}
+	}
+	mutex_unlock(&g_name_eid_arr_lock);
+
+	if (ret != 0)
+		master_dev_name[0] = '\0';
+
+	return ret;
+}
+
+static void find_delete_master_dev(const char *agg_eid, const char *name)
+{
+	int i;
+
+	if (agg_eid == NULL || name == NULL) {
+		ubagg_log_err("agg_eid or name is NULL\n");
+		return;
+	}
+
+	mutex_lock(&g_name_eid_arr_lock);
+	for (i = 0; i < UBAGG_MAX_BONDING_DEV_NUM; i++) {
+		if (is_eid_empty(g_name_eid_arr[i].agg_eid))
+			continue;
+
+		if (is_eid_match(agg_eid, g_name_eid_arr[i].agg_eid) &&
+			strncmp(g_name_eid_arr[i].master_dev_name, name,
+				UBAGG_MAX_DEV_NAME_LEN) == 0) {
+			memset(g_name_eid_arr[i].agg_eid, 0, EID_LEN);
+			memset(g_name_eid_arr[i].master_dev_name, 0,
+				   UBAGG_MAX_DEV_NAME_LEN);
+			mutex_unlock(&g_name_eid_arr_lock);
+			return;
+		}
+	}
+	mutex_unlock(&g_name_eid_arr_lock);
+
+	ubagg_log_err("can not find to delete, bonding eid: " EID_FMT ", name:%s\n",
+			  EID_RAW_ARGS(agg_eid), name);
+}
+
+static struct ubagg_device *ubagg_find_dev_by_agg_eid(const char *agg_eid)
+{
+	char master_dev_name[UBAGG_MAX_DEV_NAME_LEN] = {0};
+	struct ubagg_device *dev;
+	int ret;
+
+	ret = ubagg_find_name_by_agg_eid(agg_eid, master_dev_name);
+	if (ret != 0) {
+		ubagg_log_err("no master dev name for bonding eid: " EID_FMT "\n",
+					  EID_RAW_ARGS(agg_eid));
+		return NULL;
+	}
+
+	dev = ubagg_find_dev_by_name(master_dev_name);
+	if (dev == NULL) {
+		ubagg_log_err("ubagg dev not exist by name:%s\n", master_dev_name);
+		find_delete_master_dev(agg_eid, master_dev_name);
+		return NULL;
+	}
+
+	return dev;
+}
+
+static int ubagg_delete_dev(const struct ubagg_delete_dev_arg *arg)
+{
+	struct ubagg_topo_agg_dev *agg_dev;
+	struct ubagg_topo_node *cur_node;
+	struct ubagg_topo_map *topo_map;
+	uint32_t cur_node_index = 0;
+	struct ubagg_device *dev;
+	int i;
+
+	if (is_eid_empty(arg->in.agg_eid.raw)) {
+		ubagg_log_err("agg_eid is empty\n");
+		return -EINVAL;
+	}
+
+	if (!has_add_dev_by_agg_eid(arg->in.agg_eid.raw)) {
+		ubagg_log_err("no ubagg dev by aggr eid: " EID_FMT "\n",
+				   EID_RAW_ARGS(arg->in.agg_eid.raw));
+		return -EEXIST;
+	}
+
+	topo_map = get_global_ubagg_map();
+	if (topo_map == NULL) {
+		ubagg_log_err("global topo map is NULL\n");
+		return -EINVAL;
+	}
+
+	if (find_cur_node_index(topo_map, &cur_node_index) != 0) {
+		ubagg_log_err("find cur node index failed\n");
+		return -EINVAL;
+	}
+	cur_node = &(topo_map->topo_infos[cur_node_index]);
+
+	for (i = 0; i < DEV_NUM; i++)
+		if (is_eid_match(cur_node->agg_devs[i].agg_eid, arg->in.agg_eid.raw)) {
+			agg_dev = &(cur_node->agg_devs[i]);
+			break;
+		}
+
+	if (agg_dev == NULL) {
+		ubagg_log_err("eid: " EID_FMT " not found in current node\n",
+					EID_RAW_ARGS(arg->in.agg_eid.raw));
+		return -ENODEV;
+	}
+
+	dev = ubagg_find_dev_by_agg_eid(arg->in.agg_eid.raw);
+	if (dev == NULL) {
+		ubagg_log_err("ubagg dev not exist by agg eid: " EID_FMT "\n",
+					EID_RAW_ARGS(arg->in.agg_eid.raw));
+		return -ENODEV;
+	}
+
+	find_delete_master_dev(arg->in.agg_eid.raw, dev->master_dev_name);
+	rmv_dev_from_list(dev);
+	ubcore_unregister_device(&dev->ub_dev);
+	uninit_ubagg_res(dev);
+
+	ubagg_dev_ref_put(dev);
+
+	return 0;
+}
+
+static int ubagg_cmd_delete_dev(struct ubagg_cmd_hdr *hdr)
+{
+	struct ubagg_delete_dev_arg arg;
+	int ret;
+
+	if (hdr->args_len != sizeof(struct ubagg_delete_dev_arg)) {
+		ubagg_log_err("delete dev, args_len invalid: %u\n",
+				  hdr->args_len);
+		return -EINVAL;
+	}
+
+	ret = copy_from_user(&arg, (void __user *)hdr->args_addr, hdr->args_len);
+	if (ret != 0) {
+		ubagg_log_err("copy_from_user fail.\n");
+		return -EFAULT;
+	}
+
+	ret = ubagg_delete_dev(&arg);
+	if (ret != 0) {
+		ubagg_log_err("ubagg_delete_dev failed: %d\n", ret);
+		return ret;
+	}
+
+	return 0;
+}
+
+static int ubagg_get_dev_name(struct ubagg_get_dev_name_arg *arg)
+{
+	int ret;
+
+	if (is_eid_empty(arg->in.eid.raw)) {
+		ubagg_log_err("Invalid get_dev_name param\n");
+		return -EINVAL;
+	}
+
+	ret = ubagg_find_name_by_agg_eid(arg->in.eid.raw, arg->out.dev_name);
+	if (ret != 0) {
+		ubagg_log_err("no master dev name for bonding eid: " EID_FMT "\n",
+				   EID_RAW_ARGS(arg->in.eid.raw));
+		return -ENODEV;
+	}
+
+	return 0;
+}
+
+static int ubagg_cmd_get_dev_name(struct ubagg_cmd_hdr *hdr)
+{
+	struct ubagg_get_dev_name_arg arg;
+	int ret;
+
+	if (hdr->args_len != sizeof(struct ubagg_get_dev_name_arg)) {
+		ubagg_log_err("get dev name, args_len invalid: %u\n",
+				  hdr->args_len);
+		return -EINVAL;
+	}
+
+	ret = copy_from_user(&arg, (void __user *)hdr->args_addr, hdr->args_len);
+	if (ret != 0) {
+		ubagg_log_err("copy_from_user fail.\n");
+		return -EFAULT;
+	}
+
+	ret = ubagg_get_dev_name(&arg);
+	if (ret != 0) {
+		ubagg_log_err("ubagg_get_dev_name failed: %d\n", ret);
+		return ret;
+	}
+
+	ret = copy_to_user((void __user *)hdr->args_addr, &arg, hdr->args_len);
+	if (ret != 0) {
+		ubagg_log_err("copy_to_user fail.\n");
+		return ret;
+	}
+
+	return 0;
+}
+
 long ubagg_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
 	struct ubagg_cmd_hdr hdr;
@@ -1833,12 +2138,18 @@ long ubagg_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		return -EFAULT;
 	}
 	switch (hdr.command) {
-	case UBAGG_ADD_DEV:
-		return add_dev(&hdr);
-	case UBAGG_RMV_DEV:
-		return rmv_dev(&hdr);
-	case UBAGG_SET_TOPO_INFO:
-		return ubagg_set_topo_info(&hdr);
+	case UBAGG_CMD_ADD_DEV:
+		return ubagg_cmd_add_dev(&hdr);
+	case UBAGG_CMD_RMV_DEV:
+		return ubagg_cmd_rmv_dev(&hdr);
+	case UBAGG_CMD_SET_TOPO_INFO:
+		return ubagg_cmd_set_topo_info(&hdr);
+	case UBAGG_CMD_CREATE_DEV:
+		return ubagg_cmd_create_dev(&hdr);
+	case UBAGG_CMD_DELETE_DEV:
+		return ubagg_cmd_delete_dev(&hdr);
+	case UBAGG_CMD_GET_DEV_NAME:
+		return ubagg_cmd_get_dev_name(&hdr);
 	default:
 		ubagg_log_err("Wrong command type:%u", hdr.command);
 		return -EINVAL;
