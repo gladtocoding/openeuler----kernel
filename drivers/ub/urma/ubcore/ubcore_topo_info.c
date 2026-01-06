@@ -245,8 +245,8 @@ void ubcore_show_topo_map(struct ubcore_topo_map *topo_map)
 				EID_RAW_ARGS(node->agg_devs[dev_idx].agg_eid));
 
 			for (die_idx = 0; die_idx < IODIE_NUM; die_idx++) {
-				ubcore_log_info("------ socket_id[%d]: %u\n", die_idx,
-					node->agg_devs[dev_idx].ues[die_idx].socket_id);
+				ubcore_log_info("------ chip_id[%d]: %u\n", die_idx,
+					node->agg_devs[dev_idx].ues[die_idx].chip_id);
 
 				ubcore_log_info("------ primary_eid[%d]: " EID_FMT "\n", die_idx,
 					EID_RAW_ARGS(node->agg_devs[dev_idx].ues[die_idx].primary_eid));
@@ -357,6 +357,7 @@ static int ubcore_get_route_port_eid(union ubcore_eid *src_v_eid,
 		ubcore_log_err("Failed to get src_topo_info.\n");
 		return -EINVAL;
 	}
+	ubcore_log_err("222, route port_eid.\n");
 	src_agg_dev = &src_topo_info->agg_devs[src_dev_id];
 
 	dst_topo_info = ubcore_get_topo_info_by_agg_eid(dst_v_eid, &dst_dev_id);
@@ -384,6 +385,12 @@ static int ubcore_get_route_port_eid(union ubcore_eid *src_v_eid,
 			(void)memcpy(&route_list->buf[num].dst,
 				dst_agg_dev->ues[iodie_id].port_eid[remote_port_id],
 				sizeof(union ubcore_eid));
+			ubcore_log_err("222,src: " EID_FMT ", dst: " EID_FMT ", chip_id: %d.\n",
+				EID_RAW_ARGS(src_agg_dev->ues[iodie_id].port_eid[port_id]),
+				EID_RAW_ARGS(dst_agg_dev->ues[iodie_id].port_eid[remote_port_id]),
+				src_agg_dev->ues[iodie_id].chip_id
+			);
+			route_list->buf[num].chip_id = src_agg_dev->ues[iodie_id].chip_id;
 			route_list->buf[num].flag.bs.rtp = 1;
 			route_list->buf[num].flag.bs.ctp = 1;
 			route_list->buf[num].flag.bs.utp = 1;
@@ -441,6 +448,7 @@ static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 	uint32_t num = route_list->route_num;
 	bool has_link = false;
 
+	ubcore_log_err("111, route primary_eid.\n");
 	src_topo_info = ubcore_get_topo_info_by_agg_eid(src_v_eid, &src_dev_id);
 	if (IS_ERR_OR_NULL(src_topo_info)) {
 		ubcore_log_err("Failed to get src_topo_info.\n");
@@ -482,6 +490,12 @@ static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 			sizeof(union ubcore_eid));
 		(void)memcpy(&route_list->buf[num + iodie_id].dst, dst_agg_dev->ues[iodie_id].primary_eid,
 			sizeof(union ubcore_eid));
+		ubcore_log_err("111,src: " EID_FMT ", dst: " EID_FMT ", chip_id: %d.\n",
+			EID_RAW_ARGS(src_agg_dev->ues[iodie_id].primary_eid),
+			EID_RAW_ARGS(dst_agg_dev->ues[iodie_id].primary_eid),
+			src_agg_dev->ues[iodie_id].chip_id
+		);
+		route_list->buf[num + iodie_id].chip_id = src_agg_dev->ues[iodie_id].chip_id;
 	}
 
 	route_list->route_num += IODIE_NUM;
