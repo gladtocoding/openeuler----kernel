@@ -87,33 +87,33 @@ void __llvm_profile_instrument_target(u64 target_value, void *data, u32 index)
 	u8 values = 0;
 	unsigned long flags;
 
-	if (!p || !p->values)
+	if (!p || !p->Values)
 		return;
 
-	counters = (struct llvm_prf_value_node **)p->values;
+	counters = (struct llvm_prf_value_node **)p->Values;
 	curr = counters[index];
 
 	while (curr) {
-		if (target_value == curr->value) {
-			curr->count++;
+		if (target_value == curr->Value) {
+			curr->Count++;
 			return;
 		}
 
-		if (curr->count < min_count) {
-			min_count = curr->count;
+		if (curr->Count < min_count) {
+			min_count = curr->Count;
 			min = curr;
 		}
 
 		prev = curr;
-		curr = curr->next;
+		curr = curr->Next;
 		values++;
 	}
 
-	if (values >= LLVM_INSTR_PROF_MAX_NUM_VAL_PER_SITE) {
-		if (!min->count || !(--min->count)) {
+	if (values >= INSTR_PROF_MAX_NUM_VAL_PER_SITE) {
+		if (!min->Count || !(--min->Count)) {
 			curr = min;
-			curr->value = target_value;
-			curr->count++;
+			curr->Value = target_value;
+			curr->Count++;
 		}
 		return;
 	}
@@ -125,13 +125,13 @@ void __llvm_profile_instrument_target(u64 target_value, void *data, u32 index)
 	if (!curr)
 		goto out;
 
-	curr->value = target_value;
-	curr->count++;
+	curr->Value = target_value;
+	curr->Count++;
 
 	if (!counters[index])
 		counters[index] = curr;
-	else if (prev && !prev->next)
-		prev->next = curr;
+	else if (prev && !prev->Next)
+		prev->Next = curr;
 
 out:
 	prf_unlock(flags);
