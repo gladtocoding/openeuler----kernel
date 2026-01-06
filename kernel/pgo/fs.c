@@ -46,6 +46,23 @@ extern Elf64_Nhdr __stop_notes[];
 
 static u64 prf_binary_id_size(void);
 
+// For header initializer
+static uint64_t __llvm_profile_get_magic(void) {
+#ifdef CONFIG_64BIT
+	return INSTR_PROF_RAW_MAGIC_64;
+#else
+	return INSTR_PROF_RAW_MAGIC_32;
+#endif
+}
+
+static uint64_t __llvm_profile_get_version(void) {
+	return VARIANT_MASK_IR_PROF | INSTR_PROF_RAW_VERSION;
+}
+
+static uint64_t __llvm_write_binary_ids(void *writer) {
+	return prf_binary_id_size();
+}
+
 /*
  * Raw profile data format:
  *
@@ -68,23 +85,24 @@ static void prf_fill_header(void **buffer)
 {
 	struct llvm_prf_header *header = *(struct llvm_prf_header **)buffer;
 
-#ifdef CONFIG_64BIT
-	header->magic = LLVM_INSTR_PROF_RAW_MAGIC_64;
-#else
-	header->magic = LLVM_INSTR_PROF_RAW_MAGIC_32;
-#endif
-	header->version = LLVM_VARIANT_MASK_IR_PROF |
-			  LLVM_INSTR_PROF_RAW_VERSION;
-	header->binary_ids_size = prf_binary_id_size();
-	header->data_size = prf_data_count();
-	header->padding_bytes_before_counters = 0;
-	header->counters_size = prf_cnts_count();
-	header->padding_bytes_after_counters = 0;
-	header->names_size = prf_names_count();
-	header->counters_delta =
-		(u64)__llvm_prf_cnts_start - (u64)__llvm_prf_data_start;
-	header->names_delta = (u64)__llvm_prf_names_start;
-	header->value_kind_last = LLVM_INSTR_PROF_IPVK_LAST;
+	uint64_t DataSize = prf_data_count();
+	uint64_t NumData = prf_data_count();
+	uint64_t PaddingBytesBeforeCounters = 0;
+	uint64_t CountersSize = prf_cnts_count();
+	uint64_t NumCounters = prf_cnts_count();
+	uint64_t PaddingBytesAfterCounters = 0;
+	uint64_t NumBitmapBytes = 0;
+	uint64_t PaddingBytesAfterBitmapBytes = 0;
+	uint64_t NamesSize = prf_names_count();
+	uint64_t CountersBegin = (uint64_t)__llvm_prf_cnts_start;
+	uint64_t DataBegin = (uint64_t)__llvm_prf_data_start;
+	uint64_t BitmapBegin = (uint64_t)__llvm_prf_data_start;
+	uint64_t NamesBegin = (uint64_t)__llvm_prf_names_start;
+	uint64_t NumVTables = 0;
+	uint64_t VNamesSize = 0;
+
+#define INSTR_PROF_RAW_HEADER(Type, Name, Initializer) header->Name = Initializer;
+#include <profile/InstrProfData.inc>
 
 	*buffer += sizeof(*header);
 }
@@ -103,15 +121,15 @@ static void prf_copy_to_buffer(void **buffer, const void *src,
 static u32 __prf_get_value_size(struct llvm_prf_data *p, u32 *value_kinds)
 {
 	struct llvm_prf_value_node **nodes =
-		(struct llvm_prf_value_node **)p->values;
+		(struct llvm_prf_value_node **)p->Values;
 	u32 kinds = 0;
 	u32 size = 0;
 	unsigned int kind;
 	unsigned int n;
 	unsigned int s = 0;
 
-	for (kind = 0; kind < ARRAY_SIZE(p->num_value_sites); kind++) {
-		unsigned int sites = p->num_value_sites[kind];
+	for (kind = 0; kind < ARRAY_SIZE(p->NumValueSites); kind++) {
+		unsigned int sites = p->NumValueSites[kind];
 
 		if (!sites)
 			continue;
@@ -128,16 +146,16 @@ static u32 __prf_get_value_size(struct llvm_prf_data *p, u32 *value_kinds)
 			struct llvm_prf_value_node *site = nodes[s + n];
 
 			while (site && ++count <= U8_MAX)
-				site = site->next;
+				site = site->Next;
 
-			size += count * sizeof(struct llvm_prf_value_node_data);
+			size += count * sizeof(InstrProfValueData);
 		}
 
 		s += sites;
 	}
 
 	if (size)
-		size += sizeof(struct llvm_prf_value_data);
+		size += sizeof(ValueProfData);
 
 	if (value_kinds)
 		*value_kinds = kinds;
@@ -159,35 +177,35 @@ static u32 prf_get_value_size(void)
 /* Serialize the profiling's value. */
 static void prf_serialize_value(struct llvm_prf_data *p, void **buffer)
 {
-	struct llvm_prf_value_data header;
+	ValueProfData header;
 	struct llvm_prf_value_node **nodes =
-		(struct llvm_prf_value_node **)p->values;
+		(struct llvm_prf_value_node **)p->Values;
 	unsigned int kind;
 	unsigned int n;
 	unsigned int s = 0;
 
-	header.total_size = __prf_get_value_size(p, &header.num_value_kinds);
+	header.TotalSize = __prf_get_value_size(p, &header.NumValueKinds);
 
-	if (!header.num_value_kinds)
+	if (!header.NumValueKinds)
 		/* Nothing to write. */
 		return;
 
 	prf_copy_to_buffer(buffer, &header, sizeof(header));
 
-	for (kind = 0; kind < ARRAY_SIZE(p->num_value_sites); kind++) {
-		struct llvm_prf_value_record *record;
+	for (kind = 0; kind < ARRAY_SIZE(p->NumValueSites); kind++) {
+		ValueProfRecord *record;
 		u8 *counts;
-		unsigned int sites = p->num_value_sites[kind];
+		unsigned int sites = p->NumValueSites[kind];
 
 		if (!sites)
 			continue;
 
 		/* Profiling value record. */
-		record = *(struct llvm_prf_value_record **)buffer;
+		record = *(ValueProfRecord **)buffer;
 		*buffer += prf_get_value_record_header_size();
 
-		record->kind = kind;
-		record->num_value_sites = sites;
+		record->Kind = kind;
+		record->NumValueSites = sites;
 
 		/* Site count array. */
 		counts = *(u8 **)buffer;
@@ -207,8 +225,8 @@ static void prf_serialize_value(struct llvm_prf_data *p, void **buffer)
 			while (site && ++count <= U8_MAX) {
 				prf_copy_to_buffer(
 					buffer, site,
-					sizeof(struct llvm_prf_value_node_data));
-				site = site->next;
+					sizeof(InstrProfValueData));
+				site = site->Next;
 			}
 
 			counts[n] = (u8)count;
@@ -385,22 +403,21 @@ static ssize_t reset_write(struct file *file, const char __user *addr,
 		u64 current_vsite_count;
 		u32 i;
 
-		if (!data->values)
+		if (!data->Values)
 			continue;
 
 		current_vsite_count = 0;
-		vnodes = (struct llvm_prf_value_node **)data->values;
+		vnodes = (struct llvm_prf_value_node **)data->Values;
 
-		for (i = LLVM_INSTR_PROF_IPVK_FIRST;
-		     i <= LLVM_INSTR_PROF_IPVK_LAST; i++)
-			current_vsite_count += data->num_value_sites[i];
+		for (i = IPVK_First; i <= IPVK_Last; i++)
+			current_vsite_count += data->NumValueSites[i];
 
 		for (i = 0; i < current_vsite_count; i++) {
 			struct llvm_prf_value_node *current_vnode = vnodes[i];
 
 			while (current_vnode) {
-				current_vnode->count = 0;
-				current_vnode = current_vnode->next;
+				current_vnode->Count = 0;
+				current_vnode = current_vnode->Next;
 			}
 		}
 	}
