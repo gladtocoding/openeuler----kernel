@@ -220,8 +220,8 @@ void ubcore_show_topo_map(struct ubcore_topo_map *topo_map)
 		node = &topo_map->topo_infos[node_idx];
 
 		ubcore_log_info(
-			"===================== node %d start =======================\n",
-			node_idx);
+			"===================== node %u start(is_current:%d) =======================\n",
+			node->id, node->is_current);
 
 		/* print link table for this node */
 		for (die_idx = 0; die_idx < IODIE_NUM; die_idx++) {
@@ -260,8 +260,8 @@ void ubcore_show_topo_map(struct ubcore_topo_map *topo_map)
 		}
 
 		ubcore_log_info(
-			"===================== node %d end =======================\n",
-			node_idx);
+			"===================== node %u end =======================\n",
+			node->id);
 	}
 	ubcore_log_info(
 		"========================== topo map end =============================\n");

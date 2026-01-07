@@ -1670,7 +1670,8 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 		node = &topo_map->topo_infos[node_idx];
 
 		ubagg_log_info(
-			"===================== node %d start =======================\n", node_idx);
+			"===================== node %u start(is_current:%d) =======================\n",
+			node->id, node->is_current);
 
 		/* print link table for this node */
 		for (iodie_idx = 0; iodie_idx < IODIE_NUM; iodie_idx++) {
@@ -1710,8 +1711,8 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 		}
 
 		ubagg_log_info(
-			"===================== node %d end =======================\n",
-			node_idx);
+			"===================== node %u end =======================\n",
+			node->id);
 	}
 	ubagg_log_info(
 		"========================== topo map end =============================\n");
