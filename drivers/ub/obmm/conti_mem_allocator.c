@@ -7,6 +7,8 @@
 #include <linux/sched.h>
 #include <linux/mm.h>
 #include <linux/slab.h>
+#include <linux/sysfs.h>
+#include <linux/kobject.h>
 
 #include "conti_mem_allocator.h"
 
@@ -477,12 +479,66 @@ static int pool_thread_init(struct conti_mem_allocator *allocator)
 	return 0;
 }
 
+/* ========== Sysfs support ========== */
+
+static void conti_kobj_release(struct kobject *kobj)
+{
+	/* The kobject is embedded in conti_mem_allocator, nothing to free here */
+	/* Memory is managed by the allocator itself */
+}
+
+static const struct kobj_type conti_ktype = {
+	.release = conti_kobj_release,
+	.sysfs_ops = &kobj_sysfs_ops,
+};
+
+static ssize_t total_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
+{
+	struct conti_mem_allocator *allocator;
+
+	allocator = container_of(kobj, struct conti_mem_allocator, kobj);
+	return sysfs_emit(buf, "0x%llx\n", atomic64_read(&allocator->pooled_mem_size));
+}
+
+static ssize_t used_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
+{
+	struct conti_mem_allocator *allocator;
+
+	allocator = container_of(kobj, struct conti_mem_allocator, kobj);
+	return sysfs_emit(buf, "0x%llx\n", atomic64_read(&allocator->used_mem_size));
+}
+
+static ssize_t available_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
+{
+	struct conti_mem_allocator *allocator;
+
+	allocator = container_of(kobj, struct conti_mem_allocator, kobj);
+	return sysfs_emit(buf, "0x%zx\n", conti_get_avail(allocator));
+}
+
+static struct kobj_attribute total_attr = __ATTR(total, 0400, total_show, NULL);
+static struct kobj_attribute used_attr = __ATTR(used, 0400, used_show, NULL);
+static struct kobj_attribute available_attr = __ATTR(available, 0400, available_show, NULL);
+
+static struct attribute *conti_attrs[] = {
+	&total_attr.attr,
+	&used_attr.attr,
+	&available_attr.attr,
+	NULL,
+};
+
+static struct attribute_group conti_attr_group = {
+	.attrs = conti_attrs,
+};
+
 int conti_mem_allocator_init(struct conti_mem_allocator *allocator, int nid, size_t granu,
-			     const struct conti_mempool_ops *ops, const char *fmt, ...)
+			     const struct conti_mempool_ops *ops,
+			     struct kobject *parent, const char *fmt, ...)
 {
 	va_list ap;
 	int ret;
 
+	/* Parameter validation */
 	if (!allocator || !ops) {
 		pr_err("%s: null pointer.\n", __func__);
 		return -EINVAL;
@@ -496,12 +552,17 @@ int conti_mem_allocator_init(struct conti_mem_allocator *allocator, int nid, siz
 		return -EINVAL;
 	}
 
+	/* Zero-initialize to ensure all uninitialized fields are NULL/0 */
+	memset(allocator, 0, sizeof(*allocator));
+
+	/* Allocate name */
 	va_start(ap, fmt);
 	allocator->name = kvasprintf(GFP_KERNEL, fmt, ap);
 	va_end(ap);
 	if (!allocator->name)
 		return -ENOMEM;
 
+	/* Initialize basic fields */
 	allocator->nid = nid;
 	allocator->granu = granu;
 	atomic64_set(&allocator->pooled_mem_size, 0);
@@ -510,32 +571,66 @@ int conti_mem_allocator_init(struct conti_mem_allocator *allocator, int nid, siz
 	INIT_LIST_HEAD(&allocator->memseg_ready);
 	init_waitqueue_head(&allocator->clear_wq);
 	INIT_LIST_HEAD(&allocator->memseg_uncleared);
-	allocator->memseg_clearing = NULL;
 	INIT_LIST_HEAD(&allocator->memseg_poisoned);
-
+	allocator->memseg_clearing = NULL;
 	allocator->ops = ops;
 
+	/* Initialize clear thread (consumer) */
 	if (ops->clear_memseg) {
 		ret = clear_thread_init(allocator);
-		if (ret) {
-			kfree(allocator->name);
-			allocator->name = NULL;
-			return ret;
-		}
+		if (ret)
+			goto err_free_name;
 	}
 
+	/* Initialize pool thread (producer) */
 	ret = pool_thread_init(allocator);
-	if (ret) {
-		if (allocator->clear_work)
-			kthread_stop(allocator->clear_work);
-		kfree(allocator->name);
-		allocator->name = NULL;
-		return ret;
+	if (ret)
+		goto err_stop_clear_thread;
+
+	/* Initialize sysfs */
+	if (parent) {
+		ret = kobject_init_and_add(&allocator->kobj, &conti_ktype,
+					   parent, "%s", allocator->name);
+		if (ret) {
+			pr_err("Failed to create sysfs directory for %s: %d\n",
+			       allocator->name, ret);
+			goto err_stop_pool_thread;
+		}
+
+		ret = sysfs_create_group(&allocator->kobj, &conti_attr_group);
+		if (ret) {
+			pr_err("Failed to create sysfs attributes for %s: %d\n",
+			       allocator->name, ret);
+			goto err_cleanup_sysfs;
+		}
+
+		/* Mark sysfs as successfully initialized */
+		allocator->sysfs_initialized = true;
 	}
 
 	allocator->initialized = true;
-
 	return 0;
+
+/* Exception paths: cleanup in reverse order of initialization */
+err_cleanup_sysfs:
+	kobject_put(&allocator->kobj);
+
+err_stop_pool_thread:
+	if (allocator->pool_work) {
+		kthread_stop(allocator->pool_work);
+		allocator->pool_work = NULL;
+	}
+
+err_stop_clear_thread:
+	if (allocator->clear_work) {
+		kthread_stop(allocator->clear_work);
+		allocator->clear_work = NULL;
+	}
+
+err_free_name:
+	kfree(allocator->name);
+	allocator->name = NULL;
+	return ret;
 }
 
 void conti_mem_allocator_deinit(struct conti_mem_allocator *allocator)
@@ -544,17 +639,30 @@ void conti_mem_allocator_deinit(struct conti_mem_allocator *allocator)
 	struct list_head free_list;
 	unsigned long flags;
 
+	/* Mark as uninitialized to prevent new operations */
+	allocator->initialized = false;
+
 	INIT_LIST_HEAD(&free_list);
-	if (allocator->pool_work)
+
+	/* Stop producer thread first */
+	if (allocator->pool_work) {
 		kthread_stop(allocator->pool_work);
+		allocator->pool_work = NULL;
+	}
 
-	if (allocator->clear_work)
+	/* Stop consumer thread */
+	if (allocator->clear_work) {
 		kthread_stop(allocator->clear_work);
+		allocator->clear_work = NULL;
+	}
 
+	/* Free dynamically allocated name */
 	kfree(allocator->name);
-	if (!allocator->ops->pool_free_memseg) {
+	allocator->name = NULL;
+
+	if (!allocator->ops || !allocator->ops->pool_free_memseg) {
 		pr_err("pool_free_memseg is not defined.\n");
-		return;
+		goto cleanup_sysfs;
 	}
 
 	/* Release all memory nodes chained in memseg_uncleared, memseg_ready
@@ -572,5 +680,14 @@ void conti_mem_allocator_deinit(struct conti_mem_allocator *allocator)
 		list_del(&node->list);
 		conti_pool_free_memseg(allocator, node);
 	}
-	memset(allocator, 0, sizeof(*allocator));
+
+cleanup_sysfs:
+	/* Cleanup sysfs last, after other resources are released */
+	if (allocator->sysfs_initialized) {
+		kobject_put(&allocator->kobj);
+		allocator->sysfs_initialized = false;
+	}
+
+	/* Clear key fields (excluding kobject and lock) */
+	allocator->memseg_clearing = NULL;
 }
