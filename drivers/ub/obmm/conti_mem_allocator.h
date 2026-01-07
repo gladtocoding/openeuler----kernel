@@ -11,6 +11,7 @@
 #include <linux/wait.h>
 #include <linux/kthread.h>
 #include <linux/atmioc.h>
+#include <linux/kobject.h>
 
 struct memseg_node {
 	phys_addr_t addr;
@@ -69,6 +70,7 @@ struct conti_mempool_ops {
 
 struct conti_mem_allocator {
 	bool initialized;
+	bool sysfs_initialized;
 
 	int nid;
 	size_t granu;
@@ -90,6 +92,9 @@ struct conti_mem_allocator {
 
 	const struct conti_mempool_ops *ops;
 	const char *name;
+
+	/* sysfs support */
+	struct kobject kobj;
 };
 
 static inline size_t conti_get_total(struct conti_mem_allocator *a)
@@ -103,7 +108,8 @@ static inline size_t conti_get_avail(struct conti_mem_allocator *a)
 }
 
 int conti_mem_allocator_init(struct conti_mem_allocator *allocator, int nid, size_t granu,
-			     const struct conti_mempool_ops *ops, const char *fmt, ...);
+			     const struct conti_mempool_ops *ops,
+			     struct kobject *parent, const char *fmt, ...);
 void conti_mem_allocator_deinit(struct conti_mem_allocator *allocator);
 
 void conti_free_memory(struct conti_mem_allocator *allocator, struct list_head *head);
