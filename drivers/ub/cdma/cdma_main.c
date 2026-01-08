@@ -193,7 +193,7 @@ static int cdma_init_dev(struct auxiliary_device *auxdev)
 	bool is_remove = true;
 	int ret;
 
-	dev_dbg(&auxdev->dev, "%s called, matched aux dev(%s.%u).\n",
+	dev_info(&auxdev->dev, "%s called, matched aux dev(%s.%u).\n",
 		 __func__, auxdev->name, auxdev->id);
 
 	cdev = cdma_create_dev(auxdev);
@@ -356,7 +356,7 @@ static int __init cdma_init(void)
 
 	ret = auxiliary_driver_register(&cdma_driver);
 	if (ret) {
-		pr_err("auxiliary register failed.\n");
+		pr_err("auxiliary register failed, ret = %d.\n", ret);
 		goto free_class;
 	}
 
@@ -373,6 +373,7 @@ static void __exit cdma_exit(void)
 	is_rmmod = true;
 	auxiliary_driver_unregister(&cdma_driver);
 	class_destroy(cdma_cdev_class);
+	pr_info("cdma driver exit success.\n");
 }
 
 module_init(cdma_init);

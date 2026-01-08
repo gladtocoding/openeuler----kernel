@@ -6,6 +6,8 @@
 #include <linux/highmem.h>
 #include <linux/scatterlist.h>
 #include <linux/mm.h>
+#include <linux/iommu.h>
+#include <linux/ummu_core.h>
 #include "cdma_common.h"
 #include "cdma.h"
 
@@ -116,6 +118,72 @@ static void cdma_unpin_pages(struct cdma_umem *umem, u64 nents, bool is_kernel)
 	}
 }
 
+static void cdma_sva_matt_unmap(struct cdma_umem *umem)
+{
+	struct ummu_matt_domain matt_domain = { 0 };
+	int ret;
+
+	matt_domain.l_tid = umem->tid;
+	matt_domain.r_tid = UMMU_INVALID_TID;
+	matt_domain.mm = current->mm;
+	ret = ummu_sva_matt_unmap(&matt_domain, umem->va, umem->sg_head.nents << PAGE_SHIFT);
+	if (ret)
+		dev_err(umem->dev->dev,
+			"ummu sva matt unmap failed, ret = %d.\n", ret);
+}
+
+static int cdma_sva_matt_map(struct cdma_umem *umem)
+{
+	struct ummu_matt_domain matt_domain = { 0 };
+	int prot = IOMMU_WRITE | IOMMU_READ;
+	int ret;
+
+	matt_domain.l_tid = umem->tid;
+	matt_domain.r_tid = UMMU_INVALID_TID;
+	matt_domain.mm = current->mm;
+	ret = ummu_sva_matt_map(&matt_domain, umem->va, &umem->sg_head, prot);
+	if (ret)
+		dev_err(umem->dev->dev,
+			"ummu sva matt map failed, ret = %d.\n", ret);
+
+	return ret;
+}
+
+static void cdma_put_target_umem(struct cdma_umem *umem, bool is_kernel)
+{
+	cdma_unpin_pages(umem, umem->sg_head.nents, is_kernel);
+	sg_free_table(&umem->sg_head);
+	kfree(umem);
+}
+
+void cdma_put_umem(struct cdma_umem *umem, bool is_kernel)
+{
+	if (IS_ERR_OR_NULL(umem))
+		return;
+
+	if (!is_kernel && umem->sva_mode == UMMU_SVA_SEPARATE_MODE)
+		cdma_sva_matt_unmap(umem);
+	cdma_put_target_umem(umem, is_kernel);
+}
+
+static int cdma_verify_mem(struct cdma_dev *cdev, u64 va, u64 len)
+{
+	if (((va + len) <= va) || PAGE_ALIGN(va + len) < (va + len)) {
+		dev_err(cdev->dev, "invalid address parameter, len = %llu.\n",
+			len);
+		return -EINVAL;
+	}
+
+	if (cdev->iopf_feature == 0 && cdev->sva_mode == UMMU_SVA_SHARE_MODE) {
+		dev_err(cdev->dev,
+			"invalid sva mode, not support iopf, mode = %d.\n",
+			cdev->sva_mode);
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
 static struct cdma_umem *cdma_get_target_umem(struct cdma_umem_param *param,
 					      struct page **page_list)
 {
@@ -169,25 +237,15 @@ out:
 	return ret != 0 ? ERR_PTR(ret) : umem;
 }
 
-static int cdma_verify_input(struct cdma_dev *cdev, u64 va, u64 len)
-{
-	if (((va + len) <= va) || PAGE_ALIGN(va + len) < (va + len)) {
-		dev_err(cdev->dev, "invalid address parameter, len = %llu.\n",
-			len);
-		return -EINVAL;
-	}
-	return 0;
-}
-
 struct cdma_umem *cdma_umem_get(struct cdma_dev *cdev, u64 va, u64 len,
-				bool is_kernel)
+				bool is_kernel, struct cdma_context *ctx)
 {
 	struct cdma_umem_param param;
 	struct page **page_list;
 	struct cdma_umem *umem;
 	int ret;
 
-	ret = cdma_verify_input(cdev, va, len);
+	ret = cdma_verify_mem(cdev, va, len);
 	if (ret)
 		return ERR_PTR(ret);
 
@@ -202,21 +260,29 @@ struct cdma_umem *cdma_umem_get(struct cdma_dev *cdev, u64 va, u64 len,
 	param.flag.bs.non_pin = 0;
 	param.is_kernel = is_kernel;
 	umem = cdma_get_target_umem(&param, page_list);
-	if (IS_ERR(umem))
+	if (IS_ERR(umem)) {
 		dev_err(cdev->dev, "get target umem failed.\n");
+		goto free_page;
+	}
+	umem->sva_mode = cdev->sva_mode;
 
+	if (!is_kernel && umem->sva_mode == UMMU_SVA_SEPARATE_MODE && ctx) {
+		umem->tid = ctx->tid;
+		ret = cdma_sva_matt_map(umem);
+		if (ret) {
+			dev_err(cdev->dev, "sva matt map failed.\n");
+			goto release_umem;
+		}
+	}
+
+	return umem;
+
+release_umem:
+	cdma_put_target_umem(umem, is_kernel);
+	umem = ERR_PTR(ret);
+free_page:
 	free_page((unsigned long)(uintptr_t)page_list);
 	return umem;
-}
-
-void cdma_umem_release(struct cdma_umem *umem, bool is_kernel)
-{
-	if (IS_ERR_OR_NULL(umem))
-		return;
-
-	cdma_unpin_pages(umem, umem->sg_head.nents, is_kernel);
-	sg_free_table(&umem->sg_head);
-	kfree(umem);
 }
 
 int cdma_k_alloc_buf(struct cdma_dev *cdev, size_t memory_size,
@@ -236,7 +302,7 @@ int cdma_k_alloc_buf(struct cdma_dev *cdev, size_t memory_size,
 
 	memset(buf->aligned_va, 0, aligned_memory_size);
 	buf->umem = cdma_umem_get(cdev, (u64)buf->aligned_va,
-				  aligned_memory_size, true);
+				  aligned_memory_size, true, NULL);
 	if (IS_ERR(buf->umem)) {
 		ret = PTR_ERR(buf->umem);
 		vfree(buf->aligned_va);
@@ -254,34 +320,9 @@ int cdma_k_alloc_buf(struct cdma_dev *cdev, size_t memory_size,
 void cdma_k_free_buf(struct cdma_dev *cdev, size_t memory_size,
 			 struct cdma_buf *buf)
 {
-	cdma_umem_release(buf->umem, true);
+	cdma_put_umem(buf->umem, true);
 	vfree(buf->aligned_va);
 	buf->aligned_va = NULL;
 	buf->kva = NULL;
 	buf->addr = 0;
-}
-
-int cdma_pin_queue_addr(struct cdma_dev *cdev, u64 addr, u32 len,
-			struct cdma_buf *buf)
-{
-	int ret = 0;
-
-	if (IS_ERR_OR_NULL(buf))
-		return -EINVAL;
-
-	buf->umem = cdma_umem_get(cdev, addr, len, false);
-	if (IS_ERR(buf->umem)) {
-		dev_err(cdev->dev, "get umem failed.\n");
-		ret = PTR_ERR(buf->umem);
-		return ret;
-	}
-
-	buf->addr = addr;
-
-	return ret;
-}
-
-void cdma_unpin_queue_addr(struct cdma_umem *umem)
-{
-	cdma_umem_release(umem, false);
 }
