@@ -33,40 +33,47 @@ static int cdma_pin_part_of_pages(u64 cur_base, u64 npages, u32 gup_flags,
 				   gup_flags | FOLL_LONGTERM, page_list);
 }
 
-static struct scatterlist *cdma_sg_set_page(struct scatterlist *sg_start,
-					    int pinned, struct page **page_list)
+static void cdma_append_release(struct sg_append_table *append)
 {
 	struct scatterlist *sg;
-	int i;
+	unsigned int i;
 
-	for_each_sg(sg_start, sg, pinned, i)
-		sg_set_page(sg, page_list[i], PAGE_SIZE, 0);
+	for_each_sgtable_sg(&append->sgt, sg, i)
+		unpin_user_page_range_dirty_lock(
+			sg_page(sg), DIV_ROUND_UP(sg->length, PAGE_SIZE), 0);
 
-	return sg;
+	sg_free_append_table(append);
 }
 
 static u64 cdma_pin_pages(struct cdma_dev *cdev, struct cdma_umem *umem,
 			  u64 npages, u32 gup_flags, struct page **pages)
 {
-	struct scatterlist *sg_list_start = umem->sg_head.sgl;
 	u64 cur_base = umem->va & PAGE_MASK;
-	u64 page_count = npages;
+	u64 page_left = npages;
 	int pinned;
+	int ret;
 
-	while (page_count > 0) {
+	while (page_left > 0) {
 		cond_resched();
 
-		pinned = cdma_pin_part_of_pages(cur_base, page_count, gup_flags,
+		pinned = cdma_pin_part_of_pages(cur_base, page_left, gup_flags,
 						pages);
 		if (pinned <= 0) {
 			dev_err(cdev->dev,
-				"pin pages failed, page_count = 0x%llx, pinned = %d.\n",
-				page_count, pinned);
-			return npages - page_count;
+				"pin pages failed, page_left = 0x%llx, pinned = %d.\n",
+				page_left, pinned);
+			return npages - page_left;
 		}
 		cur_base += (u64)pinned * PAGE_SIZE;
-		page_count -= (u64)pinned;
-		sg_list_start = cdma_sg_set_page(sg_list_start, pinned, pages);
+		page_left -= (u64)pinned;
+		ret = sg_alloc_append_table_from_pages(
+			&umem->sgt_append, pages, pinned, 0,
+			pinned << PAGE_SHIFT, UINT_MAX, page_left, GFP_KERNEL);
+		if (ret) {
+			unpin_user_pages_dirty_lock(pages, pinned, 0);
+			cdma_append_release(&umem->sgt_append);
+			return 0;
+		}
 	}
 
 	return npages;
@@ -75,10 +82,18 @@ static u64 cdma_pin_pages(struct cdma_dev *cdev, struct cdma_umem *umem,
 static u64 cdma_k_pin_pages(struct cdma_dev *cdev, struct cdma_umem *umem,
 			    u64 npages)
 {
-	struct scatterlist *sg_cur = umem->sg_head.sgl;
 	u64 cur_base = umem->va & PAGE_MASK;
+	struct scatterlist *sg_cur;
 	struct page *pg;
+	int ret;
 	u64 n;
+
+	ret = sg_alloc_table(&umem->sg_head, (unsigned int)npages, GFP_KERNEL);
+	if (ret) {
+		dev_err(cdev->dev, "sg alloc table failed.\n");
+		return 0;
+	}
+	sg_cur = umem->sg_head.sgl;
 
 	for (n = 0; n < npages; n++) {
 		if (is_vmalloc_addr((void *)(uintptr_t)cur_base))
@@ -99,34 +114,49 @@ static u64 cdma_k_pin_pages(struct cdma_dev *cdev, struct cdma_umem *umem,
 		sg_cur = sg_next(sg_cur);
 	}
 
+	if (n == 0)
+		sg_free_table(&umem->sg_head);
+
 	return n;
 }
 
-static void cdma_unpin_pages(struct cdma_umem *umem, u64 nents, bool is_kernel)
+static void cdma_unpin_pages(struct cdma_umem *umem, u64 nents, bool is_kernel,
+			     bool dirty)
 {
 	struct scatterlist *sg;
 	struct page *page;
 	u32 i;
 
-	for_each_sg(umem->sg_head.sgl, sg, nents, i) {
-		page = sg_page(sg);
-
-		if (is_kernel)
+	if (is_kernel) {
+		for_each_sg(umem->sg_head.sgl, sg, nents, i) {
+			page = sg_page(sg);
 			put_page(page);
-		else
-			unpin_user_page(page);
+		}
+		sg_free_table(&umem->sg_head);
+	} else {
+		for_each_sgtable_sg(&umem->sgt_append.sgt, sg, i) {
+			page = sg_page(sg);
+			unpin_user_page_range_dirty_lock(
+				page, DIV_ROUND_UP(sg->length, PAGE_SIZE),
+				dirty);
+		}
+		sg_free_append_table(&umem->sgt_append);
 	}
 }
 
 static void cdma_sva_matt_unmap(struct cdma_umem *umem)
 {
 	struct ummu_matt_domain matt_domain = { 0 };
+	u64 len;
 	int ret;
+
+	len = ALIGN(umem->va + umem->length, PAGE_SIZE) -
+	      ALIGN_DOWN(umem->va, PAGE_SIZE);
 
 	matt_domain.l_tid = umem->tid;
 	matt_domain.r_tid = UMMU_INVALID_TID;
 	matt_domain.mm = current->mm;
-	ret = ummu_sva_matt_unmap(&matt_domain, umem->va, umem->sg_head.nents << PAGE_SHIFT);
+	ret = ummu_sva_matt_unmap(&matt_domain, umem->va, len);
 	if (ret)
 		dev_err(umem->dev->dev,
 			"ummu sva matt unmap failed, ret = %d.\n", ret);
@@ -141,7 +171,8 @@ static int cdma_sva_matt_map(struct cdma_umem *umem)
 	matt_domain.l_tid = umem->tid;
 	matt_domain.r_tid = UMMU_INVALID_TID;
 	matt_domain.mm = current->mm;
-	ret = ummu_sva_matt_map(&matt_domain, umem->va, &umem->sg_head, prot);
+	ret = ummu_sva_matt_map(&matt_domain, umem->va, &umem->sgt_append.sgt,
+				prot);
 	if (ret)
 		dev_err(umem->dev->dev,
 			"ummu sva matt map failed, ret = %d.\n", ret);
@@ -151,8 +182,7 @@ static int cdma_sva_matt_map(struct cdma_umem *umem)
 
 static void cdma_put_target_umem(struct cdma_umem *umem, bool is_kernel)
 {
-	cdma_unpin_pages(umem, umem->sg_head.nents, is_kernel);
-	sg_free_table(&umem->sg_head);
+	cdma_unpin_pages(umem, umem->sg_head.nents, is_kernel, 1);
 	kfree(umem);
 }
 
@@ -204,14 +234,11 @@ static struct cdma_umem *cdma_get_target_umem(struct cdma_umem_param *param,
 	npages = cdma_cal_npages(umem->va, umem->length);
 	if (!npages || npages > UINT_MAX) {
 		dev_err(cdev->dev,
-			"invalid npages %llu in getting target umem process.\n", npages);
+			"invalid npages %llu in getting target umem process.\n",
+			npages);
 		ret = -EINVAL;
 		goto umem_kfree;
 	}
-
-	ret = sg_alloc_table(&umem->sg_head, (unsigned int)npages, GFP_KERNEL);
-	if (ret)
-		goto umem_kfree;
 
 	if (param->is_kernel) {
 		pinned = cdma_k_pin_pages(cdev, umem, npages);
@@ -229,8 +256,8 @@ static struct cdma_umem *cdma_get_target_umem(struct cdma_umem_param *param,
 	goto out;
 
 umem_release:
-	cdma_unpin_pages(umem, pinned, param->is_kernel);
-	sg_free_table(&umem->sg_head);
+	if (pinned)
+		cdma_unpin_pages(umem, pinned, param->is_kernel, 0);
 umem_kfree:
 	kfree(umem);
 out:
@@ -286,7 +313,7 @@ free_page:
 }
 
 int cdma_k_alloc_buf(struct cdma_dev *cdev, size_t memory_size,
-			 struct cdma_buf *buf)
+		     struct cdma_buf *buf)
 {
 	size_t aligned_memory_size;
 	int ret;
@@ -318,7 +345,7 @@ int cdma_k_alloc_buf(struct cdma_dev *cdev, size_t memory_size,
 }
 
 void cdma_k_free_buf(struct cdma_dev *cdev, size_t memory_size,
-			 struct cdma_buf *buf)
+		     struct cdma_buf *buf)
 {
 	cdma_put_umem(buf->umem, true);
 	vfree(buf->aligned_va);

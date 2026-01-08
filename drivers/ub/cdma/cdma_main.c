@@ -273,7 +273,6 @@ static void cdma_reset_init(struct auxiliary_device *adev)
 	if (cdma_init_dev_info(adev, cdev))
 		goto destory_arm_db_page;
 
-	idr_init(&cdev->ctx_idr);
 	spin_lock_init(&cdev->ctx_lock);
 	atomic_set(&cdev->cmdcnt, 1);
 	cdev->status = CDMA_NORMAL;

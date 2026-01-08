@@ -147,6 +147,7 @@ struct cdma_umem {
 	union cdma_umem_flag flag;
 	struct sg_table sg_head;
 	struct cdma_dev *dev;
+	struct sg_append_table sgt_append;
 
 	u64 length;
 	u32 nmap;
