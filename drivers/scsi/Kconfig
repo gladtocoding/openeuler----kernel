@@ -449,6 +449,7 @@ source "drivers/scsi/aic7xxx/Kconfig.aic79xx"
 source "drivers/scsi/aic94xx/Kconfig"
 source "drivers/scsi/hisi_sas/Kconfig"
 source "drivers/scsi/mvsas/Kconfig"
+source "drivers/scsi/leapraid/Kconfig"
 
 config SCSI_MVUMI
 	tristate "Marvell UMI driver"
@@ -491,7 +492,6 @@ source "drivers/scsi/mpt3sas/Kconfig"
 source "drivers/scsi/linkdata/Kconfig"
 source "drivers/scsi/mpi3mr/Kconfig"
 source "drivers/scsi/sssraid/Kconfig"
-source "drivers/scsi/leapioraid/Kconfig"
 source "drivers/scsi/smartpqi/Kconfig"
 source "drivers/scsi/hisi_raid/Kconfig"
 
