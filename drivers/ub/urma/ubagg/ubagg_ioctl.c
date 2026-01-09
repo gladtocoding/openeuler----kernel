@@ -1277,10 +1277,10 @@ static void update_dev_info(struct ubagg_topo_node *new_topo_info,
 	int dev_id;
 
 	for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
-		if (is_agg_dev_valid(&old_topo_info->agg_devs[dev_id])) {
+// 		if (!is_agg_dev_valid(&old_topo_info->agg_devs[dev_id])) {
 			(void)memcpy(&old_topo_info->agg_devs[dev_id], &new_topo_info->agg_devs[dev_id],
 				sizeof(struct ubagg_topo_agg_dev));
-		}
+// 		}
 		// TODO: update eid
 	}
 }
