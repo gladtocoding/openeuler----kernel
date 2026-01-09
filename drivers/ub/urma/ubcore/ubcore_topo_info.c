@@ -133,12 +133,14 @@ static void update_dev_info(struct ubcore_topo_node *new_topo_info,
 	int dev_id;
 
 	for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
-// 		if (is_agg_dev_valid(&old_topo_info->agg_devs[dev_id])) {
-			(void)memcpy(&old_topo_info->agg_devs[dev_id], &new_topo_info->agg_devs[dev_id],
-				sizeof(struct ubcore_topo_agg_dev));
-// 		}
+		// if (is_agg_dev_valid(&old_topo_info->agg_devs[dev_id])) {
+		(void)memcpy(&old_topo_info->agg_devs[dev_id], &new_topo_info->agg_devs[dev_id],
+			sizeof(struct ubcore_topo_agg_dev));
+		// }
 		// TODO: update eid
 	}
+
+	ubcore_log_err("update ubcore dev info success\n");
 }
 
 static int update_link_info(struct ubcore_topo_node *new_topo_info,
@@ -238,8 +240,10 @@ void ubcore_show_topo_map(struct ubcore_topo_map *topo_map)
 
 		/* print device list (only devices with valid agg_eid) */
 		for (dev_idx = 0; dev_idx < DEV_NUM; dev_idx++) {
-			if (!is_eid_valid(node->agg_devs[dev_idx].agg_eid))
+			if (!is_eid_valid(node->agg_devs[dev_idx].agg_eid)) {
+				ubcore_log_info("Invalid agg_eid, dev_idx is %d\n", dev_idx);
 				continue;
+			}
 
 			ubcore_log_info("---- dev %d agg_eid: " EID_FMT "\n", dev_idx,
 				EID_RAW_ARGS(node->agg_devs[dev_idx].agg_eid));

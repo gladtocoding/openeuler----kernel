@@ -123,7 +123,7 @@ static struct ubcore_device *ubcore_find_bonding_device(union ubcore_eid *eid)
 		return NULL;
 	}
 
-ubcore_log_err("ubcore_find_bonding_device input eid " EID_FMT "\n",
+	ubcore_log_err("ubcore_find_bonding_device input eid " EID_FMT "\n",
 			EID_ARGS(*eid));
 
 	for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
@@ -153,17 +153,17 @@ ubcore_log_err("ubcore_find_bonding_device input eid " EID_FMT "\n",
 					ubcore_log_err("Found matching port by port eid for dev:%d, ue:%d.\n", dev_id, ue_id);
 					is_found = true;
 					break;
-		}
-	}
-if (is_found) {
+				}
+			}
+			if (is_found) {
 				break;
 			}
 		}
 	}
 	if (!is_found) {
 		ubcore_log_err("Failed to find bonding device.\n");
-	return NULL;
-}
+		return NULL;
+	}
 
 	agg_eid = (union ubcore_eid *)topo_info->agg_devs[dev_id].agg_eid;
 	ubcore_log_err("Found bonding device, agg_eid " EID_FMT "\n",
@@ -214,8 +214,11 @@ static int send_seg_info_req(struct ubcore_device *dev, uint32_t session_id,
 	if (ret != 0)
 		return ret;
 
-	ubcore_log_info("Send seg info req to " EID_FMT "\n",
+	ubcore_log_err("Send seg info req to " EID_FMT "\n",
 			EID_ARGS(dest_eid));
+	// print token_id, session_id, dev->dev_name
+	ubcore_log_err("Send seg info req to token_id %d, session_id %d, dev_name %s\n"
+			, req->token_id, session_id, dev->dev_name);
 	ret = ubcore_net_send_to(dev, &msg, dest_eid);
 	if (ret != 0) {
 		ubcore_log_err("Failed to send msg");
@@ -419,6 +422,9 @@ static void handle_seg_info_req(struct ubcore_device *dev,
 		.out.addr = (uint64_t)(&resp.seg_info),
 		.out.len = sizeof(resp.seg_info),
 	};
+
+	ubcore_log_err("handle_seg_info_req token_id: %u, session_id: %u, dev->dev_name: %s, bonding_dev->dev_name: %s",
+		       req->token_id, msg->session_id, dev->dev_name, bonding_dev->dev_name);
 
 	ret = ubcore_user_control(bonding_dev, &k_user_ctl);
 	if (ret != 0)

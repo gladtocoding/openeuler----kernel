@@ -88,6 +88,10 @@ struct ubcore_target_seg *ubagg_register_seg(struct ubcore_device *dev,
 	ubagg_hash_table_add_nolock(ubagg_seg_ht, &seg_node->hnode, token_id);
 	spin_unlock(&ubagg_seg_ht->lock);
 
+	// printf token_id, ubagg_dev->master_dev_name, dev->dev_name
+	ubagg_log_err("Token id:%d, master_dev_name:%s, dev_name:%s.\n",
+		      token_id, ubagg_dev->master_dev_name, dev->dev_name);
+
 	return &seg_node->ubagg_seg;
 
 FREE_TOKEN_ID:

@@ -1256,6 +1256,7 @@ static int find_cur_node_index(struct ubagg_topo_map *topo_map,
 	for (i = 0; i < topo_map->node_num; i++) {
 		if (topo_map->topo_infos[i].is_current) {
 			*node_index = i;
+			ubagg_log_info("cur node index: %d\n", i);
 			break;
 		}
 	}
@@ -1277,12 +1278,13 @@ static void update_dev_info(struct ubagg_topo_node *new_topo_info,
 	int dev_id;
 
 	for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
-// 		if (!is_agg_dev_valid(&old_topo_info->agg_devs[dev_id])) {
-			(void)memcpy(&old_topo_info->agg_devs[dev_id], &new_topo_info->agg_devs[dev_id],
-				sizeof(struct ubagg_topo_agg_dev));
-// 		}
+		// if (!is_agg_dev_valid(&old_topo_info->agg_devs[dev_id])) {
+		(void)memcpy(&old_topo_info->agg_devs[dev_id], &new_topo_info->agg_devs[dev_id],
+			sizeof(struct ubagg_topo_agg_dev));
+		// }
 		// TODO: update eid
 	}
+	ubagg_log_err("update ubagg dev info success\n");
 }
 
 static int update_link_info(struct ubagg_topo_node *new_topo_info,
@@ -1402,9 +1404,16 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 	// init ubagg device
 	(void)memcpy(ubagg_dev->master_dev_name, arg->master_dev_name,
 			 UBAGG_MAX_DEV_NAME_LEN);
+	ubagg_log_info("master dev name: %s, eid : " EID_FMT "\n",
+		       ubagg_dev->master_dev_name,
+		       EID_ARGS(arg->agg_eid));
+
 	for (i = 0; i < IODIE_NUM; i++) {
-		if (!is_eid_valid((char *)&arg->slave_eid[i].primary_eid.raw))
+		if (!is_eid_valid((char *)&arg->slave_eid[i].primary_eid.raw)) {
+			ubagg_log_err("primary slave %d eid is invalid\n", i);
 			continue;
+		}
+
 		dev = ubcore_get_device_by_eid(&arg->slave_eid[i].primary_eid,
 						   UBCORE_TRANSPORT_UB);
 		if (dev == NULL) {
@@ -1426,8 +1435,11 @@ static int init_ubagg_dev(struct ubagg_device *ubagg_dev,
 	for (j = 0; j < IODIE_NUM; j++) {
 		for (k = 0; k < MAX_PORT_NUM; k++) {
 			if (!is_eid_valid(
-					(char *)&arg->slave_eid[j].port_eid[k].raw))
-				continue;
+					(char *)&arg->slave_eid[j].port_eid[k].raw)) {
+						ubagg_log_err("port slave %d_%d eid is invalid\n", j, k);
+						continue;
+					}
+
 			dev = ubcore_get_device_by_eid(
 				&arg->slave_eid[j].port_eid[k],
 				UBCORE_TRANSPORT_UB);
@@ -1562,9 +1574,12 @@ static void rmv_dev_from_list(struct ubagg_device *ubagg_dev)
 			list_del(&cur->list_node);
 			ubagg_dev_ref_put(ubagg_dev);
 			spin_unlock_irqrestore(&g_ubagg_dev_list_lock, flags);
+			ubagg_log_info("ubagg dev %s removed from list\n",
+				  ubagg_dev->ub_dev.dev_name);
 			return;
 		}
 	}
+	spin_unlock_irqrestore(&g_ubagg_dev_list_lock, flags);
 }
 
 static int add_dev_by_uvs(struct ubagg_add_dev_by_uvs *arg)
@@ -1667,6 +1682,7 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 	ubagg_log_info(
 		"========================== topo map start =============================\n");
 	for (node_idx = 0; node_idx < topo_map->node_num; node_idx++) {
+		int dev_count = 0;
 		node = &topo_map->topo_infos[node_idx];
 
 		ubagg_log_info(
@@ -1688,9 +1704,11 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 
 		/* print device list (only devices with valid agg_eid) */
 		for (dev_idx = 0; dev_idx < DEV_NUM; dev_idx++) {
-			if (!is_eid_valid(node->agg_devs[dev_idx].agg_eid))
+			if (!is_eid_valid(node->agg_devs[dev_idx].agg_eid)) {
+				ubagg_log_err("Invalid agg_eid, node_idx:%d, dev_idx:%d\n", node_idx, dev_idx);
 				continue;
-
+			}
+			dev_count++;
 			ubagg_log_info("---- dev %d agg_eid: " EID_FMT "\n", dev_idx,
 				EID_RAW_ARGS(node->agg_devs[dev_idx].agg_eid));
 
@@ -1710,6 +1728,8 @@ static void print_topo_map(struct ubagg_topo_map *topo_map)
 			}
 		}
 
+		ubagg_log_info("node %u dev count: %d\n", node->id, dev_count);
+
 		ubagg_log_info(
 			"===================== node %u end =======================\n",
 			node->id);
@@ -1725,6 +1745,7 @@ static int ubagg_cmd_set_topo_info(struct ubagg_cmd_hdr *hdr)
 	struct ubagg_topo_map *topo_map;
 	int ret;
 
+	ubagg_log_info("Enter set topo info\n");
 	if (hdr->args_len != sizeof(struct ubagg_set_topo_info)) {
 		ubagg_log_err(
 			"set topo info, args_len is invalid, args_len:%u\n",
@@ -1745,6 +1766,7 @@ static int ubagg_cmd_set_topo_info(struct ubagg_cmd_hdr *hdr)
 	}
 	topo_map = get_global_ubagg_map();
 	if (topo_map == NULL) {
+		ubagg_log_info("global topo map is NULL, create new topo map\n");
 		topo_map = create_global_ubagg_topo_map(arg.in.topo,
 							arg.in.topo_num);
 		if (topo_map == NULL) {
@@ -1753,6 +1775,7 @@ static int ubagg_cmd_set_topo_info(struct ubagg_cmd_hdr *hdr)
 		}
 	} else {
 		// update topo_map
+		ubagg_log_info("global topo map is not NULL, update topo map\n");
 		new_topo_map = create_ubagg_topo_map_from_user(arg.in.topo,
 								   arg.in.topo_num);
 		if (ubagg_update_topo_info(new_topo_map, topo_map) != 0) {
@@ -1810,6 +1833,9 @@ static int ubagg_create_dev(struct ubagg_create_dev_arg *arg)
 	for (i = 0; i < DEV_NUM; i++)
 		if (is_eid_match(cur_node->agg_devs[i].agg_eid, arg->in.agg_eid.raw)) {
 			agg_dev = &(cur_node->agg_devs[i]);
+			ubagg_log_info("eid: " EID_FMT " found in current node\n",
+					EID_RAW_ARGS(arg->in.agg_eid.raw));
+			ubagg_log_info("dev idx in current node %d: %d\n", cur_node_index, i);
 			break;
 		}
 
@@ -2035,19 +2061,21 @@ static int ubagg_cmd_delete_dev(struct ubagg_cmd_hdr *hdr)
 
 static int ubagg_get_dev_name(struct ubagg_get_dev_name_arg *arg)
 {
-	int ret;
+	struct ubcore_device *dev = NULL;
 
 	if (is_eid_empty(arg->in.eid.raw)) {
 		ubagg_log_err("Invalid get_dev_name param\n");
 		return -EINVAL;
 	}
 
-	ret = ubagg_find_name_by_agg_eid(arg->in.eid.raw, arg->out.dev_name);
-	if (ret != 0) {
-		ubagg_log_err("no master dev name for bonding eid: " EID_FMT "\n",
-				   EID_RAW_ARGS(arg->in.eid.raw));
+	dev = ubcore_get_device_by_eid(&arg->in.eid, UBCORE_TRANSPORT_UB);
+	if (dev == NULL) {
+		ubagg_log_err("no ubcore dev for agg eid: " EID_FMT "\n",
+					  EID_RAW_ARGS(arg->in.eid.raw));
 		return -ENODEV;
 	}
+
+	(void)strscpy(arg->out.dev_name, dev->dev_name, UBAGG_MAX_DEV_NAME_LEN);
 
 	return 0;
 }
