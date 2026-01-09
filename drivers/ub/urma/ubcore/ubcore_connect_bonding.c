@@ -75,12 +75,41 @@ static struct ubcore_device *ubcore_find_physical_device(void)
 	return NULL;
 }
 
-static struct ubcore_device *ubcore_find_bonding_device(void)
+// static struct ubcore_device *ubcore_find_bonding_device(void)
+// {
+// 	struct ubcore_topo_map *topo_map;
+// 	struct ubcore_topo_node *topo_info;
+// 	union ubcore_eid *agg_eid;
+// 	int dev_id;
+
+// 	topo_map = ubcore_get_global_topo_map();
+// 	if (!topo_map) {
+// 		ubcore_log_err("Failed get global topo map");
+// 		return NULL;
+// 	}
+
+// 	topo_info = ubcore_get_cur_topo_info(topo_map);
+// 	if (!topo_info) {
+// 		ubcore_log_err("Failed get global topo info");
+// 		return NULL;
+// 	}
+
+// 	for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
+// 		if (is_agg_dev_valid(&topo_info->agg_devs[dev_id])) {
+// 			agg_eid = (union ubcore_eid *)topo_info->agg_devs[dev_id].agg_eid;
+// 			return ubcore_find_device(agg_eid, UBCORE_TRANSPORT_UB);
+// 		}
+// 	}
+// 	return NULL;
+// }
+
+static struct ubcore_device *ubcore_find_bonding_device(union ubcore_eid *eid)
 {
 	struct ubcore_topo_map *topo_map;
 	struct ubcore_topo_node *topo_info;
 	union ubcore_eid *agg_eid;
-	int dev_id;
+	int dev_id, ue_id, port_id;
+	bool is_found = false;
 
 	topo_map = ubcore_get_global_topo_map();
 	if (!topo_map) {
@@ -94,13 +123,52 @@ static struct ubcore_device *ubcore_find_bonding_device(void)
 		return NULL;
 	}
 
+ubcore_log_err("ubcore_find_bonding_device input eid " EID_FMT "\n",
+			EID_ARGS(*eid));
+
 	for (dev_id = 0; dev_id < DEV_NUM; dev_id++) {
-		if (is_agg_dev_valid(&topo_info->agg_devs[dev_id])) {
-			agg_eid = (union ubcore_eid *)topo_info->agg_devs[dev_id].agg_eid;
-			return ubcore_find_device(agg_eid, UBCORE_TRANSPORT_UB);
+		if (!is_agg_dev_valid(&topo_info->agg_devs[dev_id])) {
+			continue;
+		}
+
+		if (memcmp(eid, (union ubcore_eid *)topo_info->agg_devs[dev_id].agg_eid,
+			sizeof(union ubcore_eid)) == 0) {
+				ubcore_log_err("Found bonding device.\n");
+				is_found = true;
+				break;
+		}
+
+		ubcore_log_err("Found agg dev:%d.\n", dev_id);
+		for (ue_id = 0; ue_id < IODIE_NUM; ue_id++) {
+			if (memcmp(eid, (union ubcore_eid *)topo_info->agg_devs[dev_id].ues[ue_id].primary_eid,
+				sizeof(union ubcore_eid)) == 0) {
+				ubcore_log_err("Found matching UE by primary eid for dev:%d.\n", dev_id);
+				is_found = true;
+				break;
+			}
+			for (port_id = 0; port_id < PORT_NUM; port_id++) {
+				if (memcmp(eid, (union ubcore_eid *)
+					topo_info->agg_devs[dev_id].ues[ue_id].port_eid[port_id],
+					sizeof(union ubcore_eid)) == 0) {
+					ubcore_log_err("Found matching port by port eid for dev:%d, ue:%d.\n", dev_id, ue_id);
+					is_found = true;
+					break;
 		}
 	}
+if (is_found) {
+				break;
+			}
+		}
+	}
+	if (!is_found) {
+		ubcore_log_err("Failed to find bonding device.\n");
 	return NULL;
+}
+
+	agg_eid = (union ubcore_eid *)topo_info->agg_devs[dev_id].agg_eid;
+	ubcore_log_err("Found bonding device, agg_eid " EID_FMT "\n",
+			EID_ARGS(*agg_eid));
+	return ubcore_find_device(agg_eid, UBCORE_TRANSPORT_UB);
 }
 
 static struct ubcore_session *
@@ -340,7 +408,7 @@ static void handle_seg_info_req(struct ubcore_device *dev,
 				struct ubcore_net_msg *msg, void *conn)
 {
 	struct msg_seg_info_req *req = (struct msg_seg_info_req *)msg->data;
-	struct ubcore_device *bonding_dev = ubcore_find_bonding_device();
+	struct ubcore_device *bonding_dev = ubcore_find_bonding_device(&req->ubva.eid);
 	int ret = 0;
 
 	struct msg_seg_info_resp resp = { 0 };
@@ -365,7 +433,7 @@ static void handle_jetty_info_req(struct ubcore_device *dev,
 				  struct ubcore_net_msg *msg, void *conn)
 {
 	struct msg_jetty_info_req *req = (struct msg_jetty_info_req *)msg->data;
-	struct ubcore_device *bonding_dev = ubcore_find_bonding_device();
+	struct ubcore_device *bonding_dev = ubcore_find_bonding_device(&req->jetty_id.eid);
 	int ret = 0;
 
 	struct msg_jetty_info_resp resp = { 0 };
