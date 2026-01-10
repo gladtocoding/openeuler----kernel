@@ -263,14 +263,23 @@ static int sentry_add_device(struct ubcore_device *dev)
 static void sentry_remove_device(struct ubcore_device *dev, void *d __always_unused)
 {
 	struct ubcore_dev_list *dev_node;
+	int die_index = 0;
 
+	urma_mutex_lock_op(URMA_LOCK);
 	list_for_each_entry(dev_node, &ub_dev_list_head, list) {
 		if (dev_node->dev == dev) {
+			for (die_index = 0; die_index < MAX_DIE_NUM; die_index++) {
+				if (sentry_urma_dev[die_index].sentry_ubcore_dev == dev) {
+					release_urma_dev_source(die_index);
+					break;
+				}
+			}
 			list_del(&dev_node->list);
 			kfree(dev_node);
 			break;
 		}
 	}
+	urma_mutex_lock_op(URMA_UNLOCK);
 }
 
 static struct ubcore_client sentry_ubcore_client = {
@@ -445,6 +454,53 @@ init_ubcore_fail:
 	return ret;
 }
 
+static void release_urma_dev_source(int die_index)
+{
+	
+	if (sentry_urma_dev[die_index].sentry_ubcore_dev == NULL) {
+		return;
+	}
+
+	unimport_tjetty(die_index);
+
+	if (sentry_urma_dev[die_index].jetty) {
+		ubcore_delete_jetty(sentry_urma_dev[die_index].jetty);
+		sentry_urma_dev[die_index].jetty = NULL;
+	}
+
+	if (sentry_urma_dev[die_index].s_seg) {
+		ubcore_unregister_seg(sentry_urma_dev[die_index].s_seg);
+		sentry_urma_dev[die_index].s_seg = NULL;
+		kfree(sentry_urma_dev[die_index].s_seg_va);
+		sentry_urma_dev[die_index].s_seg_va = NULL;
+	}
+
+	if (sentry_urma_dev[die_index].r_seg) {
+		ubcore_unregister_seg(sentry_urma_dev[die_index].r_seg);
+		sentry_urma_dev[die_index].r_seg = NULL;
+		kfree(sentry_urma_dev[die_index].r_seg_va);
+		sentry_urma_dev[die_index].r_seg_va = NULL;
+	}
+
+	if (sentry_urma_dev[die_index].jetty_jfr) {
+		ubcore_delete_jfr(sentry_urma_dev[die_index].jetty_jfr);
+		sentry_urma_dev[die_index].jetty_jfr = NULL;
+	}
+
+	if (sentry_urma_dev[die_index].receiver_jfc) {
+		ubcore_delete_jfc(sentry_urma_dev[die_index].receiver_jfc);
+		sentry_urma_dev[die_index].receiver_jfc = NULL;
+	}
+
+	if (sentry_urma_dev[die_index].sender_jfc) {
+		ubcore_delete_jfc(sentry_urma_dev[die_index].sender_jfc);
+		sentry_urma_dev[die_index].sender_jfc = NULL;
+	}
+
+	sentry_urma_dev[die_index].sentry_ubcore_dev = NULL;
+	sentry_urma_dev[die_index].is_created = false;
+}
+
 /**
  * release_ubcore_resource - Release all URMA resources for all dies
  *
@@ -468,44 +524,7 @@ static void release_ubcore_resource(void)
 
 	/* Release resources for each die */
 	for (die_index = 0; die_index < MAX_DIE_NUM; die_index++) {
-		unimport_tjetty(die_index);
-
-		if (sentry_urma_dev[die_index].jetty) {
-			ubcore_delete_jetty(sentry_urma_dev[die_index].jetty);
-			sentry_urma_dev[die_index].jetty = NULL;
-		}
-
-		if (sentry_urma_dev[die_index].s_seg) {
-			ubcore_unregister_seg(sentry_urma_dev[die_index].s_seg);
-			sentry_urma_dev[die_index].s_seg = NULL;
-			kfree(sentry_urma_dev[die_index].s_seg_va);
-			sentry_urma_dev[die_index].s_seg_va = NULL;
-		}
-
-		if (sentry_urma_dev[die_index].r_seg) {
-			ubcore_unregister_seg(sentry_urma_dev[die_index].r_seg);
-			sentry_urma_dev[die_index].r_seg = NULL;
-			kfree(sentry_urma_dev[die_index].r_seg_va);
-			sentry_urma_dev[die_index].r_seg_va = NULL;
-		}
-
-		if (sentry_urma_dev[die_index].jetty_jfr) {
-			ubcore_delete_jfr(sentry_urma_dev[die_index].jetty_jfr);
-			sentry_urma_dev[die_index].jetty_jfr = NULL;
-		}
-
-		if (sentry_urma_dev[die_index].receiver_jfc) {
-			ubcore_delete_jfc(sentry_urma_dev[die_index].receiver_jfc);
-			sentry_urma_dev[die_index].receiver_jfc = NULL;
-		}
-
-		if (sentry_urma_dev[die_index].sender_jfc) {
-			ubcore_delete_jfc(sentry_urma_dev[die_index].sender_jfc);
-			sentry_urma_dev[die_index].sender_jfc = NULL;
-		}
-
-		sentry_urma_dev[die_index].sentry_ubcore_dev = NULL;
-		sentry_urma_dev[die_index].is_created = false;
+		release_urma_dev_source(die_index);
 	}
 
 	urma_mutex_lock_op(URMA_UNLOCK);
