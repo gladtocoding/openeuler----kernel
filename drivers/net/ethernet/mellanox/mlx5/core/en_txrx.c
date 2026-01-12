@@ -82,7 +82,7 @@ void mlx5e_trigger_irq(struct mlx5e_icosq *sq)
 	};
 
 	nopwqe = mlx5e_post_nop(wq, sq->sqn, &sq->pc);
-	mlx5e_notify_hw(wq, sq->pc, sq->uar_map, &nopwqe->ctrl);
+	mlx5e_notify_hw_hook(wq, sq->pc, sq->uar_map, &nopwqe->ctrl, sq->wq_ctrl.mdev->pdev);
 }
 
 static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq, struct mlx5e_rq *xskrq)

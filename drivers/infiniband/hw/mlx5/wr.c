@@ -8,6 +8,9 @@
 #include <linux/mlx5/driver.h>
 #include "wr.h"
 #include "umr.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 static const u32 mlx5_ib_opcode[] = {
 	[IB_WR_SEND]				= MLX5_OPCODE_SEND,
@@ -1041,7 +1044,7 @@ void mlx5r_ring_db(struct mlx5_ib_qp *qp, unsigned int nreq,
 	 */
 	wmb();
 
-	mlx5_write64((__be32 *)ctrl, bf->bfreg->map + bf->offset);
+	mlx5_write64_hook((__be32 *)ctrl, bf->bfreg->map + bf->offset, to_mdev(qp->ibqp.device)->mdev->pdev);
 	/* Make sure doorbells don't leak out of SQ spinlock
 	 * and reach the HCA out of order.
 	 */

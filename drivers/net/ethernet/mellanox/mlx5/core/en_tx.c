@@ -368,7 +368,7 @@ static void mlx5e_tx_flush(struct mlx5e_txqsq *sq)
 	};
 
 	wqe = mlx5e_post_nop(&sq->wq, sq->sqn, &sq->pc);
-	mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, &wqe->ctrl);
+	mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map, &wqe->ctrl, sq->wq_ctrl.mdev->pdev);
 }
 
 static inline void
@@ -420,7 +420,7 @@ mlx5e_txwqe_complete(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 
 	send_doorbell = __netdev_tx_sent_queue(sq->txq, attr->num_bytes, xmit_more);
 	if (send_doorbell)
-		mlx5e_notify_hw(wq, sq->pc, sq->uar_map, cseg);
+		mlx5e_notify_hw_hook(wq, sq->pc, sq->uar_map, cseg, sq->wq_ctrl.mdev->pdev);
 }
 
 static void
@@ -631,12 +631,12 @@ mlx5e_sq_xmit_mpwqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 		cseg = mlx5e_tx_mpwqe_session_complete(sq);
 
 		if (__netdev_tx_sent_queue(sq->txq, txd.len, xmit_more))
-			mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, cseg);
+			mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map, cseg, sq->wq_ctrl.mdev->pdev);
 	} else if (__netdev_tx_sent_queue(sq->txq, txd.len, xmit_more)) {
 		/* Might stop the queue, but we were asked to ring the doorbell anyway. */
 		cseg = mlx5e_tx_mpwqe_session_complete(sq);
 
-		mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, cseg);
+		mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map, cseg, sq->wq_ctrl.mdev->pdev);
 	}
 
 	return;

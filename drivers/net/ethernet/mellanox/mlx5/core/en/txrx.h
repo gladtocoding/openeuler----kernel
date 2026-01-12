@@ -6,6 +6,9 @@
 
 #include "en.h"
 #include <linux/indirect_call_wrapper.h>
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 #define MLX5E_TX_WQE_EMPTY_DS_COUNT (sizeof(struct mlx5e_tx_wqe) / MLX5_SEND_WQE_DS)
 
@@ -278,7 +281,7 @@ static inline void mlx5e_cq_arm(struct mlx5e_cq *cq)
 	struct mlx5_core_cq *mcq;
 
 	mcq = &cq->mcq;
-	mlx5_cq_arm(mcq, MLX5_CQ_DB_REQ_NOT, mcq->uar->map, cq->wq.cc);
+	mlx5_cq_arm_hook(mcq, MLX5_CQ_DB_REQ_NOT, mcq->uar->map, cq->wq.cc, cq->mdev->pdev);
 }
 
 static inline struct mlx5e_sq_dma *

@@ -3,6 +3,9 @@
 
 #include <linux/smp.h>
 #include "dr_types.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 #define QUEUE_SIZE 128
 #define SIGNAL_PER_DIV_QUEUE 16
@@ -365,8 +368,7 @@ static void dr_cmd_notify_hw(struct mlx5dr_qp *dr_qp, void *ctrl)
 
 	/* After wmb() the hw aware of new work */
 	wmb();
-
-	mlx5_write64(ctrl, dr_qp->uar->map + MLX5_BF_OFFSET);
+	mlx5_write64_hook(ctrl, dr_qp->uar->map + MLX5_BF_OFFSET, dr_qp->mdev->pdev);
 }
 
 static void

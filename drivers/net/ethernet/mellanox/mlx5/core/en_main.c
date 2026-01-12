@@ -1759,7 +1759,7 @@ void mlx5e_deactivate_txqsq(struct mlx5e_txqsq *sq)
 		};
 
 		nop = mlx5e_post_nop(wq, sq->sqn, &sq->pc);
-		mlx5e_notify_hw(wq, sq->pc, sq->uar_map, &nop->ctrl);
+		mlx5e_notify_hw_hook(wq, sq->pc, sq->uar_map, &nop->ctrl, sq->wq_ctrl.mdev->pdev);
 	}
 }
 
