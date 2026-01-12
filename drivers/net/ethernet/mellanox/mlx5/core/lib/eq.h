@@ -6,8 +6,11 @@
 #include <linux/mlx5/driver.h>
 #include <linux/mlx5/eq.h>
 #include <linux/mlx5/cq.h>
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
-#define MLX5_EQE_SIZE       (sizeof(struct mlx5_eqe))
+#define MLX5_EQE_SIZE (sizeof(struct mlx5_eqe))
 
 struct mlx5_eq_tasklet {
 	struct list_head      list;
@@ -70,7 +73,8 @@ static inline void eq_update_ci(struct mlx5_eq *eq, int arm)
 	__be32 __iomem *addr = eq->doorbell + (arm ? 0 : 2);
 	u32 val = (eq->cons_index & 0xffffff) | (eq->eqn << 24);
 
-	__raw_writel((__force u32)cpu_to_be32(val), addr);
+	__rme_raw_writel_hook((__force u32)cpu_to_be32(val), addr,
+			      eq->dev->pdev);
 	/* We still want ordering, just not swabbing, so add a barrier */
 	mb();
 }

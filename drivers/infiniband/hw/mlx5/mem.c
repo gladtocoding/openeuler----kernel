@@ -34,6 +34,9 @@
 #include <rdma/ib_umem_odp.h>
 #include "mlx5_ib.h"
 #include <linux/jiffies.h>
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 /*
  * Fill in a physical address list. ib_umem_num_dma_blocks() entries will be
@@ -148,8 +151,8 @@ static int post_send_nop(struct mlx5_ib_dev *dev, struct ib_qp *ibqp, u64 wr_id,
 	 * we hit doorbell
 	 */
 	wmb();
-	__iowrite64_copy(bf->bfreg->map + bf->offset, mmio_wqe,
-			 sizeof(mmio_wqe) / 8);
+	__rme_iowrite64_copy_hook(bf->bfreg->map + bf->offset, mmio_wqe,
+				  sizeof(mmio_wqe) / 8, dev->mdev->pdev);
 
 	bf->offset ^= bf->buf_size;
 

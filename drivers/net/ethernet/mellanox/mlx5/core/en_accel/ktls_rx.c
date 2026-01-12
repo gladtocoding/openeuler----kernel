@@ -7,6 +7,9 @@
 #include "en_accel/ktls_txrx.h"
 #include "en_accel/ktls_utils.h"
 #include "en_accel/fs_tcp.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 struct accel_rule {
 	struct work_struct work;
@@ -212,7 +215,8 @@ static int post_rx_param_wqes(struct mlx5e_channel *c,
 	if (IS_ERR(cseg))
 		goto err_out;
 
-	mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, cseg);
+	mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map, cseg,
+			     sq->wq_ctrl.mdev->pdev);
 unlock:
 	spin_unlock_bh(&c->async_icosq_lock);
 
@@ -303,14 +307,15 @@ resync_post_get_progress_params(struct mlx5e_icosq *sq,
 	psv->psv_index[0] = cpu_to_be32(mlx5e_tir_get_tirn(&priv_rx->tir));
 	psv->va           = cpu_to_be64(buf->dma_addr);
 
-	wi = (struct mlx5e_icosq_wqe_info) {
+	wi = (struct mlx5e_icosq_wqe_info){
 		.wqe_type = MLX5E_ICOSQ_WQE_GET_PSV_TLS,
 		.num_wqebbs = MLX5E_KTLS_GET_PROGRESS_WQEBBS,
 		.tls_get_params.buf = buf,
 	};
 	icosq_fill_wi(sq, pi, &wi);
 	sq->pc++;
-	mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, cseg);
+	mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map, cseg,
+			     sq->wq_ctrl.mdev->pdev);
 	spin_unlock_bh(&sq->channel->async_icosq_lock);
 
 	return 0;
@@ -764,7 +769,8 @@ bool mlx5e_ktls_rx_handle_resync_list(struct mlx5e_channel *c, int budget)
 		db_cseg = cseg;
 	}
 	if (db_cseg)
-		mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, db_cseg);
+		mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map, db_cseg,
+				     sq->wq_ctrl.mdev->pdev);
 	spin_unlock(&c->async_icosq_lock);
 
 	priv_rx->rq_stats->tls_resync_res_ok += j;

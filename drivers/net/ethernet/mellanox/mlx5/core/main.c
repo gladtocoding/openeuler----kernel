@@ -73,9 +73,13 @@
 #include "sf/sf.h"
 #include "mlx5_irq.h"
 #include "hwmon.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 MODULE_AUTHOR("Eli Cohen <eli@mellanox.com>");
-MODULE_DESCRIPTION("Mellanox 5th generation network adapters (ConnectX series) core driver");
+MODULE_DESCRIPTION(
+	"Mellanox 5th generation network adapters (ConnectX series) core driver");
 MODULE_LICENSE("Dual BSD/GPL");
 
 unsigned int mlx5_core_debug_mask;
@@ -194,7 +198,8 @@ static int wait_fw_init(struct mlx5_core_dev *dev, u32 max_wait_mili,
 	int err = 0;
 
 	do {
-		fw_initializing = ioread32be(&dev->iseg->initializing);
+		fw_initializing =
+			rme_read32be_hook(&dev->iseg->initializing, dev->pdev);
 		if (!(fw_initializing >> 31))
 			break;
 		if (time_after(jiffies, end) ||
@@ -2035,12 +2040,13 @@ static int wait_vital(struct pci_dev *pdev)
 	int i;
 
 	for (i = 0; i < niter; i++) {
-		count = ioread32be(health->health_counter);
+		count = rme_read32be_hook(health->health_counter, pdev);
 		if (count && count != 0xffffffff) {
 			if (last_count && last_count != count) {
-				mlx5_core_info(dev,
-					       "wait vital counter value 0x%x after %d iterations\n",
-					       count, i);
+				mlx5_core_info(
+					dev,
+					"wait vital counter value 0x%x after %d iterations\n",
+					count, i);
 				return 0;
 			}
 			last_count = count;
