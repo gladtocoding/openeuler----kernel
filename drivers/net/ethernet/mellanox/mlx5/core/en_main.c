@@ -1754,12 +1754,13 @@ void mlx5e_deactivate_txqsq(struct mlx5e_txqsq *sq)
 		u16 pi = mlx5_wq_cyc_ctr2ix(wq, sq->pc);
 		struct mlx5e_tx_wqe *nop;
 
-		sq->db.wqe_info[pi] = (struct mlx5e_tx_wqe_info) {
+		sq->db.wqe_info[pi] = (struct mlx5e_tx_wqe_info){
 			.num_wqebbs = 1,
 		};
 
 		nop = mlx5e_post_nop(wq, sq->sqn, &sq->pc);
-		mlx5e_notify_hw(wq, sq->pc, sq->uar_map, &nop->ctrl);
+		mlx5e_notify_hw_hook(wq, sq->pc, sq->uar_map, &nop->ctrl,
+				     sq->wq_ctrl.mdev->pdev);
 	}
 }
 

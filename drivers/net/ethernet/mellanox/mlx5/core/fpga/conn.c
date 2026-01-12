@@ -38,6 +38,9 @@
 #include "mlx5_core.h"
 #include "lib/mlx5.h"
 #include "fpga/conn.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 #define MLX5_FPGA_PKEY 0xFFFF
 #define MLX5_FPGA_PKEY_INDEX 0 /* RoCE PKEY 0xFFFF is always at index 0 */
@@ -135,7 +138,8 @@ static void mlx5_fpga_conn_notify_hw(struct mlx5_fpga_conn *conn, void *wqe)
 	*conn->qp.wq.sq.db = cpu_to_be32(conn->qp.sq.pc);
 	/* Make sure that doorbell record is visible before ringing */
 	wmb();
-	mlx5_write64(wqe, conn->fdev->conn_res.uar->map + MLX5_BF_OFFSET);
+	mlx5_write64_hook(wqe, conn->fdev->conn_res.uar->map + MLX5_BF_OFFSET,
+			  conn->fdev->mdev->pdev);
 }
 
 static void mlx5_fpga_conn_post_send(struct mlx5_fpga_conn *conn,
@@ -358,8 +362,9 @@ static void mlx5_fpga_conn_handle_cqe(struct mlx5_fpga_conn *conn,
 
 static void mlx5_fpga_conn_arm_cq(struct mlx5_fpga_conn *conn)
 {
-	mlx5_cq_arm(&conn->cq.mcq, MLX5_CQ_DB_REQ_NOT,
-		    conn->fdev->conn_res.uar->map, conn->cq.wq.cc);
+	mlx5_cq_arm_hook(&conn->cq.mcq, MLX5_CQ_DB_REQ_NOT,
+			 conn->fdev->conn_res.uar->map, conn->cq.wq.cc,
+			 conn->fdev->mdev->pdev);
 }
 
 static inline void mlx5_fpga_conn_cqes(struct mlx5_fpga_conn *conn,

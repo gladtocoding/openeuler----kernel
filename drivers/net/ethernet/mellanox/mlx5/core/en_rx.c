@@ -1122,9 +1122,10 @@ INDIRECT_CALLABLE_SCOPE bool mlx5e_post_rx_mpwqes(struct mlx5e_rq *rq)
 		head = mlx5_wq_ll_get_wqe_next_ix(wq, head);
 	} while (--i);
 
-	rq->mpwqe.umr_last_bulk    = missing - i;
+	rq->mpwqe.umr_last_bulk = missing - i;
 	if (sq->doorbell_cseg) {
-		mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, sq->doorbell_cseg);
+		mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map,
+				     sq->doorbell_cseg, rq->mdev->pdev);
 		sq->doorbell_cseg = NULL;
 	}
 

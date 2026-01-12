@@ -76,16 +76,18 @@ void mlx5e_trigger_irq(struct mlx5e_icosq *sq)
 	struct mlx5e_tx_wqe *nopwqe;
 	u16 pi = mlx5_wq_cyc_ctr2ix(wq, sq->pc);
 
-	sq->db.wqe_info[pi] = (struct mlx5e_icosq_wqe_info) {
-		.wqe_type   = MLX5E_ICOSQ_WQE_NOP,
+	sq->db.wqe_info[pi] = (struct mlx5e_icosq_wqe_info){
+		.wqe_type = MLX5E_ICOSQ_WQE_NOP,
 		.num_wqebbs = 1,
 	};
 
 	nopwqe = mlx5e_post_nop(wq, sq->sqn, &sq->pc);
-	mlx5e_notify_hw(wq, sq->pc, sq->uar_map, &nopwqe->ctrl);
+	mlx5e_notify_hw_hook(wq, sq->pc, sq->uar_map, &nopwqe->ctrl,
+			     sq->wq_ctrl.mdev->pdev);
 }
 
-static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq, struct mlx5e_rq *xskrq)
+static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq,
+				struct mlx5e_rq *xskrq)
 {
 	bool need_wakeup = xsk_uses_need_wakeup(xskrq->xsk_pool);
 	bool busy_xsk = false, xsk_rx_alloc_err;
