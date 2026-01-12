@@ -6,6 +6,12 @@
 
 struct device;
 
+#ifdef CONFIG_HISI_CCA_DA
+#ifndef __GENKSYMS__
+#include <asm/kvm_rme_da.h>
+#endif
+#endif
+
 struct arm64_mem_crypt_ops {
 	int (*encrypt)(unsigned long addr, int numpages);
 	int (*decrypt)(unsigned long addr, int numpages);
@@ -20,7 +26,11 @@ int realm_register_memory_enc_ops(void);
 
 static inline bool force_dma_unencrypted(struct device *dev)
 {
+#ifdef CONFIG_HISI_CCA_DA
+	return is_device_shared(dev);
+#else
 	return is_realm_world();
+#endif
 }
 
 /*

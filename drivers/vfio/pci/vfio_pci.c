@@ -24,6 +24,9 @@
 #include <linux/slab.h>
 #include <linux/types.h>
 #include <linux/uaccess.h>
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 #include "vfio_pci_priv.h"
 
@@ -100,12 +103,46 @@ static bool vfio_pci_is_denylisted(struct pci_dev *pdev)
 	return true;
 }
 
+#ifdef CONFIG_HISI_CCA_DA
+static int rme_vfio_pci_open_device(struct vfio_pci_core_device *vdev)
+{
+	struct pci_dev *pdev = vdev->pdev;
+	int ret;
+
+	ret = kvm_rme_dev_mode_init(pdev, vdev->vdev.kvm);
+	if (ret)
+		return ret;
+
+	ret = kvm_rme_dev_attach(pdev, vdev->vdev.kvm);
+	if (ret) {
+		kvm_rme_dev_mode_exit(pdev, vdev->vdev.kvm);
+		return ret;
+	}
+
+	ret = vfio_pci_core_enable(vdev);
+	if (ret) {
+		kvm_rme_dev_mode_exit(pdev, vdev->vdev.kvm);
+		return ret;
+	}
+
+	vfio_pci_core_finish_enable(vdev);
+
+	return 0;
+}
+#endif
+
 static int vfio_pci_open_device(struct vfio_device *core_vdev)
 {
 	struct vfio_pci_core_device *vdev =
 		container_of(core_vdev, struct vfio_pci_core_device, vdev);
 	struct pci_dev *pdev = vdev->pdev;
 	int ret;
+
+#ifdef CONFIG_HISI_CCA_DA
+	/* assign dev to vm in rme support platform */
+	if (is_support_rme() && vdev->vdev.kvm)
+		return rme_vfio_pci_open_device(vdev);
+#endif
 
 	ret = vfio_pci_core_enable(vdev);
 	if (ret)

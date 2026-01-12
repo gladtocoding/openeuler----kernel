@@ -12,6 +12,10 @@
 #include <asm/kvm_rme.h>
 #include <asm/kvm_mmu.h>
 
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
+
 typedef int (*exit_handler_fn)(struct kvm_vcpu *vcpu);
 
 static int rec_exit_reason_notimpl(struct kvm_vcpu *vcpu)
@@ -21,6 +25,43 @@ static int rec_exit_reason_notimpl(struct kvm_vcpu *vcpu)
 	vcpu_err(vcpu, "Unhandled exit reason from realm (ESR: %#llx)\n",
 		 rec->run->exit.esr);
 	return -ENXIO;
+}
+
+static int rec_exit_wfx(struct kvm_vcpu *vcpu)
+{
+	u64 esr = kvm_vcpu_get_esr(vcpu);
+
+	if (esr & ESR_ELx_WFx_ISS_WFE)
+		vcpu->stat.wfe_exit_stat++;
+	else
+		vcpu->stat.wfi_exit_stat++;
+
+	if (esr & ESR_ELx_WFx_ISS_WFxT) {
+		if (esr & ESR_ELx_WFx_ISS_RV) {
+			u64 val, now;
+
+			now = kvm_arm_timer_get_reg(vcpu,
+						    KVM_REG_ARM_TIMER_CNT);
+			val = vcpu_get_reg(vcpu, kvm_vcpu_sys_get_rt(vcpu));
+
+			if (now >= val)
+				goto out;
+		} else {
+			/* Treat WFxT as WFx if RN is invalid */
+			esr &= ~ESR_ELx_WFx_ISS_WFxT;
+		}
+	}
+
+	if (esr & ESR_ELx_WFx_ISS_WFE) {
+		kvm_vcpu_on_spin(vcpu, vcpu_mode_priv(vcpu));
+	} else {
+		if (esr & ESR_ELx_WFx_ISS_WFxT)
+			vcpu_set_flag(vcpu, IN_WFIT);
+		kvm_vcpu_wfi(vcpu);
+	}
+
+out:
+	return 1;
 }
 
 static int rec_exit_sync_dabt(struct kvm_vcpu *vcpu)
@@ -70,10 +111,11 @@ static int rec_exit_sys_reg(struct kvm_vcpu *vcpu)
 }
 
 static exit_handler_fn rec_exit_handlers[] = {
-	[0 ... ESR_ELx_EC_MAX]	= rec_exit_reason_notimpl,
-	[ESR_ELx_EC_SYS64]	= rec_exit_sys_reg,
-	[ESR_ELx_EC_DABT_LOW]	= rec_exit_sync_dabt,
-	[ESR_ELx_EC_IABT_LOW]	= rec_exit_sync_iabt
+	[0 ... ESR_ELx_EC_MAX] = rec_exit_reason_notimpl,
+	[ESR_ELx_EC_WFx] = rec_exit_wfx,
+	[ESR_ELx_EC_SYS64] = rec_exit_sys_reg,
+	[ESR_ELx_EC_DABT_LOW] = rec_exit_sync_dabt,
+	[ESR_ELx_EC_IABT_LOW] = rec_exit_sync_iabt
 };
 
 static int rec_exit_psci(struct kvm_vcpu *vcpu)
@@ -119,6 +161,19 @@ static int rec_exit_host_call(struct kvm_vcpu *vcpu)
 	return kvm_smccc_call_handler(vcpu);
 }
 
+static int rec_exit_validate_dev(struct kvm_vcpu *vcpu)
+{
+	struct kvm_run *run = vcpu->run;
+	struct realm_rec *rec = vcpu->arch.rec;
+
+	run->exit_reason = KVM_EXIT_ARM_RME_DEV;
+	run->rme_dev.guest_dev_bdf = rec->run->exit.guest_dev_bdf;
+	run->rme_dev.dev_bdf = 0;
+	run->rme_dev.dev_valid = false;
+	run->rme_dev.vfio_dev = false;
+	return 0;
+}
+
 static void update_arch_timer_irq_lines(struct kvm_vcpu *vcpu)
 {
 	struct realm_rec *rec = vcpu->arch.rec;
@@ -128,7 +183,7 @@ static void update_arch_timer_irq_lines(struct kvm_vcpu *vcpu)
 	__vcpu_sys_reg(vcpu, CNTP_CTL_EL0) = rec->run->exit.cntp_ctl;
 	__vcpu_sys_reg(vcpu, CNTP_CVAL_EL0) = rec->run->exit.cntp_cval;
 
-	kvm_realm_timers_update(vcpu);
+	kvm_cvm_timers_update(vcpu);
 }
 
 /*
@@ -188,6 +243,8 @@ int _handle_rec_exit(struct kvm_vcpu *vcpu, int rec_run_ret)
 		return rec_exit_ripas_change(vcpu);
 	case RMI_EXIT_HOST_CALL:
 		return rec_exit_host_call(vcpu);
+	case RMI_EXIT_VALIDATE_DEV:
+		return rec_exit_validate_dev(vcpu);
 	}
 
 	kvm_pr_unimpl("Unsupported exit reason: %u\n",

@@ -2518,7 +2518,24 @@ static inline struct pci_dev *pcie_find_root_port(struct pci_dev *dev)
 		if (pci_is_pcie(dev) &&
 		    pci_pcie_type(dev) == PCI_EXP_TYPE_ROOT_PORT)
 			return dev;
+
+#ifdef CONFIG_HISI_CCA_DA
+		/*
+         * If pdev is virtual function, it is necessary
+         * to find its parent physical function
+         * before calling the pci_is_root_bus interface.
+         */
+		if (dev->is_virtfn)
+			dev = pci_physfn(dev);
+
+		struct pci_dev *upstream_dev = pci_upstream_bridge(dev);
+		if (upstream_dev == NULL) {
+			return dev;
+		}
+		dev = upstream_dev;
+#else
 		dev = pci_upstream_bridge(dev);
+#endif
 	}
 
 	return NULL;

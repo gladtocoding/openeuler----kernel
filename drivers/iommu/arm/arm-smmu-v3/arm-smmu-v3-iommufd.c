@@ -7,6 +7,11 @@
 
 #include "arm-smmu-v3.h"
 
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#include "arm-r-smmu-v3.h"
+#endif
+
 void *arm_smmu_hw_info(struct device *dev, u32 *length, u32 *type)
 {
 	struct arm_smmu_master *master = dev_iommu_priv_get(dev);
@@ -128,6 +133,11 @@ static int arm_smmu_attach_dev_nested(struct iommu_domain *domain,
 		mutex_unlock(&arm_smmu_asid_lock);
 		return ret;
 	}
+
+#ifdef CONFIG_HISI_CCA_DA
+	if (nested_domain->vsmmu->s2_parent->realm)
+		realm_smmu_attach_dev(nested_domain->vsmmu->s2_parent, master);
+#endif
 
 	arm_smmu_make_nested_domain_ste(&ste, master, nested_domain,
 					state.ats_enabled);
