@@ -45,7 +45,7 @@
 #define SMC_RMI_RTT_INIT_RIPAS		SMC_RMI_CALL(0x0168)
 #define SMC_RMI_RTT_SET_RIPAS		SMC_RMI_CALL(0x0169)
 
-#define SMC_RMI_HISI_EXT		SMC_RMI_CALL(0x018F)
+#define SMC_RMI_HISI_EXT			SMC_RMI_CALL(0x0170)
 
 enum hisi_ext_cmd {
 	CCAL_DELEGATE_RANGE = 0,
@@ -58,6 +58,33 @@ enum hisi_ext_cmd {
 	CCAL_BLOCK_DATA_CREATE_LVL2,
 	CCAL_BLOCK_DATA_CREATE_UNKNOWN_LVL2,
 	CCAL_DATA_DESTROY,
+#ifdef CONFIG_HISI_CCA_DA
+    CCA_DA_SMMU_MAP = 0x20,
+    CCA_DA_SMMU_PAGE_TABLE_CREATE = 0x21,
+    CCA_DA_SMMU_PAGE_TABLE_DESTROY = 0x22,
+    CCA_DA_SMMU_STE_WRITE = 0x23,
+    CCA_DA_SMMU_CONFIG = 0x24,
+    CCA_DA_SMMU_REG_RW = 0x25,
+    CCA_DA_SMMU_READ_PTE = 0x26,
+    CCA_DA_SMMU_SEND_CMDLIST = 0x27,
+    CCA_DA_SMMU_IOVA_TO_PHYS = 0x28,
+    CCA_DA_SMMU_READ_EVENT = 0x29,
+    CCA_DA_GRANULE_IO_DELEGATE = 0x2a,
+    CCA_DA_GRANULE_IO_UNDELEGATE = 0x2b,
+    CCA_DA_MMIO_RW = 0x2c,
+    CCA_DA_DEV_DELEGATE = 0x2d,
+    CCA_DA_IO_CREATE = 0x2e,
+    CCA_DA_IO_DESTROY = 0x2f,
+    CCA_DA_DEV_MODE_SWITCH = 0x30,
+    CCA_DA_DEV_ATTACH = 0x31,
+    CCA_DA_DEV_DONATE_PAGE = 0x40,
+
+    CCA_ENHANCED_GRANULE_DELEGATE   = 0x50,
+    CCA_ENHANCED_GRANULE_UNDELEGATE = 0x51,
+    CCA_ENHANCED_DATA_CREATE        = 0x52,
+    CCA_ENHANCED_DATA_CREATE_UNKNOWN = 0x53,
+    CCA_ENHANCED_DATA_DESTROY       = 0x54,
+#endif // CONFIG_HISI_CCA_DA
 };
 
 #define RMI_ABI_MAJOR_VERSION	1
@@ -70,6 +97,7 @@ enum hisi_ext_cmd {
 #define RMI_UNASSIGNED			0
 #define RMI_ASSIGNED			1
 #define RMI_TABLE			2
+#define RMI_ASSIGNED_IO_PRIVATE	3
 
 #define RMI_RETURN_STATUS(ret)		((ret) & 0xFF)
 #define RMI_RETURN_INDEX(ret)		(((ret) >> 8) & 0xFF)
@@ -79,11 +107,13 @@ enum hisi_ext_cmd {
 #define RMI_ERROR_REALM		2
 #define RMI_ERROR_REC		3
 #define RMI_ERROR_RTT		4
+#define RMI_ERROR_COUNT		6
 
 enum rmi_ripas {
 	RMI_EMPTY = 0,
 	RMI_RAM = 1,
 	RMI_DESTROYED = 2,
+	RMI_IO = 3,
 };
 
 #define RMI_NO_MEASURE_CONTENT	0
@@ -201,7 +231,16 @@ struct rec_enter {
 		};
 		u8 padding2[0x100];
 	};
-	u8 padding3[0x400];
+	union { /* 0x400 */
+		struct {
+			u16 guest_dev_bdf;
+			u16 dev_bdf;
+			u8 dev_valid;
+			u8 vfio_dev;
+		};
+		u8 padding3[0x100];
+	};
+	u8 padding4[0x300];
 };
 
 #define RMI_EXIT_SYNC			0x00
@@ -211,6 +250,7 @@ struct rec_enter {
 #define RMI_EXIT_RIPAS_CHANGE		0x04
 #define RMI_EXIT_HOST_CALL		0x05
 #define RMI_EXIT_SERROR			0x06
+#define RMI_EXIT_VALIDATE_DEV		0x07
 
 struct rec_exit {
 	union { /* 0x000 */
@@ -263,7 +303,11 @@ struct rec_exit {
 		struct {
 			u8 pmu_ovf_status;
 		};
-		u8 padding7[0x100];
+		u8 padding7[0x80];
+	};
+	union { /* 0x780 */
+		u16 guest_dev_bdf;
+		u8 padding8[0x20];
 	};
 };
 

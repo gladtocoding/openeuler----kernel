@@ -4091,6 +4091,12 @@ static int __pci_request_region(struct pci_dev *pdev, int bar,
 					pci_resource_len(pdev, bar), res_name,
 					exclusive))
 			goto err_out;
+#ifdef CONFIG_HISI_CCA_DA
+		if (is_realm_world() && is_device_realm(pci_dev_id(pdev))) {
+			if (realm_set_mem_region(pdev, bar))
+				goto err_out;
+		}
+#endif
 	}
 
 	dr = find_pci_dr(pdev);
