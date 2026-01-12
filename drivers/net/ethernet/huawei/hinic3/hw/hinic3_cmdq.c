@@ -27,18 +27,21 @@
 #include "hinic3_hwif.h"
 #include "npu_cmdq_base_defs.h"
 #include "hinic3_cmdq.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
-#define CMDQ_CMD_TIMEOUT				5000 /* millisecond */
-#define CMDQ_CMD_RETRY_TIMEOUT				1000U
+#define CMDQ_CMD_TIMEOUT 5000 /* millisecond */
+#define CMDQ_CMD_RETRY_TIMEOUT 1000U
 
-#define UPPER_8_BITS(data)				(((data) >> 8) & 0xFF)
-#define LOWER_8_BITS(data)				((data) & 0xFF)
+#define UPPER_8_BITS(data) (((data) >> 8) & 0xFF)
+#define LOWER_8_BITS(data) ((data) & 0xFF)
 
-#define CMDQ_DB_INFO_HI_PROD_IDX_SHIFT			0
-#define CMDQ_DB_INFO_HI_PROD_IDX_MASK			0xFFU
-#define CMDQ_DB_INFO_SET(val, member)			\
-			((((u32)(val)) & CMDQ_DB_INFO_##member##_MASK) << \
-			 CMDQ_DB_INFO_##member##_SHIFT)
+#define CMDQ_DB_INFO_HI_PROD_IDX_SHIFT 0
+#define CMDQ_DB_INFO_HI_PROD_IDX_MASK 0xFFU
+#define CMDQ_DB_INFO_SET(val, member)                  \
+	((((u32)(val)) & CMDQ_DB_INFO_##member##_MASK) \
+	 << CMDQ_DB_INFO_##member##_SHIFT)
 
 #define CMDQ_DB_HEAD_QUEUE_TYPE_SHIFT			23
 #define CMDQ_DB_HEAD_CMDQ_TYPE_SHIFT			24
@@ -335,8 +338,13 @@ static void cmdq_set_db(struct hinic3_cmdq *cmdq,
 	db.db_info = hinic3_hw_be32(db.db_info);
 	db.db_head = hinic3_hw_be32(db.db_head);
 
-	wmb();    /* write all before the doorbell */
+	wmb(); /* write all before the doorbell */
+#ifdef CONFIG_HISI_CCA_DA
+	rme_writeq_hook(*((u64 *)&db), CMDQ_DB_ADDR(db_base, prod_idx),
+			(struct pci_dev *)cmdq->hwdev->pcidev_hdl);
+#else
 	writeq(*((u64 *)&db), CMDQ_DB_ADDR(db_base, prod_idx));
+#endif
 }
 
 static void cmdq_wqe_fill(void *dst, const void *src, int wqe_size)
