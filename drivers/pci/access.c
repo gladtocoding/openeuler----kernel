@@ -16,6 +16,9 @@
 
 #include "pci.h"
 
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/rmi_cmds.h>
+#endif //CONFIG_HISI_CCA_DA
 /*
  * This interrupt-safe spinlock protects all accesses to PCI
  * configuration space.
@@ -86,8 +89,68 @@ EXPORT_SYMBOL(pci_bus_write_config_byte);
 EXPORT_SYMBOL(pci_bus_write_config_word);
 EXPORT_SYMBOL(pci_bus_write_config_dword);
 
-int pci_generic_config_read(struct pci_bus *bus, unsigned int devfn,
-			    int where, int size, u32 *val)
+#ifdef CONFIG_HISI_CCA_DA
+static inline bool is_realm_dev(u16 pci_bdf)
+{
+	bool ret = false;
+	struct host_dev_hash_entry *entry;
+	struct host_dev_info *hdev_info = get_host_dev_info();
+
+	pci_bdf = pci_bdf & MASK_DEV_FUNCTION;
+
+	spin_lock(&hdev_info->hash_lock);
+	entry = find_host_dev_entry(hdev_info, pci_bdf);
+	if (entry != NULL)
+		ret = entry->assigned_state == DEVICE_ASSIGNED_REALM;
+	spin_unlock(&hdev_info->hash_lock);
+	return ret;
+}
+
+static inline u64 realm_mmio_va_to_pa(const void __iomem *addr)
+{
+	uint64_t pa, par_el1;
+
+	asm volatile("AT S1E1W, %0\n" ::"r"((uint64_t)(addr)));
+	isb();
+	asm volatile("mrs %0, par_el1\n" : "=r"(par_el1));
+
+	pa = ((uint64_t)(addr) & (PAGE_SIZE - 1)) |
+	     (par_el1 & ULL(0x000ffffffffff000));
+
+	if (par_el1 & UL(1 << 0))
+		return (uint64_t)(addr);
+	else
+		return pa;
+}
+
+static inline int realm_read_mmio_with_size(const u64 va_addr, const int size,
+					    u32 *val, u16 dev_bdf)
+{
+	switch (size) {
+	case 1:
+	case 2:
+	case 4:
+		*val = (u32)rmi_mmio_read(va_addr, size, dev_bdf);
+		return 0;
+	}
+	return -EINVAL;
+}
+
+static inline int realm_write_mmio_with_size(const u64 va_addr, const int size,
+					     u32 val, u16 dev_bdf)
+{
+	switch (size) {
+	case 1:
+	case 2:
+	case 4:
+		return rmi_mmio_write(va_addr, val, size, dev_bdf);
+	}
+	return -EINVAL;
+}
+#endif //CONFIG_HISI_CCA_DA
+
+int pci_generic_config_read(struct pci_bus *bus, unsigned int devfn, int where,
+			    int size, u32 *val)
 {
 	void __iomem *addr;
 
@@ -99,8 +162,16 @@ int pci_generic_config_read(struct pci_bus *bus, unsigned int devfn,
 	if (is_virtcca_cvm_enable() &&
 	    (is_cc_dev(PCI_DEVID(bus->number, devfn)) ||
 	     is_cc_root_bd((PCI_DEVID(bus->number, devfn)))))
-		return virtcca_pci_generic_config_read(addr, bus->number, devfn, size, val);
+		return virtcca_pci_generic_config_read(addr, bus->number, devfn,
+						       size, val);
 #endif
+
+#ifdef CONFIG_HISI_CCA_DA
+	if (is_support_rme() && is_realm_dev(PCI_DEVID(bus->number, devfn)))
+		return realm_read_mmio_with_size(realm_mmio_va_to_pa(addr),
+						 size, val,
+						 PCI_DEVID(bus->number, devfn));
+#endif //CONFIG_HISI_CCA_DA
 
 	if (size == 1)
 		*val = readb(addr);
@@ -126,8 +197,16 @@ int pci_generic_config_write(struct pci_bus *bus, unsigned int devfn,
 	if (is_virtcca_cvm_enable() &&
 	    (is_cc_dev(PCI_DEVID(bus->number, devfn)) ||
 	     is_cc_root_bd((PCI_DEVID(bus->number, devfn)))))
-		return virtcca_pci_generic_config_write(addr, bus->number, devfn, size, val);
+		return virtcca_pci_generic_config_write(addr, bus->number,
+							devfn, size, val);
 #endif
+
+#ifdef CONFIG_HISI_CCA_DA
+	if (is_support_rme() && is_realm_dev(PCI_DEVID(bus->number, devfn)))
+		return realm_write_mmio_with_size(
+			realm_mmio_va_to_pa(addr), size, val,
+			PCI_DEVID(bus->number, devfn));
+#endif //CONFIG_HISI_CCA_DA
 
 	if (size == 1)
 		writeb(val, addr);

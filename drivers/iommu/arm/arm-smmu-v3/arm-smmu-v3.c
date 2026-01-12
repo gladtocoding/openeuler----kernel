@@ -37,10 +37,14 @@
 #include "arm-s-smmu-v3.h"
 #endif
 
+#ifdef CONFIG_HISI_CCA_DA
+#include "arm-r-smmu-v3.h"
+#endif
+
 static bool disable_msipolling;
 module_param(disable_msipolling, bool, 0444);
 MODULE_PARM_DESC(disable_msipolling,
-	"Disable MSI-based polling for CMD_SYNC completion.");
+		 "Disable MSI-based polling for CMD_SYNC completion.");
 
 #ifdef CONFIG_ARM_SMMU_V3_ECMDQ
 static bool disable_ecmdq;
@@ -965,6 +969,14 @@ int arm_smmu_cmdq_issue_cmdlist(struct arm_smmu_device *smmu,
 	struct arm_smmu_ll_queue llq, head;
 	int ret = 0;
 
+#ifdef CONFIG_HISI_CCA_DA
+	if (smmu->realm.forward_cmd) {
+		ret = realm_smmu_cmdq_issue_cmdlist(smmu, cmds, n, sync);
+		if (ret)
+			return ret;
+	}
+#endif
+
 #ifdef CONFIG_ARM_SMMU_V3_ECMDQ
 	if (!cmdq->shared)
 		return arm_smmu_ecmdq_issue_cmdlist(smmu, cmdq, cmds, n, sync);
@@ -1592,6 +1604,9 @@ void arm_smmu_make_s1_cd(struct arm_smmu_cd *target,
 	target->data[1] = cpu_to_le64(pgtbl_cfg->arm_lpae_s1_cfg.ttbr &
 				      CTXDESC_CD_1_TTB0_MASK);
 	target->data[3] = cpu_to_le64(pgtbl_cfg->arm_lpae_s1_cfg.mair);
+#ifdef CONFIG_HISI_CCA_DA
+	master->ns_ttbr = pgtbl_cfg->ns_ttbr;
+#endif
 }
 EXPORT_SYMBOL_IF_KUNIT(arm_smmu_make_s1_cd);
 
@@ -1739,6 +1754,10 @@ static void arm_smmu_write_ste(struct arm_smmu_master *master, u32 sid,
 		.sid = sid,
 	};
 
+#ifdef CONFIG_HISI_CCA_DA
+	realm_smmu_write_ste(master, sid, target);
+#endif
+
 	arm_smmu_write_entry(&ste_writer.writer, ste->data, target->data);
 
 	/* It's likely that we'll want to use the new STE soon */
@@ -1882,6 +1901,9 @@ void arm_smmu_make_s2_domain_ste(struct arm_smmu_ste *target,
 
 	target->data[3] = cpu_to_le64(pgtbl_cfg->arm_lpae_s2_cfg.vttbr &
 				      STRTAB_STE_3_S2TTB_MASK);
+#ifdef CONFIG_HISI_CCA_DA
+	master->ns_ttbr = pgtbl_cfg->ns_ttbr;
+#endif
 }
 EXPORT_SYMBOL_IF_KUNIT(arm_smmu_make_s2_domain_ste);
 
@@ -2611,6 +2633,11 @@ static struct iommu_domain *arm_smmu_domain_alloc_paging(struct device *dev)
 		struct arm_smmu_master *master = dev_iommu_priv_get(dev);
 		int ret;
 
+#ifdef CONFIG_HISI_CCA_DA
+		if (dev_is_pci(dev) && is_realm_pcipc_ns(dev))
+			smmu_domain->pcipc_ns_dev = true;
+#endif
+
 		ret = arm_smmu_domain_finalise(smmu_domain, master->smmu, 0);
 		if (ret) {
 			kfree(smmu_domain);
@@ -2626,6 +2653,10 @@ static void arm_smmu_domain_free_paging(struct iommu_domain *domain)
 	struct arm_smmu_device *smmu = smmu_domain->smmu;
 
 	free_io_pgtable_ops(smmu_domain->pgtbl_ops);
+
+#ifdef CONFIG_HISI_CCA_DA
+	realm_smmu_domain_clear(smmu_domain);
+#endif
 
 	/* Free the ASID or VMID */
 	if (smmu_domain->stage == ARM_SMMU_DOMAIN_S1) {
@@ -2696,11 +2727,15 @@ static int arm_smmu_domain_finalise(struct arm_smmu_domain *smmu_domain,
 	virtcca_smmu_set_stage(domain, smmu_domain);
 #endif
 
-	pgtbl_cfg = (struct io_pgtable_cfg) {
-		.pgsize_bitmap	= smmu->pgsize_bitmap,
-		.coherent_walk	= smmu->features & ARM_SMMU_FEAT_COHERENCY,
-		.tlb		= &arm_smmu_flush_ops,
-		.iommu_dev	= smmu->dev,
+#ifdef CONFIG_HISI_CCA_DA
+	smmu_domain->stage = ARM_SMMU_DOMAIN_S2;
+#endif
+
+	pgtbl_cfg = (struct io_pgtable_cfg){
+		.pgsize_bitmap = smmu->pgsize_bitmap,
+		.coherent_walk = smmu->features & ARM_SMMU_FEAT_COHERENCY,
+		.tlb = &arm_smmu_flush_ops,
+		.iommu_dev = smmu->dev,
 	};
 
 	switch (smmu_domain->stage) {
@@ -2730,6 +2765,14 @@ static int arm_smmu_domain_finalise(struct arm_smmu_domain *smmu_domain,
 	default:
 		return -EINVAL;
 	}
+
+#ifdef CONFIG_HISI_CCA_DA
+	if (smmu_domain->realm) {
+		fmt = CCA_REALM_S2;
+	} else if (smmu_domain->pcipc_ns_dev) {
+		fmt = CCA_REALM_NS_S2;
+	}
+#endif
 
 	if (smmu->features & ARM_SMMU_FEAT_HD)
 		pgtbl_cfg.quirks |= IO_PGTABLE_QUIRK_ARM_HD;
@@ -3135,6 +3178,10 @@ static int arm_smmu_attach_dev(struct iommu_domain *domain, struct device *dev)
 		return ret;
 	}
 
+#ifdef CONFIG_HISI_CCA_DA
+	realm_smmu_attach_dev(smmu_domain, master);
+#endif
+
 	switch (smmu_domain->stage) {
 	case ARM_SMMU_DOMAIN_S1: {
 		struct arm_smmu_cd target_cd;
@@ -3385,13 +3432,17 @@ static struct iommu_domain arm_smmu_blocked_domain = {
 
 static struct iommu_domain *
 arm_smmu_domain_alloc_user(struct device *dev, u32 flags,
-			   struct iommu_domain *parent,
-			   struct kvm *kvm,
+			   struct iommu_domain *parent, struct kvm *kvm,
 			   const struct iommu_user_data *user_data)
 {
 	struct arm_smmu_master *master = dev_iommu_priv_get(dev);
+#ifdef CONFIG_HISI_CCA_DA
+	const u32 PAGING_FLAGS = IOMMU_HWPT_ALLOC_DIRTY_TRACKING |
+				 IOMMU_HWPT_ALLOC_NEST_PARENT | IOMMU_HWPT_RME;
+#else
 	const u32 PAGING_FLAGS = IOMMU_HWPT_ALLOC_DIRTY_TRACKING |
 				 IOMMU_HWPT_ALLOC_NEST_PARENT;
+#endif
 	struct arm_smmu_domain *smmu_domain;
 	int ret;
 
@@ -3412,6 +3463,11 @@ arm_smmu_domain_alloc_user(struct device *dev, u32 flags,
 		smmu_domain->stage = ARM_SMMU_DOMAIN_S2;
 		smmu_domain->nest_parent = true;
 	}
+
+#ifdef CONFIG_HISI_CCA_DA
+	if (flags & IOMMU_HWPT_RME)
+		smmu_domain->realm = true;
+#endif
 
 	smmu_domain->domain.type = IOMMU_DOMAIN_UNMANAGED;
 	smmu_domain->domain.ops = arm_smmu_ops.default_domain_ops;
@@ -3655,6 +3711,12 @@ static struct iommu_device *arm_smmu_probe_device(struct device *dev)
 	     device_property_read_bool(dev, "dma-can-stall")) ||
 	    smmu->features & ARM_SMMU_FEAT_STALL_FORCE)
 		master->stall_enabled = true;
+
+#ifdef CONFIG_HISI_CCA_DA
+	/* Realm don't support STALL_MODEL */
+	if (is_realm_world())
+		master->stall_enabled = false;
+#endif
 
 	return &smmu->iommu;
 
@@ -3924,6 +3986,19 @@ static int arm_smmu_clear_dirty_log(struct iommu_domain *domain,
 }
 #endif
 
+#ifdef CONFIG_HISI_CCA_DA
+static int arm_smmu_enable_rme(struct iommu_domain *domain)
+{
+	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
+
+	mutex_lock(&smmu_domain->init_mutex);
+	smmu_domain->realm = true;
+	mutex_unlock(&smmu_domain->init_mutex);
+
+	return 0;
+}
+#endif
+
 static int arm_smmu_of_xlate(struct device *dev, struct of_phandle_args *args)
 {
 	return iommu_fwspec_add_ids(dev, args->args, 1);
@@ -4135,49 +4210,54 @@ static int arm_smmu_group_get_mpam(struct iommu_group *group, u16 *partid,
 }
 
 static struct iommu_ops arm_smmu_ops = {
-	.identity_domain	= &arm_smmu_identity_domain,
-	.blocked_domain		= &arm_smmu_blocked_domain,
-	.capable		= arm_smmu_capable,
-	.hw_info		= arm_smmu_hw_info,
-	.domain_alloc_paging    = arm_smmu_domain_alloc_paging,
-	.domain_alloc_sva       = arm_smmu_sva_domain_alloc,
-	.domain_alloc_user_v2	= arm_smmu_domain_alloc_user,
-	.probe_device		= arm_smmu_probe_device,
-	.release_device		= arm_smmu_release_device,
-	.device_group		= arm_smmu_device_group,
-	.of_xlate		= arm_smmu_of_xlate,
-	.get_resv_regions	= arm_smmu_get_resv_regions,
-	.remove_dev_pasid	= arm_smmu_remove_dev_pasid,
-	.dev_enable_feat	= arm_smmu_dev_enable_feature,
-	.dev_disable_feat	= arm_smmu_dev_disable_feature,
-	.get_group_qos_params	= arm_smmu_group_get_mpam,
-	.set_group_qos_params	= arm_smmu_group_set_mpam,
-	.page_response		= arm_smmu_page_response,
-	.def_domain_type	= arm_smmu_def_domain_type,
-	.viommu_alloc		= arm_vsmmu_alloc,
-	.user_pasid_table	= 1,
-	.pgsize_bitmap		= -1UL, /* Restricted during device attach */
-	.owner			= THIS_MODULE,
-	.default_domain_ops = &(const struct iommu_domain_ops) {
-		.attach_dev		= arm_smmu_attach_dev,
-		.enforce_cache_coherency = arm_smmu_enforce_cache_coherency,
-		.set_dev_pasid		= arm_smmu_s1_set_dev_pasid,
-		.map_pages		= arm_smmu_map_pages,
-		.unmap_pages		= arm_smmu_unmap_pages,
-		.flush_iotlb_all	= arm_smmu_flush_iotlb_all,
-		.iotlb_sync		= arm_smmu_iotlb_sync,
+	.identity_domain = &arm_smmu_identity_domain,
+	.blocked_domain = &arm_smmu_blocked_domain,
+	.capable = arm_smmu_capable,
+	.hw_info = arm_smmu_hw_info,
+	.domain_alloc_paging = arm_smmu_domain_alloc_paging,
+	.domain_alloc_sva = arm_smmu_sva_domain_alloc,
+	.domain_alloc_user_v2 = arm_smmu_domain_alloc_user,
+	.probe_device = arm_smmu_probe_device,
+	.release_device = arm_smmu_release_device,
+	.device_group = arm_smmu_device_group,
+	.of_xlate = arm_smmu_of_xlate,
+	.get_resv_regions = arm_smmu_get_resv_regions,
+	.remove_dev_pasid = arm_smmu_remove_dev_pasid,
+	.dev_enable_feat = arm_smmu_dev_enable_feature,
+	.dev_disable_feat = arm_smmu_dev_disable_feature,
+	.get_group_qos_params = arm_smmu_group_get_mpam,
+	.set_group_qos_params = arm_smmu_group_set_mpam,
+	.page_response = arm_smmu_page_response,
+	.def_domain_type = arm_smmu_def_domain_type,
+	.viommu_alloc = arm_vsmmu_alloc,
+	.user_pasid_table = 1,
+	.pgsize_bitmap = -1UL, /* Restricted during device attach */
+	.owner = THIS_MODULE,
+	.default_domain_ops =
+		&(const struct iommu_domain_ops){
+			.attach_dev = arm_smmu_attach_dev,
+			.enforce_cache_coherency =
+				arm_smmu_enforce_cache_coherency,
+			.set_dev_pasid = arm_smmu_s1_set_dev_pasid,
+			.map_pages = arm_smmu_map_pages,
+			.unmap_pages = arm_smmu_unmap_pages,
+			.flush_iotlb_all = arm_smmu_flush_iotlb_all,
+			.iotlb_sync = arm_smmu_iotlb_sync,
 #ifdef CONFIG_HISILICON_ERRATUM_162100602
-		.iotlb_sync_map         = arm_smmu_iotlb_sync_map,
+			.iotlb_sync_map = arm_smmu_iotlb_sync_map,
 #endif
-		.iova_to_phys		= arm_smmu_iova_to_phys,
+			.iova_to_phys = arm_smmu_iova_to_phys,
+#ifdef CONFIG_HISI_CCA_DA
+			.enable_rme = arm_smmu_enable_rme,
+#endif
 #ifdef CONFIG_ARM_SMMU_V3_HTTU
-		.support_dirty_log	= arm_smmu_support_dirty_log,
-		.switch_dirty_log	= arm_smmu_switch_dirty_log,
-		.sync_dirty_log		= arm_smmu_sync_dirty_log,
-		.clear_dirty_log	= arm_smmu_clear_dirty_log,
+			.support_dirty_log = arm_smmu_support_dirty_log,
+			.switch_dirty_log = arm_smmu_switch_dirty_log,
+			.sync_dirty_log = arm_smmu_sync_dirty_log,
+			.clear_dirty_log = arm_smmu_clear_dirty_log,
 #endif
-		.free			= arm_smmu_domain_free_paging,
-	}
+			.free = arm_smmu_domain_free_paging,
+		}
 };
 
 static struct iommu_dirty_ops arm_smmu_dirty_ops = {
@@ -5722,9 +5802,15 @@ static int arm_smmu_device_probe(struct platform_device *pdev)
 	virtcca_smmu_device_init(pdev, smmu, ioaddr, false);
 #endif
 
+#ifdef CONFIG_HISI_CCA_DA
+	ret = arm_r_smmu_device_init(smmu, ioaddr);
+	if (ret)
+		return ret;
+#endif
+
 	/* And we're up. Go go go! */
-	ret = iommu_device_sysfs_add(&smmu->iommu, dev, NULL,
-				     "smmu3.%pa", &ioaddr);
+	ret = iommu_device_sysfs_add(&smmu->iommu, dev, NULL, "smmu3.%pa",
+				     &ioaddr);
 	if (ret)
 		goto err_disable;
 
@@ -5748,6 +5834,10 @@ err_free_iopf:
 static void arm_smmu_device_remove(struct platform_device *pdev)
 {
 	struct arm_smmu_device *smmu = platform_get_drvdata(pdev);
+
+#ifdef CONFIG_HISI_CCA_DA
+	arm_r_smmu_device_remove(smmu);
+#endif
 
 	iommu_device_unregister(&smmu->iommu);
 	iommu_device_sysfs_remove(&smmu->iommu);

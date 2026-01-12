@@ -88,7 +88,11 @@ static inline dma_addr_t dma_direct_map_page(struct device *dev,
 	phys_addr_t phys = page_to_phys(page) + offset;
 	dma_addr_t dma_addr = phys_to_dma(dev, phys);
 
+#ifdef CONFIG_HISI_CCA_DA
+	if (is_swiotlb_force_bounce(dev) && is_device_shared(dev)) {
+#else
 	if (is_swiotlb_force_bounce(dev)) {
+#endif
 		if (is_pci_p2pdma_page(page))
 			return DMA_MAPPING_ERROR;
 		return swiotlb_map(dev, phys, size, dir, attrs);

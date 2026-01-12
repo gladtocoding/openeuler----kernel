@@ -67,6 +67,14 @@ struct realm {
 #ifndef __GENKSYMS__
 	bool is_ccal;
 #endif
+#ifdef CONFIG_HISI_CCA_DA
+	struct list_head undelegate_list;
+	bool delay_undelegate;
+	struct list_head rdev_list;
+#endif
+#ifdef CONFIG_HISI_CCA_ENHANCED
+	bool use_enhanced_rmi;
+#endif
 };
 
 /**
@@ -119,14 +127,22 @@ void kvm_realm_unmap_range(struct kvm *kvm,
 			   unsigned long size,
 			   bool unmap_private,
 			   bool may_block);
-int realm_map_protected(struct realm *realm,
-			unsigned long base_ipa,
-			kvm_pfn_t pfn,
-			unsigned long size,
+int realm_map_protected(struct realm *realm, unsigned long base_ipa,
+			kvm_pfn_t pfn, unsigned long size,
 			struct kvm_mmu_memory_cache *memcache);
-int realm_map_non_secure(struct realm *realm,
-			 unsigned long ipa,
-			 kvm_pfn_t pfn,
+#ifdef CONFIG_HISI_CCA_ENHANCED
+int realm_get_vma_page_shift(struct realm *realm, struct vm_area_struct *vma,
+			     unsigned long fault_ipa, bool *force_pte,
+			     struct kvm_mmu_memory_cache *memcache);
+#endif /* CONFIG_HISI_CCA_ENHANCED */
+
+#ifdef CONFIG_HISI_CCA_DA
+int realm_map_mmio_protected(struct realm *realm, unsigned long ipa,
+			     kvm_pfn_t pfn, unsigned long map_size,
+			     struct kvm_mmu_memory_cache *memcache);
+#endif
+
+int realm_map_non_secure(struct realm *realm, unsigned long ipa, kvm_pfn_t pfn,
 			 unsigned long size,
 			 struct kvm_mmu_memory_cache *memcache);
 int _realm_psci_complete(struct kvm_vcpu *source,
@@ -138,5 +154,12 @@ static inline bool kvm_realm_is_private_address(struct realm *realm,
 {
 	return !(addr & BIT(realm->ia_bits - 1));
 }
+
+#ifdef CONFIG_HISI_CCA_ENHANCED
+static inline bool kvm_realm_supports_enhanced_rmi(struct realm *realm)
+{
+	return realm->use_enhanced_rmi;
+}
+#endif
 
 #endif /* __ASM_KVM_RME_H */

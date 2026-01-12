@@ -13,6 +13,9 @@
 #include <asm/io.h>
 #include <asm/mem_encrypt.h>
 #include <asm/rsi.h>
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 static struct realm_config config;
 
@@ -161,5 +164,8 @@ void __init arm64_rsi_init(void)
 	arm64_rsi_setup_memory();
 
 	static_branch_enable(&rsi_present);
-}
 
+#ifdef CONFIG_HISI_CCA_DA
+	guest_dev_info_init();
+#endif
+}
