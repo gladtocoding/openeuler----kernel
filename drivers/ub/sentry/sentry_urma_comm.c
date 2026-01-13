@@ -220,9 +220,6 @@ static int compare_ubcore_eid(const union ubcore_eid src_eid,
 			new_src_eid.in4.addr);
 		return 0;
 	}
-	pr_err("match eid failed, src eid:%llx, %x, %x, dst eid: %llx, %x, %x\n",
-	       src_eid.in4.reserved, src_eid.in4.prefix, src_eid.in4.addr,
-	       dst_eid.in4.reserved, dst_eid.in4.prefix, dst_eid.in4.addr);
 	return -EINVAL;
 }
 
@@ -259,7 +256,9 @@ static int unimport_tjetty(int die_index)
 
 static void release_urma_dev_source(int die_index)
 {
-	if (sentry_urma_dev[die_index].sentry_ubcore_dev == NULL) {
+
+	if (!sentry_urma_dev[die_index].sentry_ubcore_dev) {
+		pr_info("urma %d dev is not exist, ignore to release the urma source.\n", die_index);
 		return;
 	}
 
@@ -301,6 +300,11 @@ static void release_urma_dev_source(int die_index)
 
 	sentry_urma_dev[die_index].sentry_ubcore_dev = NULL;
 	sentry_urma_dev[die_index].is_created = false;
+
+	sentry_urma_dev[die_index].server_eid_valid_num = 0;
+	memset(sentry_urma_dev[die_index].local_eid, 0, sizeof(sentry_urma_dev[die_index].local_eid));
+	memset(sentry_urma_dev[die_index].server_eid, 0, sizeof(sentry_urma_dev[die_index].server_eid));
+	memset(sentry_urma_dev[die_index].server_eid_array, 0, MAX_NODE_NUM * EID_MAX_LEN * sizeof(char));
 }
 
 /**
@@ -347,6 +351,7 @@ static void sentry_remove_device(struct ubcore_device *dev, void *d __always_unu
 		if (dev_node->dev == dev) {
 			for (die_index = 0; die_index < MAX_DIE_NUM; die_index++) {
 				if (sentry_urma_dev[die_index].sentry_ubcore_dev == dev) {
+					pr_info("release the urma %d dev before remove the urma device\n", die_index);
 					release_urma_dev_source(die_index);
 					break;
 				}
@@ -710,6 +715,11 @@ int sentry_post_recv(struct ubcore_jetty *r_jetty, struct ubcore_target_seg *rec
 		return -EINVAL;
 	}
 
+	if (!sentry_urma_dev[die_index].sentry_ubcore_dev) {
+		pr_err("%s failed: urma %d dev is not exist\n", __func__, die_index);
+		return -EINVAL;
+	}
+
 	sge_addr = (uint64_t)sentry_urma_dev[die_index].r_seg_va + SGE_MAX_LEN * node_idx;
 	sentry_urma_dev[die_index].r_sge[node_idx].addr = sge_addr;
 	sentry_urma_dev[die_index].r_sge[node_idx].len = SGE_MAX_LEN;
@@ -856,6 +866,12 @@ static struct ubcore_tjetty *create_tjetty(struct ubcore_tjetty_cfg *tjetty_cfg,
 					   int eid_index, int die_index)
 {
 	int ret;
+
+	if (!sentry_urma_dev[die_index].sentry_ubcore_dev) {
+		pr_err("%s failed: urma %d dev is not exist\n", __func__, die_index);
+		return NULL;
+	}
+
 	struct ubcore_get_tp_cfg tp_cfg = {
 		.flag.bs.ctp = 1,
 		.trans_mode = UBCORE_TP_RM,
@@ -1105,8 +1121,6 @@ EXPORT_SYMBOL(match_index_by_remote_ub_eid);
 int sentry_create_urma_resource(union ubcore_eid eid[], int eid_num)
 {
 	int ret;
-	bool is_the_same = true;
-	union ubcore_eid initial_value = {0};
 	int i;
 
 	/* Prepare for new device matching by cleaning up old resources */
@@ -1118,30 +1132,6 @@ int sentry_create_urma_resource(union ubcore_eid eid[], int eid_num)
 		return -EINVAL;
 	}
 	pr_info("ubcore init success\n");
-
-	/* Check if the current EID configuration is the same as previous */
-	for (i = 0; i < MAX_DIE_NUM; i++) {
-		if (memcmp(&eid[i], &initial_value, sizeof(union ubcore_eid)) == 0)
-			break;
-
-		/*
-		 * Settings are considered changed in two scenarios:
-		 * 1. This is a new setting (no previous value exists).
-		 * 2. A previous value exists, but the new value is different.
-		 */
-		if ((sentry_urma_dev[i].is_created &&
-		     memcmp(&sentry_urma_dev[i].local_eid, &eid[i],
-			    sizeof(union ubcore_eid)) != 0) ||
-		    !sentry_urma_dev[i].is_created) {
-			is_the_same = false;
-			break;
-		}
-	}
-
-	if (is_the_same) {
-		pr_info("New eid is the same with current eid, skip to create new resource\n");
-		return 0;
-	}
 
 	/* Create resources for each EID */
 	for (i = 0; i < eid_num; i++) {
@@ -1752,6 +1742,12 @@ static int rebuild_tjetty(int idx, int die_index)
 {
 	struct ubcore_tjetty *tjetty_tmp = NULL;
 	struct ubcore_tjetty *tjetty_to_clear = NULL;
+
+	if (!sentry_urma_dev[die_index].sentry_ubcore_dev) {
+		pr_err("%s failed: urma %d dev is not exist\n", __func__, die_index);
+		return -EINVAL;
+	}
+
 	struct ubcore_tjetty_cfg cfg = {
 		.id.id = sentry_urma_ctx.client_jetty_id,
 		.id.eid = sentry_urma_dev[die_index].server_eid[idx],
@@ -1878,6 +1874,12 @@ static int sentry_post_jetty_send_wr(const char *buf, size_t len, int tjetty_idx
 	    !mutex_trylock(&sentry_urma_mutex)) {
 		pr_debug("sentry_post_jetty_send_wr: lock busy, skipping %d\n", tjetty_idx);
 		return 0;
+	}
+
+	if (!sentry_urma_dev[die_index].sentry_ubcore_dev) {
+		pr_err("%s failed: urma %d dev is not exist\n", __func__, die_index);
+		urma_mutex_lock_op(URMA_UNLOCK);
+		return -EINVAL;
 	}
 
 	tj_i = sentry_urma_dev[die_index].tjetty[tjetty_idx];
