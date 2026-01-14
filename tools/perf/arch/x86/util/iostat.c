@@ -454,13 +454,13 @@ void iostat_print_counters(struct evlist *evlist,
 	void *perf_device = NULL;
 	struct evsel *counter = evlist__first(evlist);
 
-	evlist__set_selected(evlist, counter);
+	perf_evlist__set_selected(evlist, counter);
 	iostat_prefix(evlist, config, prefix, ts);
 	fprintf(config->output, "%s", prefix);
 	evlist__for_each_entry(evlist, counter) {
 		perf_device = evlist->selected->priv;
 		if (perf_device && perf_device != counter->priv) {
-			evlist__set_selected(evlist, counter);
+			perf_evlist__set_selected(evlist, counter);
 			iostat_prefix(evlist, config, prefix, ts);
 			fprintf(config->output, "\n%s", prefix);
 		}
