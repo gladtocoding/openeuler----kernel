@@ -20,6 +20,7 @@
 #define UBCORE_MAX_UVS_NAME_LEN 64
 #define UBCORE_MAX_UVS_CNT 64
 #define UBCORE_MAX_MUE_NUM 16
+#define UBCORE_MAX_NETDEV_NAME IFNAMSIZ
 
 /*
  * Pure UB device, netdev type is Unified Bus (UB).

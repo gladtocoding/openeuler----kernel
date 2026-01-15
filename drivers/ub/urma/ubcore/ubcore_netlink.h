@@ -104,7 +104,7 @@ struct ubcore_add_sip_req {
 	uint8_t port_id[UBCORE_MAX_PORT_CNT];
 	uint32_t index;
 	uint32_t mtu;
-	char netdev_name[UBCORE_MAX_DEV_NAME]; /* for change mtu */
+	char netdev_name[UBCORE_MAX_DEV_NAME]; /* for change mtu, netdev name limit is IFNAMSIZ */
 };
 
 struct ubcore_add_sip_resp {

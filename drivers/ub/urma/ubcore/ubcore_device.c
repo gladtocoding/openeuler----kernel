@@ -748,9 +748,9 @@ struct ubcore_nlmsg *ubcore_new_mue_dev_msg(struct ubcore_device *dev)
 	(void)strscpy(data->dev_name, dev->dev_name, UBCORE_MAX_DEV_NAME - 1);
 
 	if (dev->netdev != NULL &&
-	    strnlen(dev->netdev->name, IFNAMSIZ) < IFNAMSIZ)
+	    strnlen(dev->netdev->name, UBCORE_MAX_NETDEV_NAME) < UBCORE_MAX_NETDEV_NAME)
 		(void)strscpy(data->netdev_name, dev->netdev->name,
-			      UBCORE_MAX_DEV_NAME - 1);
+			      UBCORE_MAX_NETDEV_NAME);
 
 	if (cc_entry != NULL) {
 		array = (struct ubcore_cc_entry *)data->data;
