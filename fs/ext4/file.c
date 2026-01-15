@@ -36,6 +36,7 @@
 #include "xattr.h"
 #include "acl.h"
 #include "truncate.h"
+#include "ext4_uring.h"
 
 /*
  * Returns %true if the given DIO request should be attempted with DIO, or
@@ -53,7 +54,7 @@
  *
  * This function implements the traditional ext4 behavior in all these cases.
  */
-static bool ext4_should_use_dio(struct kiocb *iocb, struct iov_iter *iter)
+bool ext4_should_use_dio(struct kiocb *iocb, struct iov_iter *iter)
 {
 	struct inode *inode = file_inode(iocb->ki_filp);
 	u32 dio_align = ext4_dio_alignment(inode);
@@ -300,7 +301,7 @@ static ssize_t ext4_iomap_buffered_write(struct kiocb *iocb,
 	return iomap_file_buffered_write(iocb, from, iomap_ops);
 }
 
-static ssize_t ext4_buffered_write_iter(struct kiocb *iocb,
+ssize_t ext4_buffered_write_iter(struct kiocb *iocb,
 					struct iov_iter *from)
 {
 	ssize_t ret;
@@ -327,7 +328,7 @@ out:
 	return generic_write_sync(iocb, ret);
 }
 
-static ssize_t ext4_handle_inode_extension(struct inode *inode, loff_t offset,
+ssize_t ext4_handle_inode_extension(struct inode *inode, loff_t offset,
 					   ssize_t written, ssize_t count)
 {
 	handle_t *handle;
@@ -356,7 +357,7 @@ static ssize_t ext4_handle_inode_extension(struct inode *inode, loff_t offset,
  * Clean up the inode after DIO or DAX extending write has completed and the
  * inode size has been updated using ext4_handle_inode_extension().
  */
-static void ext4_inode_extension_cleanup(struct inode *inode, bool need_trunc)
+void ext4_inode_extension_cleanup(struct inode *inode, bool need_trunc)
 {
 	lockdep_assert_held_write(&inode->i_rwsem);
 	if (need_trunc) {
@@ -419,7 +420,7 @@ static int ext4_dio_write_end_io(struct kiocb *iocb, ssize_t size,
 	return error < 0 ? error : 0;
 }
 
-static const struct iomap_dio_ops ext4_dio_write_ops = {
+const struct iomap_dio_ops ext4_dio_write_ops = {
 	.end_io = ext4_dio_write_end_io,
 };
 
@@ -957,6 +958,7 @@ const struct file_operations ext4_file_operations = {
 	.write_iter	= ext4_file_write_iter,
 	.iopoll		= iocb_bio_iopoll,
 	.unlocked_ioctl = ext4_ioctl,
+	.uring_cmd	= ext4_uring_cmd,
 #ifdef CONFIG_COMPAT
 	.compat_ioctl	= ext4_compat_ioctl,
 #endif

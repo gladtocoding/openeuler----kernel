@@ -3543,6 +3543,15 @@ extern const struct file_operations ext4_dir_operations;
 extern const struct inode_operations ext4_file_inode_operations;
 extern const struct file_operations ext4_file_operations;
 extern loff_t ext4_llseek(struct file *file, loff_t offset, int origin);
+extern bool ext4_should_use_dio(struct kiocb *iocb, struct iov_iter *iter);
+extern ssize_t ext4_buffered_write_iter(struct kiocb *iocb, struct iov_iter *from);
+extern ssize_t ext4_handle_inode_extension(struct inode *inode, loff_t offset,
+					   ssize_t written, ssize_t count);
+extern void ext4_inode_extension_cleanup(struct inode *inode, bool need_trunc);
+
+/* ext4_uring.c */
+extern int ext4_uring_cmd(struct io_uring_cmd *cmd, unsigned int issue_flags);
+extern const struct iomap_dio_ops ext4_dio_write_ops;
 
 /* inline.c */
 extern int ext4_get_max_inline_size(struct inode *inode);
