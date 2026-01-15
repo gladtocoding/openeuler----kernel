@@ -1021,7 +1021,8 @@ static int armv8pmu_check_hw_metric_event(struct pmu_hw_events *cpuc,
 		if (event == leader)
 			return 0;
 
-		if (!armv8pmu_event_is_hw_metric(leader))
+		if (leader->pmu != event->pmu ||
+		    !armv8pmu_event_is_hw_metric(leader))
 			return -EINVAL;
 
 		for_each_sibling_event(sibling, leader) {
