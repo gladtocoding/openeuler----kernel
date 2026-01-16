@@ -156,30 +156,6 @@ u64 kvm_realm_reset_id_aa64dfr0_el1(const struct kvm_vcpu *vcpu, u64 val)
 	return val;
 }
 
-static int get_start_level(struct realm *realm)
-{
-	return 4 - ((realm->ia_bits - 8) / (RMM_PAGE_SHIFT - 3));
-}
-
-static int find_map_level(struct realm *realm,
-			  unsigned long start,
-			  unsigned long end)
-{
-	int level = RMM_RTT_MAX_LEVEL;
-
-	while (level > get_start_level(realm)) {
-		unsigned long map_size = rme_rtt_level_mapsize(level - 1);
-
-		if (!IS_ALIGNED(start, map_size) ||
-		    (start + map_size) > end)
-			break;
-
-		level--;
-	}
-
-	return level;
-}
-
 static phys_addr_t alloc_delegated_granule(struct kvm_mmu_memory_cache *mc)
 {
 	phys_addr_t phys;
@@ -738,15 +714,12 @@ static int realm_rtt_destroy(struct realm *realm, unsigned long addr,
 	return ret;
 }
 
-static int realm_create_rtt_levels(struct realm *realm,
+int realm_create_rtt_levels(struct realm *realm,
 				   unsigned long ipa,
 				   int level,
 				   int max_level,
 				   struct kvm_mmu_memory_cache *mc)
 {
-	if (is_ccal_rvm(realm))
-		return ccal_create_rtt_levels(realm, ipa, level, max_level);
-
 	if (level == max_level)
 		return 0;
 
@@ -1037,7 +1010,7 @@ err:
 }
 #endif /* CONFIG_HISI_CCA_ENHANCED */
 
-static int realm_create_protected_data_page(struct realm *realm,
+int realm_create_protected_data_page(struct realm *realm,
 					    unsigned long ipa,
 					    struct page *dst_page,
 					    struct page *src_page,
@@ -1129,7 +1102,7 @@ out:
 
 #endif /* CONFIG_HISI_CCA_ENHANCED */
 
-static int fold_rtt(struct realm *realm, unsigned long addr, int level)
+int fold_rtt(struct realm *realm, unsigned long addr, int level)
 {
 	phys_addr_t rtt_addr;
 	int ret;
@@ -2333,7 +2306,11 @@ static void kvm_complete_ripas_change(struct kvm_vcpu *vcpu)
 		kvm_mmu_topup_memory_cache(&vcpu->arch.mmu_page_cache,
 					   kvm_mmu_cache_min_pages(kvm));
 		write_lock(&kvm->mmu_lock);
-		ret = realm_set_ipa_state(vcpu, base, top, ripas, &top_ipa);
+		if (is_ccal_rvm(&kvm->arch.realm)) {
+			ret = realm_ccal_set_ipa_state(vcpu, base, top, ripas, &top_ipa);
+		} else {
+			ret = realm_set_ipa_state(vcpu, base, top, ripas, &top_ipa);
+		}
 		write_unlock(&kvm->mmu_lock);
 
 		if (WARN_RATELIMIT(ret && ret != -ENOMEM,

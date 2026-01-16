@@ -46,7 +46,7 @@ static inline int rmi_enhanced_data_create(unsigned long rd, unsigned long data,
 				unsigned long flags, unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCA_ENHANCED_DATA_CREATE,
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE,
 		rd, data, ipa, src, flags, level
 	};
 
@@ -80,7 +80,7 @@ static inline int rmi_enhanced_data_create_unknown(unsigned long rd,
 					unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCA_ENHANCED_DATA_CREATE_UNKNOWN,
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE_UNKNOWN,
         rd, data, ipa, level
 	};
 
@@ -124,7 +124,7 @@ static inline int rmi_enhanced_data_destroy(unsigned long rd, unsigned long ipa,
 					unsigned long *top_out)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCA_ENHANCED_DATA_DESTROY,
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_DESTROY,
         rd, ipa, level
 	};
 
@@ -176,7 +176,7 @@ static inline int rmi_granule_delegate(unsigned long phys)
 static inline int rmi_enhanced_granule_delegate(unsigned long phys, unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCA_ENHANCED_GRANULE_DELEGATE,
+		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_DELEGATE,
         phys, level
 	};
 
@@ -206,7 +206,7 @@ static inline int rmi_granule_undelegate(unsigned long phys)
 static inline int rmi_enhanced_granule_undelegate(unsigned long phys, unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCA_ENHANCED_GRANULE_UNDELEGATE,
+		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_UNDELEGATE,
         phys, level
 	};
 
@@ -614,11 +614,11 @@ static inline int rmi_rtt_unmap_unprotected(unsigned long rd,
 	return res.a0;
 }
 
-static inline int rmi_ccal_delegate_range(unsigned long start_addr,
+static inline int rmi_cca_hisi_granule_delegate(unsigned long start_addr,
 					  unsigned long size)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_DELEGATE_RANGE,
+		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_DELEGATE,
 		start_addr, size
 	};
 
@@ -627,24 +627,11 @@ static inline int rmi_ccal_delegate_range(unsigned long start_addr,
 	return regs.a0;
 }
 
-static inline int rmi_ccal_delegate_io_range(unsigned long start_addr,
-					     unsigned long size)
-{
-	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_IO_DELEGATE_RANGE,
-		start_addr, size
-	};
-
-	arm_smccc_1_2_smc(&regs, &regs);
-
-	return regs.a0;
-}
-
-static inline int rmi_ccal_undelegate_range(unsigned long start_addr,
+static inline int rmi_cca_hisi_granule_undelegate(unsigned long start_addr,
 					    unsigned long size)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_UNDELEGATE_RANGE,
+		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_UNDELEGATE,
 		start_addr, size
 	};
 
@@ -653,63 +640,13 @@ static inline int rmi_ccal_undelegate_range(unsigned long start_addr,
 	return regs.a0;
 }
 
-static inline int rmi_ccal_undelegate_io_range(unsigned long start_addr,
-					       unsigned long size)
-{
-	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_IO_UNDELEGATE_RANGE,
-		start_addr, size
-	};
-
-	arm_smccc_1_2_smc(&regs, &regs);
-
-	return regs.a0;
-}
-
-static inline int rmi_ccal_rtt_create(unsigned long rd, unsigned long ipa,
-				      unsigned long level, unsigned long rtt1,
-				      unsigned long rtt2)
-{
-	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_RTT_PAIR_CREATE,
-		rd, rtt1, rtt2, ipa, level
-	};
-
-	arm_smccc_1_2_smc(&regs, &regs);
-
-	return regs.a0;
-}
-
-static inline int rmi_ccal_rtt_fold(unsigned long rd, unsigned long ipa,
-				    unsigned long level,
-				    unsigned long *out_rtt1,
-				    unsigned long *out_rtt2)
-{
-	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_RTT_FOLD,
-		rd, ipa, level
-	};
-
-	arm_smccc_1_2_smc(&regs, &regs);
-
-	if (RMI_RETURN_STATUS(regs.a0) == RMI_SUCCESS) {
-		if (out_rtt1)
-			*out_rtt1 = regs.a1;
-
-		if (out_rtt2)
-			*out_rtt2 = regs.a2;
-	}
-
-	return regs.a0;
-}
-
-static inline int rmi_ccal_block_create(unsigned long rd, unsigned long data,
+static inline int rmi_cca_hisi_data_create(unsigned long rd, unsigned long data,
 					unsigned long ipa, unsigned long src,
-					unsigned long flags)
+					unsigned long flags, unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_BLOCK_DATA_CREATE_LVL2,
-		rd, data, ipa, src, flags
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE,
+		rd, data, ipa, src, flags, level
 	};
 
 	arm_smccc_1_2_smc(&regs, &regs);
@@ -717,13 +654,13 @@ static inline int rmi_ccal_block_create(unsigned long rd, unsigned long data,
 	return regs.a0;
 }
 
-static inline int rmi_ccal_block_create_unknown(unsigned long rd,
+static inline int rmi_cca_hisi_data_create_unknown(unsigned long rd,
 						unsigned long data,
-						unsigned long ipa)
+						unsigned long ipa, unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_BLOCK_DATA_CREATE_UNKNOWN_LVL2,
-		rd, data, ipa
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE_UNKNOWN,
+		rd, data, ipa, level
 	};
 
 	arm_smccc_1_2_smc(&regs, &regs);
@@ -731,13 +668,13 @@ static inline int rmi_ccal_block_create_unknown(unsigned long rd,
 	return regs.a0;
 }
 
-static inline int rmi_ccal_data_destroy(unsigned long rd, unsigned long ipa,
+static inline int rmi_cca_hisi_data_destroy(unsigned long rd, unsigned long ipa,
 					unsigned long *pa, unsigned long *size,
 					unsigned long *granule_type,
 					unsigned long *top_ipa)
 {
 	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCAL_DATA_DESTROY,
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_DESTROY,
 		rd, ipa
 	};
 

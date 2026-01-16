@@ -24,21 +24,22 @@ static inline bool is_ccal_rvm(struct realm *realm)
 void config_realm_ccal(struct realm *realm);
 
 int realm_ccal_populate_region(struct kvm *kvm, phys_addr_t ipa_base,
-			       phys_addr_t ipa_end, phys_addr_t *ipa_top,
-			       u32 flags);
+			phys_addr_t ipa_end, phys_addr_t *ipa_top,
+			u32 flags);
 
 int realm_ccal_map_ram(struct kvm *kvm,
-		       struct arm_rme_populate_realm *args);
-
-int ccal_create_rtt_levels(struct realm *realm, unsigned long ipa, int level,
-			   int max_level);
+			struct arm_rme_populate_realm *args);
 
 void realm_ccal_destroy_data_range(struct kvm *kvm, unsigned long start,
-				   unsigned long end);
-
-int ccal_fold_rtt_level(struct realm *realm, int level, unsigned long start,
 			unsigned long end);
 
-int ccal_fold_rtt(struct realm *realm, unsigned long addr, int level);
+int realm_ccal_set_ipa_state(struct kvm_vcpu *vcpu, unsigned long start,
+			unsigned long end, unsigned long ripas,
+			unsigned long *top_ipa);
 
+int get_start_level(struct realm *realm);
+
+int find_map_level(struct realm *realm,
+			unsigned long start,
+			unsigned long end);
 #endif

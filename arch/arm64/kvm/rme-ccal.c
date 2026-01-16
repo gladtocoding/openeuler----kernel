@@ -49,179 +49,28 @@ void config_realm_ccal(struct realm *realm)
 	realm->is_ccal = true;
 }
 
-static int ccal_alloc_delegated_rtt(phys_addr_t *phys)
+int get_start_level(struct realm *realm)
 {
-	struct page *pages = alloc_pages(GFP_KERNEL, CCAL_RTT_PAGE_ORDER);
-	phys_addr_t pa;
-
-	if (!pages)
-		return -ENOMEM;
-
-	pa = page_to_phys(pages);
-
-	if (rmi_ccal_delegate_range(pa, RMM_PAGE_SIZE * CCAL_RTT_PAGE_NUM)) {
-		__free_pages(pages, CCAL_RTT_PAGE_ORDER);
-		return -ENXIO;
-	}
-
-	*phys = pa;
-
-	return 0;
+	return 4 - ((realm->ia_bits - 8) / (RMM_PAGE_SHIFT - 3));
 }
 
-static void ccal_free_delegated_rtt(phys_addr_t phys1, phys_addr_t phys2)
+int find_map_level(struct realm *realm,
+			  unsigned long start,
+			  unsigned long end)
 {
-	if (!WARN_ON(rmi_granule_undelegate(phys1)))
-		free_page((unsigned long)phys_to_virt(phys1));
+	int level = RMM_RTT_MAX_LEVEL;
 
-	if (!WARN_ON(rmi_granule_undelegate(phys2)))
-		free_page((unsigned long)phys_to_virt(phys2));
-}
+	while (level > get_start_level(realm)) {
+		unsigned long map_size = rme_rtt_level_mapsize(level - 1);
 
-int ccal_create_rtt_levels(struct realm *realm, unsigned long ipa, int level,
-			   int max_level)
-{
-	unsigned long aligned_ipa;
-	phys_addr_t phys;
-	int ret;
-
-	if (WARN_ON(level == max_level))
-		return 0;
-
-	while (level++ < max_level) {
-		if (ccal_alloc_delegated_rtt(&phys))
-			return -ENOMEM;
-
-		aligned_ipa = ALIGN_DOWN(ipa, rme_rtt_level_mapsize(level - 1));
-
-		ret = rmi_ccal_rtt_create(virt_to_phys(realm->rd), aligned_ipa,
-					  level, phys, phys + RMM_PAGE_SIZE);
-		if (ret) {
-			ccal_free_delegated_rtt(phys, phys + RMM_PAGE_SIZE);
-
-			if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT &&
-			    RMI_RETURN_INDEX(ret) == level - 1) {
-				/* The RTT already exists, continue. */
-				continue;
-			}
-
-			WARN(1, "Failed to create CCAL RTT at level %d: %d\n",
-				level, ret);
-			return -ENXIO;
-		}
-	}
-
-	return 0;
-}
-
-/*
- * Returns 0 on successful fold, a negative value on error, a positive value if
- * we were not able to fold all tables at this level.
- */
-int ccal_fold_rtt_level(struct realm *realm, int level, unsigned long start,
-			unsigned long end)
-{
-	int not_folded = 0;
-	ssize_t map_size;
-	unsigned long addr, next_addr;
-
-	if (WARN_ON(level > RMM_RTT_MAX_LEVEL))
-		return -EINVAL;
-
-	map_size = rme_rtt_level_mapsize(level - 1);
-
-	for (addr = start; addr < end; addr = next_addr) {
-		unsigned long protected_rtt, unprotected_rtt;
-		int ret;
-
-		next_addr = ALIGN(addr + 1, map_size);
-
-		ret = rmi_ccal_rtt_fold(virt_to_phys(realm->rd), addr, level,
-					&protected_rtt, &unprotected_rtt);
-
-		switch (RMI_RETURN_STATUS(ret)) {
-		case RMI_SUCCESS:
-			ccal_free_delegated_rtt(protected_rtt, unprotected_rtt);
+		if (!IS_ALIGNED(start, map_size) ||
+		    (start + map_size) > end)
 			break;
-		case RMI_ERROR_RTT:
-			if (level == RMM_RTT_MAX_LEVEL ||
-			    RMI_RETURN_INDEX(ret) < level) {
-				not_folded++;
-				break;
-			}
-			/* Recurse a level deeper */
-			ret = ccal_fold_rtt_level(realm, level + 1, addr,
-						  next_addr);
-			if (ret < 0)
-				return ret;
-			else if (ret == 0)
-				/* Try again at this level */
-				next_addr = addr;
-			break;
-		default:
-			WARN_ON(1);
-			return -ENXIO;
-		}
+
+		level--;
 	}
 
-	return not_folded;
-}
-
-int ccal_fold_rtt(struct realm *realm, unsigned long addr, int level)
-{
-	unsigned long protected_rtt, unprotected_rtt;
-	int ret;
-
-	ret = rmi_ccal_rtt_fold(virt_to_phys(realm->rd), addr, level,
-				&protected_rtt, &unprotected_rtt);
-	if (ret)
-		return ret;
-
-	ccal_free_delegated_rtt(protected_rtt, unprotected_rtt);
-
-	return 0;
-}
-
-static int ccal_create_data_page(struct realm *realm, unsigned long ipa,
-				 struct page *dst_page, struct page *src_page,
-				 unsigned long flags)
-{
-	phys_addr_t rd = virt_to_phys(realm->rd);
-	phys_addr_t dst_phys, src_phys;
-	int ret;
-
-	copy_page(page_address(src_page), page_address(dst_page));
-
-	dst_phys = page_to_phys(dst_page);
-	src_phys = page_to_phys(src_page);
-
-	if (rmi_granule_delegate(dst_phys))
-		return -ENXIO;
-
-	ret = rmi_data_create(rd, dst_phys, ipa, src_phys, flags);
-
-	if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
-		/* Create missing RTTs and retry. */
-		int err_level = RMI_RETURN_INDEX(ret);
-
-		ret = ccal_create_rtt_levels(realm, ipa, err_level,
-					     RMM_RTT_MAX_LEVEL);
-		if (ret)
-			goto err;
-
-		ret = rmi_data_create(rd, dst_phys, ipa, src_phys, flags);
-	}
-
-	if (ret)
-		goto err;
-
-	return 0;
-err:
-	if (WARN_ON(rmi_granule_undelegate(dst_phys))) {
-		/* Page can't be returned to NS world so is lost. */
-		get_page(dst_page);
-	}
-	return -ENXIO;
+	return level;
 }
 
 static int ccal_create_data_page_unknown(struct realm *realm, unsigned long ipa,
@@ -229,42 +78,71 @@ static int ccal_create_data_page_unknown(struct realm *realm, unsigned long ipa,
 {
 	phys_addr_t rd = virt_to_phys(realm->rd);
 	phys_addr_t phys = page_to_phys(page);
-	int ret;
+	int ret, offset;
 
-	if (rmi_granule_delegate(phys)) {
-		/* Race with another thread. */
-		return 0;
-	}
-
-	ret = rmi_data_create_unknown(rd, phys, ipa);
-
-	if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
-		/* Create missing RTTs and retry. */
-		int err_level = RMI_RETURN_INDEX(ret);
-
-		ret = ccal_create_rtt_levels(realm, ipa, err_level,
-					     RMM_RTT_MAX_LEVEL);
-		if (ret)
-			goto err;
+	for (offset = 0; offset < PAGE_SIZE; offset += RMM_PAGE_SIZE) {
+		if (rmi_granule_delegate(phys)) {
+			/*
+			 * It's likely we raced with another VCPU on the same
+			 * fault. Assume the other VCPU has handled the fault
+			 * and return to the guest.
+			 */
+			return 0;
+		}
 
 		ret = rmi_data_create_unknown(rd, phys, ipa);
-	}
 
-	if (ret)
-		goto err;
+		if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
+			/* Create missing RTTs and retry */
+			int level = RMI_RETURN_INDEX(ret);
+
+			WARN_ON(level == RMM_RTT_MAX_LEVEL);
+
+			ret = realm_create_rtt_levels(realm, ipa, level,
+						      RMM_RTT_MAX_LEVEL,
+						      NULL);
+			if (ret)
+				goto err_undelegate;
+
+			ret = rmi_data_create_unknown(rd, phys, ipa);
+		}
+
+		if (WARN_ON(ret))
+			goto err_undelegate;
+
+		phys += RMM_PAGE_SIZE;
+		ipa += RMM_PAGE_SIZE;
+	}
 
 	return 0;
-err:
+
+err_undelegate:
 	if (WARN_ON(rmi_granule_undelegate(phys))) {
-		/* Page can't be returned to NS world so is lost. */
+		/* Page can't be returned to NS world so is lost */
 		get_page(phys_to_page(phys));
 	}
+
+	while (offset > 0) {
+		unsigned long data, top;
+
+		phys -= RMM_PAGE_SIZE;
+		offset -= RMM_PAGE_SIZE;
+		ipa -= RMM_PAGE_SIZE;
+
+		WARN_ON(rmi_data_destroy(rd, ipa, &data, &top));
+
+		if (WARN_ON(rmi_granule_undelegate(phys))) {
+			/* Page can't be returned to NS world so is lost */
+			get_page(phys_to_page(phys));
+		}
+	}
 	return -ENXIO;
+
 }
 
 static int ccal_create_data_block(struct realm *realm, unsigned long ipa,
-				  struct page **dst_pages,
-				  struct page *tmp_block, unsigned long flags)
+				  struct page **dst_pages, struct page *tmp_block,
+				  unsigned long flags, unsigned long level)
 {
 	phys_addr_t dst_phys, tmp_phys;
 	int ret;
@@ -275,22 +153,22 @@ static int ccal_create_data_block(struct realm *realm, unsigned long ipa,
 	dst_phys = page_to_phys(dst_pages[0]);
 	tmp_phys = page_to_phys(tmp_block);
 
-	if (rmi_ccal_delegate_range(dst_phys, RMM_L2_BLOCK_SIZE) != RMI_SUCCESS)
+	if (rmi_cca_hisi_granule_delegate(dst_phys, RMM_L2_BLOCK_SIZE) != RMI_SUCCESS)
 		return -ENXIO;
 
-	ret = rmi_ccal_block_create(virt_to_phys(realm->rd), dst_phys, ipa,
-				    tmp_phys, flags);
+	ret = rmi_cca_hisi_data_create(virt_to_phys(realm->rd), dst_phys, ipa,
+				    tmp_phys, flags, level);
 	if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
 		/* Create missing RTTs and retry. */
 		int err_level = RMI_RETURN_INDEX(ret);
 
-		ret = ccal_create_rtt_levels(realm, ipa, err_level,
-					     RMM_RTT_BLOCK_LEVEL);
+		ret = realm_create_rtt_levels(realm, ipa, err_level, RMM_RTT_BLOCK_LEVEL, NULL);
+
 		if (ret)
 			goto err_undelegate;
 
-		ret = rmi_ccal_block_create(virt_to_phys(realm->rd), dst_phys,
-					    ipa, tmp_phys, flags);
+		ret = rmi_cca_hisi_data_create(virt_to_phys(realm->rd), dst_phys,
+					    ipa, tmp_phys, flags, level);
 	}
 
 	if (ret)
@@ -299,7 +177,7 @@ static int ccal_create_data_block(struct realm *realm, unsigned long ipa,
 	return 0;
 
 err_undelegate:
-	if (WARN_ON(rmi_ccal_undelegate_range(dst_phys, RMM_L2_BLOCK_SIZE))) {
+	if (WARN_ON(rmi_cca_hisi_granule_undelegate(dst_phys, RMM_L2_BLOCK_SIZE))) {
 		for (int i = 0, offset = 0; offset < RMM_L2_BLOCK_SIZE;
 		     i++, offset += PAGE_SIZE) {
 			/* Pages can't be returned to NS world so are lost. */
@@ -311,31 +189,28 @@ err_undelegate:
 
 static int ccal_create_data_block_unknown(struct realm *realm,
 					  struct page **dst_pages,
-					  unsigned long ipa)
+					  unsigned long ipa, unsigned long level)
 {
 	phys_addr_t dst_phys;
 	int ret;
 
 	dst_phys = page_to_phys(dst_pages[0]);
 
-	if (rmi_ccal_delegate_range(dst_phys, RMM_L2_BLOCK_SIZE)) {
+	if (rmi_cca_hisi_granule_delegate(dst_phys, RMM_L2_BLOCK_SIZE)) {
 		/* Race with another thread. */
 		return 0;
 	}
 
-	ret = rmi_ccal_block_create_unknown(virt_to_phys(realm->rd), dst_phys,
-					    ipa);
+	ret = rmi_cca_hisi_data_create_unknown(virt_to_phys(realm->rd), dst_phys, ipa, level);
 	if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
 		/* Create missing RTTs and retry. */
 		int err_level = RMI_RETURN_INDEX(ret);
 
-		ret = ccal_create_rtt_levels(realm, ipa, err_level,
-					     RMM_RTT_BLOCK_LEVEL);
+		ret = realm_create_rtt_levels(realm, ipa, err_level, RMM_RTT_BLOCK_LEVEL, NULL);
 		if (ret)
 			goto err_undelegate;
 
-		ret = rmi_ccal_block_create_unknown(virt_to_phys(realm->rd),
-						    dst_phys, ipa);
+		ret = rmi_cca_hisi_data_create_unknown(virt_to_phys(realm->rd), dst_phys, ipa, level);
 	}
 	if (ret)
 		goto err_undelegate;
@@ -343,7 +218,7 @@ static int ccal_create_data_block_unknown(struct realm *realm,
 	return 0;
 
 err_undelegate:
-	if (WARN_ON(rmi_ccal_undelegate_range(dst_phys, RMM_L2_BLOCK_SIZE))) {
+	if (WARN_ON(rmi_cca_hisi_granule_undelegate(dst_phys, RMM_L2_BLOCK_SIZE))) {
 		for (int i = 0, offset = 0; offset < RMM_L2_BLOCK_SIZE;
 		     i++, offset += PAGE_SIZE) {
 			/* Pages can't be returned to NS world so are lost. */
@@ -411,6 +286,11 @@ int realm_ccal_populate_region(struct kvm *kvm, phys_addr_t ipa_base,
 	}
 
 	pages = kmalloc(CCAL_RTT_ENTRY_NUM * sizeof(*pages), GFP_KERNEL);
+	if (!pages) {
+		ret = -ENOMEM;
+		goto out_srcu;
+	}
+
 	nr_pinned = pin_user_pages_fast(hva, nr_pages, FOLL_WRITE, pages);
 	if (nr_pinned != nr_pages) {
 		ret = -EFAULT;
@@ -436,16 +316,15 @@ int realm_ccal_populate_region(struct kvm *kvm, phys_addr_t ipa_base,
 
 	if (block_map) {
 		ret = ccal_create_data_block(realm, ipa_base, pages, tmp_pages,
-					     data_flags);
+									 data_flags, RMM_RTT_BLOCK_LEVEL);
 		if (ALIGN(ipa_base, RMM_L1_BLOCK_SIZE) ==
 		    (ipa_base + RMM_L2_BLOCK_SIZE))
-			ccal_fold_rtt(realm,
-				      ALIGN_DOWN(ipa_base, RMM_L1_BLOCK_SIZE),
-				      RMM_RTT_BLOCK_LEVEL);
+			fold_rtt(realm, ALIGN_DOWN(ipa_base, RMM_L1_BLOCK_SIZE),
+					 RMM_RTT_BLOCK_LEVEL);
 	} else {
 		for (int i = 0; i < nr_pinned; i++) {
-			ret = ccal_create_data_page(realm, ipa_base, pages[i],
-						    tmp_pages, data_flags);
+			ret = realm_create_protected_data_page(realm, ipa_base,
+						    pages[i], tmp_pages, data_flags);
 			if (ret)
 				break;
 			ipa_base += RMM_PAGE_SIZE;
@@ -502,8 +381,13 @@ static int ccal_map_range(struct kvm *kvm, unsigned long ipa_base,
 		goto out_srcu;
 	}
 
-	hva = gfn_to_hva_memslot(memslot, gpa_to_gfn(ipa_base));
 	pages = kmalloc(CCAL_RTT_ENTRY_NUM * sizeof(*pages), GFP_KERNEL);
+	if (!pages) {
+		ret = -ENOMEM;
+		goto out_srcu;
+	}
+
+	hva = gfn_to_hva_memslot(memslot, gpa_to_gfn(ipa_base));
 	nr_pinned = pin_user_pages_fast(hva, nr_pages, FOLL_WRITE, pages);
 	if (nr_pinned != nr_pages) {
 		ret = -EFAULT;
@@ -517,12 +401,12 @@ static int ccal_map_range(struct kvm *kvm, unsigned long ipa_base,
 		block_map = false;
 
 	if (block_map) {
-		ret = ccal_create_data_block_unknown(realm, pages, ipa_base);
+		ret = ccal_create_data_block_unknown(realm, pages, ipa_base,
+											 RMM_RTT_BLOCK_LEVEL);
 		if (ALIGN(ipa_base, RMM_L1_BLOCK_SIZE) ==
 		    (ipa_base + RMM_L2_BLOCK_SIZE))
-			ccal_fold_rtt(realm,
-				      ALIGN_DOWN(ipa_base, RMM_L1_BLOCK_SIZE),
-				      RMM_RTT_BLOCK_LEVEL);
+			fold_rtt(realm, ALIGN_DOWN(ipa_base, RMM_L1_BLOCK_SIZE),
+				     RMM_RTT_BLOCK_LEVEL);
 	} else {
 		for (int i = 0; i < nr_pinned; i++) {
 			ret = ccal_create_data_page_unknown(realm, ipa_base,
@@ -587,14 +471,14 @@ static int ccal_destroy_data(struct realm *realm, unsigned long ipa,
 	unsigned long rd = virt_to_phys(realm->rd);
 	int ret;
 
-	ret = rmi_ccal_data_destroy(rd, ipa, &pa, &size, &granule_type,
+	ret = rmi_cca_hisi_data_destroy(rd, ipa, &pa, &size, &granule_type,
 				    next_addr);
 
 	if (WARN_ON(ret))
 		return -ENXIO;
 
 	if (granule_type == CCAL_GRANULE_NORMAL)
-		ret = rmi_ccal_undelegate_range(pa, size);
+		ret = rmi_cca_hisi_granule_undelegate(pa, size);
 	else
 		goto out_unpin;
 
@@ -627,4 +511,68 @@ void realm_ccal_destroy_data_range(struct kvm *kvm, unsigned long start,
 			break;
 		cond_resched_rwlock_write(&kvm->mmu_lock);
 	}
+}
+
+static int ccal_rtt_complement(struct realm *realm, unsigned long ipa,
+			       int walk_level, int level)
+{
+	int protected_level = walk_level & 0xF;
+	int unprotected_level = (walk_level >> 4) & 0xF;
+	int ret = 0;
+
+	level = max(max(protected_level, unprotected_level), level);
+	if (protected_level < level)
+		ret = realm_create_rtt_levels(realm, ipa, protected_level,
+					      level, NULL);
+
+	if (ret)
+		return ret;
+
+	ipa = (1UL << (realm->ia_bits - 1)) | ipa;
+	if (unprotected_level < level)
+		ret = realm_create_rtt_levels(realm, ipa, unprotected_level,
+					      level, NULL);
+
+	return ret;
+}
+
+int realm_ccal_set_ipa_state(struct kvm_vcpu *vcpu, unsigned long start,
+			     unsigned long end, unsigned long ripas,
+			     unsigned long *top_ipa)
+{
+	struct kvm *kvm = vcpu->kvm;
+	struct realm *realm = &kvm->arch.realm;
+	struct realm_rec *rec = vcpu->arch.rec;
+	phys_addr_t rd_phys = virt_to_phys(realm->rd);
+	phys_addr_t rec_phys = virt_to_phys(rec->rec_page);
+	unsigned long ipa = start;
+	int ret = 0;
+
+	while (ipa < end) {
+		unsigned long next;
+
+		ret = rmi_rtt_set_ripas(rd_phys, rec_phys, ipa, end, &next);
+
+		if (RMI_RETURN_STATUS(ret) == RMI_SUCCESS) {
+			ipa = next;
+		} else if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
+			int walk_level = RMI_RETURN_INDEX(ret);
+			int level = find_map_level(realm, ipa, end);
+
+			ret = ccal_rtt_complement(realm, ipa, walk_level, level);
+
+			if (ret)
+				break;
+			/* Retry with RTTs created */
+		} else {
+			WARN(1, "Unexpected error in %s: %#x\n", __func__,
+			     ret);
+			ret = -ENXIO;
+			break;
+		}
+	}
+
+	*top_ipa = ipa;
+
+	return ret;
 }
