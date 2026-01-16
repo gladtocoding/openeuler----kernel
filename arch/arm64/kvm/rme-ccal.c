@@ -153,7 +153,7 @@ static int ccal_create_data_block(struct realm *realm, unsigned long ipa,
 	dst_phys = page_to_phys(dst_pages[0]);
 	tmp_phys = page_to_phys(tmp_block);
 
-	if (rmi_cca_hisi_granule_delegate(dst_phys, RMM_L2_BLOCK_SIZE) != RMI_SUCCESS)
+	if (rmi_cca_hisi_granule_delegate(dst_phys, RMM_RTT_BLOCK_LEVEL) != RMI_SUCCESS)
 		return -ENXIO;
 
 	ret = rmi_cca_hisi_data_create(virt_to_phys(realm->rd), dst_phys, ipa,
@@ -177,7 +177,7 @@ static int ccal_create_data_block(struct realm *realm, unsigned long ipa,
 	return 0;
 
 err_undelegate:
-	if (WARN_ON(rmi_cca_hisi_granule_undelegate(dst_phys, RMM_L2_BLOCK_SIZE))) {
+	if (WARN_ON(rmi_cca_hisi_granule_undelegate(dst_phys, RMM_RTT_BLOCK_LEVEL))) {
 		for (int i = 0, offset = 0; offset < RMM_L2_BLOCK_SIZE;
 		     i++, offset += PAGE_SIZE) {
 			/* Pages can't be returned to NS world so are lost. */
@@ -196,7 +196,7 @@ static int ccal_create_data_block_unknown(struct realm *realm,
 
 	dst_phys = page_to_phys(dst_pages[0]);
 
-	if (rmi_cca_hisi_granule_delegate(dst_phys, RMM_L2_BLOCK_SIZE)) {
+	if (rmi_cca_hisi_granule_delegate(dst_phys, RMM_RTT_BLOCK_LEVEL)) {
 		/* Race with another thread. */
 		return 0;
 	}
@@ -218,7 +218,7 @@ static int ccal_create_data_block_unknown(struct realm *realm,
 	return 0;
 
 err_undelegate:
-	if (WARN_ON(rmi_cca_hisi_granule_undelegate(dst_phys, RMM_L2_BLOCK_SIZE))) {
+	if (WARN_ON(rmi_cca_hisi_granule_undelegate(dst_phys, RMM_RTT_BLOCK_LEVEL))) {
 		for (int i = 0, offset = 0; offset < RMM_L2_BLOCK_SIZE;
 		     i++, offset += PAGE_SIZE) {
 			/* Pages can't be returned to NS world so are lost. */
@@ -430,7 +430,7 @@ out_srcu:
 }
 
 int realm_ccal_map_ram(struct kvm *kvm,
-		       struct arm_rme_populate_realm *args)
+		       struct arm_rme_map_ram_args *args)
 {
 	phys_addr_t ipa_base, ipa_end, next_ipa;
 	int ret;
@@ -438,8 +438,8 @@ int realm_ccal_map_ram(struct kvm *kvm,
 	if (kvm_realm_state(kvm) != REALM_STATE_NEW)
 		return -EINVAL;
 
-	ipa_base = args->base;
-	ipa_end = ipa_base + args->size;
+	ipa_base = args->ram_base;
+	ipa_end = ipa_base + args->ram_size;
 
 	if (!IS_ALIGNED(ipa_base, PAGE_SIZE) ||
 	    !IS_ALIGNED(ipa_end, PAGE_SIZE) ||
@@ -478,7 +478,7 @@ static int ccal_destroy_data(struct realm *realm, unsigned long ipa,
 		return -ENXIO;
 
 	if (granule_type == CCAL_GRANULE_NORMAL)
-		ret = rmi_cca_hisi_granule_undelegate(pa, size);
+		ret = rmi_cca_hisi_granule_undelegate(pa, RMM_L2_BLOCK_SIZE);
 	else
 		goto out_unpin;
 

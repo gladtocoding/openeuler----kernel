@@ -46,21 +46,6 @@ static bool rme_has_feature(unsigned long feature)
 }
 
 #ifdef CONFIG_HISI_CCA_ENHANCED
-static bool contiguous_pages(struct page **pages, int num)
-{
-	phys_addr_t prev = page_to_phys(pages[0]);
-	int i;
-
-	for (i = 1; i < num; i++) {
-		phys_addr_t cur = page_to_phys(pages[i]);
-		if (cur != prev + PAGE_SIZE)
-			return false;
-		prev = cur;
-	}
-
-	return true;
-}
-
 static inline void realm_mark_pages_clean(struct page **pages, int nr_pages)
 {
 	for (int i = 0; i < nr_pages; i++)
@@ -318,31 +303,6 @@ static int realm_unmap_private_page(struct realm *realm,
 }
 
 #ifdef CONFIG_HISI_CCA_ENHANCED
-static int realm_block_delegate(phys_addr_t phys, int level)
-{
-	if (level == RMM_RTT_MAX_LEVEL)
-		return rmi_granule_delegate(phys);
-
-	unsigned long size = rme_rtt_level_mapsize(level);
-	int ret = 0;
-
-	/*
-	 * Split an L1 block into multiple L2 blocks and delegate them one by one.
-	 * This keeps RMM work short and avoids triggering the kernel watchdog.
-	 */
-	while (size > 0) {
-		ret = rmi_enhanced_granule_delegate(phys, RMM_RTT_BLOCK_LEVEL);
-		if (ret)
-			break;
-		phys += RMM_L2_BLOCK_SIZE;
-		size -= RMM_L2_BLOCK_SIZE;
-		if (!in_atomic())
-			cond_resched();
-	}
-
-	return ret;
-}
-
 static int realm_block_undelegate(phys_addr_t phys, int level)
 {
 	if (level == RMM_RTT_MAX_LEVEL)
@@ -356,7 +316,7 @@ static int realm_block_undelegate(phys_addr_t phys, int level)
 	 * This keeps RMM work short and avoids triggering the kernel watchdog.
 	 */
 	while (size > 0) {
-		ret |= rmi_enhanced_granule_undelegate(phys, RMM_RTT_BLOCK_LEVEL);
+		ret |= rmi_cca_hisi_granule_undelegate(phys, RMM_RTT_BLOCK_LEVEL);
 		phys += RMM_L2_BLOCK_SIZE;
 		size -= RMM_L2_BLOCK_SIZE;
 		if (!in_atomic())
@@ -929,87 +889,6 @@ static int realm_create_protected_data_granule(struct realm *realm,
 	return 0;
 }
 
-#ifdef CONFIG_HISI_CCA_ENHANCED
-static inline void realm_leak_block(phys_addr_t phys, int size)
-{
-	while (size > 0) {
-		get_page(phys_to_page(phys));
-		phys += RMM_PAGE_SIZE;
-		size -= RMM_PAGE_SIZE;
-	}
-}
-
-static int realm_create_protected_data_granules(struct realm *realm,
-								unsigned long ipa,
-								phys_addr_t dst_phys,
-								phys_addr_t src_phys,
-								unsigned long flags,
-								unsigned int nr_pages)
-{
-	phys_addr_t rd = virt_to_phys(realm->rd);
-	unsigned long map_size = nr_pages * RMM_PAGE_SIZE;
-	unsigned long offset;
-	int ret;
-
-	if (WARN_ON(!IS_ALIGNED(map_size, RMM_L2_BLOCK_SIZE))) {
-		ret = -EINVAL;
-		goto err;
-	}
-
-	for (offset = 0; offset < map_size; offset += RMM_L2_BLOCK_SIZE) {
-		if (rmi_enhanced_granule_delegate(dst_phys, RMM_RTT_BLOCK_LEVEL)) {
-			ret = -ENXIO;
-			goto err;
-		}
-		ret = rmi_enhanced_data_create(rd, dst_phys, ipa, src_phys, flags, RMM_RTT_BLOCK_LEVEL);
-		if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
-			/* Create missing RTTs and retry */
-			int	level = RMI_RETURN_INDEX(ret);
-
-			WARN_ON(level == RMM_RTT_BLOCK_LEVEL);
-
-			ret = realm_create_rtt_levels(realm, ipa, level,
-								RMM_RTT_BLOCK_LEVEL, NULL);
-			if (ret) {
-				ret = -EIO;
-				goto err;
-			}
-
-			ret = rmi_enhanced_data_create(rd, dst_phys, ipa, src_phys, flags, RMM_RTT_BLOCK_LEVEL);
-			if (ret) {
-				ret = -EIO;
-				goto err;
-			}
-		}
-
-		dst_phys += RMM_L2_BLOCK_SIZE;
-		src_phys += RMM_L2_BLOCK_SIZE;
-		ipa += RMM_L2_BLOCK_SIZE;
-	}
-
-	return 0;
-
-err:
-	if (ret == -EIO) {
-		/* current offset needs undelegating */
-		if (WARN_ON(rmi_enhanced_granule_undelegate(dst_phys, RMM_RTT_BLOCK_LEVEL)))
-			realm_leak_block(dst_phys, RMM_L2_BLOCK_SIZE);
-	}
-	while (offset > 0) {
-		ipa -= RMM_L2_BLOCK_SIZE;
-		offset -= RMM_L2_BLOCK_SIZE;
-		dst_phys -= RMM_L2_BLOCK_SIZE;
-
-		rmi_enhanced_data_destroy(rd, ipa, RMM_RTT_BLOCK_LEVEL, NULL, NULL);
-
-		if (WARN_ON(rmi_enhanced_granule_undelegate(dst_phys, RMM_RTT_BLOCK_LEVEL)))
-			realm_leak_block(dst_phys, RMM_L2_BLOCK_SIZE);
-	}
-
-	return ret;
-}
-#endif /* CONFIG_HISI_CCA_ENHANCED */
-
 int realm_create_protected_data_page(struct realm *realm,
 					    unsigned long ipa,
 					    struct page *dst_page,
@@ -1070,38 +949,6 @@ err:
 	return -ENXIO;
 }
 
-#ifdef CONFIG_HISI_CCA_ENHANCED
-static int realm_create_protected_data_block(struct realm *realm, unsigned long ipa,
-					    struct page **dst_pages, struct page *src_pages,
-						unsigned int nr_pages, unsigned long flags)
-{
-	phys_addr_t dst_phys, src_phys;
-	unsigned long size = nr_pages << RMM_PAGE_SHIFT;
-	int ret;
-
-	if (WARN_ON(!IS_ALIGNED(ipa, RMM_L2_BLOCK_SIZE))) {
-		ret = -EINVAL;
-		goto out;
-	}
-
-	if (WARN_ON(!IS_ALIGNED(size, RMM_L2_BLOCK_SIZE))) {
-		ret = -EINVAL;
-		goto out;
-	}
-
-	memcpy(page_address(src_pages), page_address(dst_pages[0]), size);
-
-	dst_phys = page_to_phys(dst_pages[0]);
-	src_phys = page_to_phys(src_pages);
-
-	ret = realm_create_protected_data_granules(realm, ipa, dst_phys, src_phys, flags, nr_pages);
-
-out:
-	return ret;
-}
-
-#endif /* CONFIG_HISI_CCA_ENHANCED */
-
 int fold_rtt(struct realm *realm, unsigned long addr, int level)
 {
 	phys_addr_t rtt_addr;
@@ -1117,50 +964,6 @@ int fold_rtt(struct realm *realm, unsigned long addr, int level)
 }
 
 #ifdef CONFIG_HISI_CCA_ENHANCED
-static int realm_map_block_protected(struct realm *realm,
-					phys_addr_t phys,
-					unsigned long base_ipa,
-					int map_level,
-					struct kvm_mmu_memory_cache *memcache)
-{
-	phys_addr_t rd = virt_to_phys(realm->rd);
-	unsigned long ipa = base_ipa;
-	int ret;
-
-	if (realm_block_delegate(phys, map_level))
-		return 0;
-
-	ret = rmi_enhanced_data_create_unknown(rd, phys, ipa, map_level);
-
-	if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT) {
-		int level = RMI_RETURN_INDEX(ret);
-
-		WARN_ON(level == map_level);
-
-		ret = realm_create_rtt_levels(realm, ipa, level,
-				map_level, memcache);
-
-		if (ret)
-			goto err_undelegate;
-
-		ret = rmi_enhanced_data_create_unknown(rd, phys, ipa, map_level);
-
-		if (WARN_ON(ret))
-			goto err_undelegate;
-	}
-
-	return 0;
-
-err_undelegate:
-	if (WARN_ON(realm_block_undelegate(phys, map_level))) {
-		unsigned long size;
-		for (size = 0; size < rme_rtt_level_mapsize(map_level); size += RMM_PAGE_SIZE)
-			get_page(phys_to_page(phys + size));
-	}
-
-	return ret;
-}
-
 static int get_rtt_level_shift(struct realm *realm,
 					unsigned long fault_ipa,
 					unsigned long map_level,
@@ -1255,11 +1058,6 @@ int realm_map_protected(struct realm *realm,
 		map_level = 3;
 
 	if (map_level < RMM_RTT_MAX_LEVEL) {
-#ifdef CONFIG_HISI_CCA_ENHANCED
-		if (kvm_realm_supports_enhanced_rmi(realm))
-			return realm_map_block_protected(
-					realm, phys, ipa, map_level, memcache);
-#endif
 		/*
 		 * A temporary RTT is needed during the map, precreate it,
 		 * however if there is an error (e.g. missing parent tables)
@@ -1562,120 +1360,6 @@ out:
 	return ret;
 }
 
-
-#ifdef CONFIG_HISI_CCA_ENHANCED
-static int populate_region_enhanced(struct kvm *kvm,
-			   phys_addr_t ipa_base,
-			   phys_addr_t ipa_end,
-			   unsigned long data_flags)
-{
-	struct realm *realm = &kvm->arch.realm;
-	struct kvm_memory_slot *memslot;
-	struct vm_area_struct *vma;
-	unsigned long hva;
-	gfn_t base_gfn, end_gfn;
-	int idx, nr_pages, nr_pinned;
-	phys_addr_t ipa = ipa_base;
-	struct page *tmp_pages;
-	struct page **user_pages;
-	int ret = 0;
-
-	if (WARN_ON(!IS_ALIGNED(ipa_base, RMM_L2_BLOCK_SIZE))) {
-		ret = -EINVAL;
-		goto out;
-	}
-
-	if (WARN_ON(!IS_ALIGNED(ipa_end, RMM_L2_BLOCK_SIZE))) {
-		ret = -EINVAL;
-		goto out;
-	}
-
-	tmp_pages = alloc_pages(GFP_KERNEL, get_order(RMM_L2_BLOCK_SIZE));
-	if (!tmp_pages) {
-		ret = -ENOMEM;
-		goto out;
-	}
-
-	base_gfn = gpa_to_gfn(ipa_base);
-	end_gfn = gpa_to_gfn(ipa_end);
-	nr_pages = end_gfn - base_gfn;
-
-	user_pages = kvcalloc(nr_pages, sizeof(struct page *), GFP_KERNEL);
-	if (!user_pages) {
-		ret = -ENOMEM;
-		goto out_alloc;
-	}
-
-	idx = srcu_read_lock(&kvm->srcu);
-	memslot = gfn_to_memslot(kvm, base_gfn);
-	if (!memslot) {
-		ret = -EFAULT;
-		goto out_srcu;
-	}
-
-	/* We require the region to be contained within a single memslot */
-	if (memslot->base_gfn + memslot->npages < end_gfn) {
-		ret = -EINVAL;
-		goto out_srcu;
-	}
-
-	mmap_read_lock(current->mm);
-
-	hva = gfn_to_hva_memslot(memslot, gpa_to_gfn(ipa));
-	vma = vma_lookup(current->mm, hva);
-	if (!vma) {
-		ret = -EFAULT;
-		goto out_mmap;
-	}
-
-	nr_pinned = pin_user_pages_fast(hva, nr_pages, FOLL_WRITE, user_pages);
-	if (nr_pinned != nr_pages) {
-		unpin_user_pages(user_pages, nr_pinned);
-		goto out_mmap;
-	}
-
-	while (ipa < ipa_end) {
-		gfn_t start_gfn = gpa_to_gfn(ipa);
-		struct page **pages = &user_pages[start_gfn - base_gfn];
-		int num = end_gfn - start_gfn;
-		phys_addr_t base_pa = page_to_phys(pages[0]);
-
-		if (IS_ALIGNED(base_pa, RMM_L2_BLOCK_SIZE) && contiguous_pages(pages, num)) {
-			ret = realm_create_protected_data_block(realm, ipa, pages,
-						tmp_pages, num, data_flags);
-			if (ret)
-				goto out_data_create;
-			ipa += RMM_L2_BLOCK_SIZE;
-			continue;
-		}
-
-		for (int i = 0; i < num; i++) {
-			ret = realm_create_protected_data_page(realm, ipa, pages[i],
-						&tmp_pages[i], data_flags);
-			if (ret)
-				goto out_data_create;
-			ipa += RMM_PAGE_SIZE;
-		}
-	}
-out_data_create:
-	if (!ret) {
-		realm_mark_pages_dirty(user_pages, nr_pinned);
-	} else {
-		realm_mark_pages_clean(user_pages, nr_pinned);
-		unpin_user_pages(user_pages, nr_pinned);
-	}
-out_mmap:
-	mmap_read_unlock(current->mm);
-out_srcu:
-	srcu_read_unlock(&kvm->srcu, idx);
-	kvfree(user_pages);
-out_alloc:
-	__free_pages(tmp_pages, get_order(RMM_L2_BLOCK_SIZE));
-out:
-	return ret;
-}
-#endif
-
 static int kvm_populate_realm(struct kvm *kvm,
 			      struct arm_rme_populate_realm *args)
 {
@@ -1714,8 +1398,7 @@ static int kvm_populate_realm(struct kvm *kvm,
 		else if (kvm_realm_supports_enhanced_rmi(&kvm->arch.realm) &&
 			IS_ALIGNED(ipa_base, RMM_L2_BLOCK_SIZE) &&
 			IS_ALIGNED(end, RMM_L2_BLOCK_SIZE))
-			ret = populate_region_enhanced(kvm, ipa_base, end,
-						args->flags);
+			ret = realm_ccal_populate_region(kvm, ipa_base, ipa_end, &end, args->flags);
 #endif
 		else
 			ret = populate_region(kvm, ipa_base, end, args->flags);
@@ -1844,157 +1527,6 @@ static int kvm_init_ipa_range_realm(struct kvm *kvm,
 
 	return realm_init_ipa_state(realm, addr, end);
 }
-
-#ifdef CONFIG_HISI_CCA_ENHANCED
-static int kvm_realm_map_pages(struct realm *realm,
-					unsigned long base_ipa,
-					struct page **pages,
-					int nr_pages)
-{
-	kvm_pfn_t pfn;
-	unsigned long ipa = base_ipa;
-	int i, ret;
-
-	for (i = 0; i < nr_pages; i++) {
-		pfn = page_to_pfn(pages[i]);
-		ret = realm_map_protected(realm, ipa, pfn, PAGE_SIZE, NULL);
-		if (ret) {
-			kvm_release_pfn_clean(pfn);
-			break;
-		}
-		kvm_release_pfn_dirty(pfn);
-		ipa += PAGE_SIZE;
-	}
-
-	return ret;
-}
-
-static int kvm_realm_map_block(struct kvm *kvm,
-						unsigned long ipa,
-						int map_level,
-						unsigned long *next_ipa)
-{
-	struct realm *realm = &kvm->arch.realm;
-	struct kvm_memory_slot *memslot;
-	struct page **pages;
-	gfn_t base_gfn, top_gfn;
-	kvm_pfn_t pfn;
-	phys_addr_t base_pa;
-	int nr_pages, nr_pinned;
-	unsigned long hva, map_size;
-	int idx, ret;
-
-	map_size = rme_rtt_level_mapsize(map_level);
-
-	base_gfn = gpa_to_gfn(ipa);
-	top_gfn = gpa_to_gfn(ipa + map_size);
-
-	memslot = gfn_to_memslot(kvm, base_gfn);
-	if (!memslot) {
-		ret = -EFAULT;
-		goto out;
-	}
-
-	if (map_level == RMM_RTT_MAX_LEVEL) {
-		pfn = gfn_to_pfn_memslot(memslot, base_gfn);
-		if (is_error_pfn(pfn)) {
-			ret = -EFAULT;
-			goto out;
-		}
-
-		ret = realm_map_protected(realm, ipa, pfn, PAGE_SIZE, NULL);
-		if (ret) {
-			kvm_release_pfn_clean(pfn);
-			goto out;
-		}
-		kvm_release_pfn_dirty(pfn);
-		*next_ipa = ipa + PAGE_SIZE;
-		goto out;
-	}
-
-	nr_pages = top_gfn - base_gfn;
-
-	pages = kvcalloc(nr_pages, sizeof(struct page *), GFP_KERNEL);
-
-	if (!pages) {
-		ret = -ENOMEM;
-		goto out;
-	}
-
-	idx = srcu_read_lock(&kvm->srcu);
-
-	/* We require the region to be contained within a single memslot */
-	if (memslot->base_gfn + memslot->npages < top_gfn) {
-		ret = -EFAULT;
-		goto out_srcu;
-	}
-
-	mmap_read_lock(current->mm);
-	hva = gfn_to_hva_memslot(memslot, base_gfn);
-
-	nr_pinned = pin_user_pages_fast(hva, nr_pages, FOLL_WRITE, pages);
-	if (nr_pinned != nr_pages) {
-		ret = -EFAULT;
-		unpin_user_pages(pages, nr_pinned);
-		goto out_mmap;
-	}
-
-	base_pa = page_to_phys(pages[0]);
-
-	if (IS_ALIGNED(base_pa, map_size) && contiguous_pages(pages, nr_pinned)) {
-		ret = realm_map_block_protected(realm, base_pa, ipa, map_level, NULL);
-	} else {
-		ret = kvm_realm_map_pages(realm, ipa, pages, nr_pinned);
-	}
-
-	if (ret) {
-		realm_mark_pages_clean(pages, nr_pinned);
-		unpin_user_pages(pages, nr_pinned);
-		goto out_mmap;
-	}
-
-	realm_mark_pages_dirty(pages, nr_pinned);
-	*next_ipa = ipa + map_size;
-out_mmap:
-	mmap_read_unlock(current->mm);
-out_srcu:
-	srcu_read_unlock(&kvm->srcu, idx);
-	kvfree(pages);
-out:
-	return ret;
-}
-
-static int kvm_enhanced_map_ram_realm(struct kvm *kvm,
-				    struct arm_rme_map_ram_args *args)
-{
-	unsigned long ram_base, ram_size, ram_end;
-	struct realm *realm = &kvm->arch.realm;
-	unsigned long ipa, next_ipa, map_level;
-	int ret;
-
-	ram_base = args->ram_base;
-	ram_size = args->ram_size;
-	ram_end = ram_base + ram_size;
-
-	if (ram_base >= ram_end)
-		return -EINVAL;
-
-	ipa = ram_base;
-
-	while (ipa < ram_end) {
-
-		map_level = find_map_level(realm, ipa, ram_end);
-
-		ret = kvm_realm_map_block(kvm, ipa, map_level, &next_ipa);
-		if (ret)
-			break;
-
-		ipa = next_ipa;
-	}
-
-	return ret;
-}
-#endif /* CONFIG_HISI_CCA_ENHANCED */
 
 static int kvm_map_ram_realm(struct kvm *kvm,
 				    struct arm_rme_map_ram_args *args)
@@ -2223,7 +1755,7 @@ int _kvm_realm_enable_cap(struct kvm *kvm, struct kvm_enable_cap *cap)
 		}
 #ifdef CONFIG_HISI_CCA_ENHANCED
 		if (kvm_realm_supports_enhanced_rmi(&kvm->arch.realm))
-			r = kvm_enhanced_map_ram_realm(kvm, &args);
+			r = realm_ccal_map_ram(kvm, &args);
 		else
 #endif
 			r = kvm_map_ram_realm(kvm, &args);
@@ -2233,7 +1765,7 @@ int _kvm_realm_enable_cap(struct kvm *kvm, struct kvm_enable_cap *cap)
 		r = kvm_activate_realm(kvm);
 		break;
 	case KVM_CAP_ARM_RME_MAP_RAM_CCAL: {
-		struct arm_rme_populate_realm args;
+		struct arm_rme_map_ram_args args;
 		void __user *argp = u64_to_user_ptr(cap->args[1]);
 
 		if (copy_from_user(&args, argp, sizeof(args))) {

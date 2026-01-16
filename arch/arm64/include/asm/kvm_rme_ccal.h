@@ -28,7 +28,7 @@ int realm_ccal_populate_region(struct kvm *kvm, phys_addr_t ipa_base,
 			u32 flags);
 
 int realm_ccal_map_ram(struct kvm *kvm,
-			struct arm_rme_populate_realm *args);
+			struct arm_rme_map_ram_args *args);
 
 void realm_ccal_destroy_data_range(struct kvm *kvm, unsigned long start,
 			unsigned long end);

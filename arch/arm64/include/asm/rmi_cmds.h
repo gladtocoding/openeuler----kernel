@@ -173,18 +173,6 @@ static inline int rmi_granule_delegate(unsigned long phys)
 	return res.a0;
 }
 
-static inline int rmi_enhanced_granule_delegate(unsigned long phys, unsigned long level)
-{
-	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_DELEGATE,
-        phys, level
-	};
-
-	arm_smccc_1_2_smc(&regs, &regs);
-
-	return regs.a0;
-}
-
 /**
  * rmi_granule_undelegate() - Undelegate a granule
  * @phys: PA of the granule
@@ -201,18 +189,6 @@ static inline int rmi_granule_undelegate(unsigned long phys)
 	arm_smccc_1_1_invoke(SMC_RMI_GRANULE_UNDELEGATE, phys, &res);
 
 	return res.a0;
-}
-
-static inline int rmi_enhanced_granule_undelegate(unsigned long phys, unsigned long level)
-{
-	struct arm_smccc_1_2_regs regs = {
-		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_UNDELEGATE,
-        phys, level
-	};
-
-	arm_smccc_1_2_smc(&regs, &regs);
-
-	return regs.a0;
 }
 
 #define GRANULE_DELEGATE_SIZE 4096
@@ -615,11 +591,11 @@ static inline int rmi_rtt_unmap_unprotected(unsigned long rd,
 }
 
 static inline int rmi_cca_hisi_granule_delegate(unsigned long start_addr,
-					  unsigned long size)
+					  unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
 		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_DELEGATE,
-		start_addr, size
+		start_addr, level
 	};
 
 	arm_smccc_1_2_smc(&regs, &regs);
@@ -628,11 +604,11 @@ static inline int rmi_cca_hisi_granule_delegate(unsigned long start_addr,
 }
 
 static inline int rmi_cca_hisi_granule_undelegate(unsigned long start_addr,
-					    unsigned long size)
+					    unsigned long level)
 {
 	struct arm_smccc_1_2_regs regs = {
 		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_UNDELEGATE,
-		start_addr, size
+		start_addr, level
 	};
 
 	arm_smccc_1_2_smc(&regs, &regs);
