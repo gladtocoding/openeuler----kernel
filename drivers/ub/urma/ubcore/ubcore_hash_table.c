@@ -11,6 +11,7 @@
 
 #include <linux/slab.h>
 #include "ubcore_log.h"
+#include "ubcore_priv.h"
 #include "ubcore_hash_table.h"
 
 int ubcore_hash_table_alloc(struct ubcore_hash_table *ht,
