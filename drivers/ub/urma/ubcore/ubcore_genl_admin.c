@@ -138,6 +138,7 @@ int ubcore_query_stats_ops(struct sk_buff *skb, struct genl_info *info)
 static int ubcore_update_ueid(struct netlink_callback *cb,
 			      enum ubcore_msg_opcode op)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_cmd_update_ueid arg;
 	struct ubcore_update_eid_ctx *ctx;
 	struct net *net = &init_net;
@@ -176,7 +177,8 @@ static int ubcore_update_ueid(struct netlink_callback *cb,
 			return (int)PTR_ERR(net);
 		}
 	} else if (op == UBCORE_MSG_ALLOC_EID) {
-		net = read_pnet(&dev->ldev.net);
+		base = dev->base;
+		net = read_pnet(&base->ldev.net);
 	}
 
 	ctx = kcalloc(1, sizeof(struct ubcore_update_eid_ctx), GFP_KERNEL);

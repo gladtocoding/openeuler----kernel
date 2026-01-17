@@ -155,6 +155,7 @@ static int send_create_resp(struct ubcore_device *dev, void *conn,
 static int ubcore_add_ex_tp_info(struct ubcore_device *dev, uint64_t tp_handle)
 {
 	struct ubcore_ex_tp_info *ex_tp_info = NULL;
+	struct ubcore_device_base *base = dev->base;
 	uint32_t hash;
 	int ret;
 
@@ -165,7 +166,7 @@ static int ubcore_add_ex_tp_info(struct ubcore_device *dev, uint64_t tp_handle)
 	kref_init(&ex_tp_info->ref_cnt);
 
 	hash = ubcore_get_ex_tp_hash(&tp_handle);
-	ret = ubcore_hash_table_find_add(&dev->ht[UBCORE_HT_EX_TP],
+	ret = ubcore_hash_table_find_add(&base->ht[UBCORE_HT_EX_TP],
 					 &ex_tp_info->hnode, hash);
 	if (ret != 0) {
 		ubcore_log_err("Failed to add ex tp info, tp_handle: %llu.\n",
@@ -180,26 +181,27 @@ struct ubcore_ex_tp_info *
 ubcore_find_remove_ex_tp_info(struct ubcore_device *dev, uint64_t tp_handle)
 {
 	struct ubcore_ex_tp_info *ex_tp_info = NULL;
+	struct ubcore_device_base *base = dev->base;
 	uint32_t hash;
 
 	hash = ubcore_get_ex_tp_hash(&tp_handle);
-	spin_lock(&dev->ht[UBCORE_HT_EX_TP].lock);
-	if (!dev->ht[UBCORE_HT_EX_TP].head) {
-		spin_unlock(&dev->ht[UBCORE_HT_EX_TP].lock);
+	spin_lock(&base->ht[UBCORE_HT_EX_TP].lock);
+	if (!base->ht[UBCORE_HT_EX_TP].head) {
+		spin_unlock(&base->ht[UBCORE_HT_EX_TP].lock);
 		return NULL;
 	}
 
-	ex_tp_info = ubcore_hash_table_lookup_nolock(&dev->ht[UBCORE_HT_EX_TP],
+	ex_tp_info = ubcore_hash_table_lookup_nolock(&base->ht[UBCORE_HT_EX_TP],
 						     hash, &tp_handle);
 	if (!ex_tp_info) {
-		spin_unlock(&dev->ht[UBCORE_HT_EX_TP].lock);
+		spin_unlock(&base->ht[UBCORE_HT_EX_TP].lock);
 		ubcore_log_warn("Failed to find ex_tp_info, tp_handle: %llu.\n",
 				tp_handle);
 		return NULL;
 	}
-	ubcore_hash_table_remove_nolock(&dev->ht[UBCORE_HT_EX_TP],
+	ubcore_hash_table_remove_nolock(&base->ht[UBCORE_HT_EX_TP],
 					&ex_tp_info->hnode);
-	spin_unlock(&dev->ht[UBCORE_HT_EX_TP].lock);
+	spin_unlock(&base->ht[UBCORE_HT_EX_TP].lock);
 
 	return ex_tp_info;
 }

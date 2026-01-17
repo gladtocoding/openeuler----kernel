@@ -94,33 +94,42 @@ void ubcore_jetty_get(void *obj)
 
 struct ubcore_jfc *ubcore_find_jfc(struct ubcore_device *dev, uint32_t jfc_id)
 {
-	if (!dev) {
+	struct ubcore_device_base *base;
+
+	if (IS_ERR_OR_NULL(dev) || IS_ERR_OR_NULL(dev->base)) {
 		ubcore_log_err("dev is NULL\n");
 		return NULL;
 	}
-	return ubcore_hash_table_lookup(&dev->ht[UBCORE_HT_JFC], jfc_id,
+	base = dev->base;
+	return ubcore_hash_table_lookup(&base->ht[UBCORE_HT_JFC], jfc_id,
 					&jfc_id);
 }
 EXPORT_SYMBOL(ubcore_find_jfc);
 
 struct ubcore_jfs *ubcore_find_jfs(struct ubcore_device *dev, uint32_t jfs_id)
 {
-	if (!dev) {
+	struct ubcore_device_base *base;
+
+	if (IS_ERR_OR_NULL(dev) || IS_ERR_OR_NULL(dev->base)) {
 		ubcore_log_err("dev is NULL\n");
 		return NULL;
 	}
-	return ubcore_hash_table_lookup(&dev->ht[UBCORE_HT_JFS], jfs_id,
+	base = dev->base;
+	return ubcore_hash_table_lookup(&base->ht[UBCORE_HT_JFS], jfs_id,
 					&jfs_id);
 }
 EXPORT_SYMBOL(ubcore_find_jfs);
 
 struct ubcore_jfr *ubcore_find_jfr(struct ubcore_device *dev, uint32_t jfr_id)
 {
-	if (!dev) {
+	struct ubcore_device_base *base;
+	
+	if (IS_ERR_OR_NULL(dev) || IS_ERR_OR_NULL(dev->base)) {
 		ubcore_log_err("dev is NULL\n");
 		return NULL;
 	}
-	return ubcore_hash_table_lookup(&dev->ht[UBCORE_HT_JFR], jfr_id,
+	base = dev->base;
+	return ubcore_hash_table_lookup(&base->ht[UBCORE_HT_JFR], jfr_id,
 					&jfr_id);
 }
 EXPORT_SYMBOL(ubcore_find_jfr);
@@ -143,10 +152,11 @@ struct ubcore_jfc *ubcore_create_jfc(struct ubcore_device *dev,
 				     ubcore_event_callback_t jfae_handler,
 				     struct ubcore_udata *udata)
 {
+	struct ubcore_device_base *base;
 	struct ubcore_jfc *jfc;
 	int ret;
 
-	if (!dev || !cfg || !dev->ops ||
+	if (!dev || !cfg || !dev->ops || !dev->base ||
 	    !dev->ops->create_jfc || !dev->ops->destroy_jfc)
 		return ERR_PTR(-EINVAL);
 
@@ -167,7 +177,8 @@ struct ubcore_jfc *ubcore_create_jfc(struct ubcore_device *dev,
 	jfc->uctx = ubcore_get_uctx(udata);
 	atomic_set(&jfc->use_cnt, 0);
 
-	ret = ubcore_hash_table_find_add(&dev->ht[UBCORE_HT_JFC], &jfc->hnode,
+	base = dev->base;
+	ret = ubcore_hash_table_find_add(&base->ht[UBCORE_HT_JFC], &jfc->hnode,
 					 jfc->id);
 	if (ret != 0) {
 		(void)dev->ops->destroy_jfc(jfc);
@@ -203,12 +214,13 @@ EXPORT_SYMBOL(ubcore_modify_jfc);
 
 int ubcore_delete_jfc(struct ubcore_jfc *jfc)
 {
+	struct ubcore_device_base *base;
 	struct ubcore_device *dev;
 	uint32_t jfc_id;
 	int ret;
 
 	if (!jfc || !jfc->ub_dev || !jfc->ub_dev->ops ||
-	    !jfc->ub_dev->ops->destroy_jfc)
+	    !jfc->ub_dev->ops->destroy_jfc || !jfc->ub_dev->base)
 		return -EINVAL;
 
 	if (atomic_read(&jfc->use_cnt)) {
@@ -219,7 +231,8 @@ int ubcore_delete_jfc(struct ubcore_jfc *jfc)
 
 	jfc_id = jfc->id;
 	dev = jfc->ub_dev;
-	ubcore_hash_table_remove(&dev->ht[UBCORE_HT_JFC], &jfc->hnode);
+	base = dev->base;
+	ubcore_hash_table_remove(&base->ht[UBCORE_HT_JFC], &jfc->hnode);
 	ret = dev->ops->destroy_jfc(jfc);
 	if (ret != 0)
 		ubcore_log_err("UBEP failed to destroy jfc, jfc_id:%u.\n",
@@ -231,6 +244,7 @@ EXPORT_SYMBOL(ubcore_delete_jfc);
 int ubcore_delete_jfc_batch(struct ubcore_jfc **jfc_arr, int jfc_num,
 			    int *bad_jfc_index)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_device *dev = NULL;
 	struct ubcore_jfc *jfc = NULL;
 	uint32_t jfc_id;
@@ -244,7 +258,7 @@ int ubcore_delete_jfc_batch(struct ubcore_jfc **jfc_arr, int jfc_num,
 
 	for (i = 0; i < jfc_num; ++i) {
 		jfc = jfc_arr[i];
-		if (!jfc || !jfc->ub_dev ||
+		if (!jfc || !jfc->ub_dev || !jfc->ub_dev->base ||
 		    !jfc->ub_dev->ops ||
 		    !jfc->ub_dev->ops->destroy_jfc_batch) {
 			*bad_jfc_index = 0;
@@ -266,7 +280,8 @@ int ubcore_delete_jfc_batch(struct ubcore_jfc **jfc_arr, int jfc_num,
 		jfc = jfc_arr[i];
 		jfc_id = jfc->id;
 		dev = jfc->ub_dev;
-		ubcore_hash_table_remove(&dev->ht[UBCORE_HT_JFC], &jfc->hnode);
+		base = dev->base;
+		ubcore_hash_table_remove(&base->ht[UBCORE_HT_JFC], &jfc->hnode);
 	}
 
 	ret = dev->ops->destroy_jfc_batch(jfc_arr, jfc_num, bad_jfc_index);
@@ -339,12 +354,14 @@ struct ubcore_jfs *ubcore_create_jfs(struct ubcore_device *dev,
 				     ubcore_event_callback_t jfae_handler,
 				     struct ubcore_udata *udata)
 {
+	struct ubcore_device_base *base;
 	struct ubcore_jfs *jfs;
 	int ret;
 
 	if (!dev || !dev->ops || !dev->ops->create_jfs ||
 	    !dev->ops->destroy_jfs || !cfg || !cfg->jfc ||
-	    !ubcore_eid_valid(dev, cfg->eid_index, udata))
+	    !ubcore_eid_valid(dev, cfg->eid_index, udata) ||
+		!dev->base)
 		return ERR_PTR(-EINVAL);
 
 	if (((uint16_t)cfg->trans_mode & dev->attr.dev_cap.trans_mode) == 0) {
@@ -374,7 +391,8 @@ struct ubcore_jfs *ubcore_create_jfs(struct ubcore_device *dev,
 	kref_init(&jfs->ref_cnt);
 	init_completion(&jfs->comp);
 
-	ret = ubcore_hash_table_find_add(&dev->ht[UBCORE_HT_JFS], &jfs->hnode,
+	base = dev->base;
+	ret = ubcore_hash_table_find_add(&base->ht[UBCORE_HT_JFS], &jfs->hnode,
 					 jfs->jfs_id.id);
 	if (ret != 0) {
 		ubcore_destroy_tptable(&jfs->tptable);
@@ -434,20 +452,22 @@ EXPORT_SYMBOL(ubcore_query_jfs);
 
 int ubcore_delete_jfs(struct ubcore_jfs *jfs)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_device *dev;
 	struct ubcore_jfc *jfc;
 	uint32_t jfs_id;
 	int ret;
 
 	if (!jfs || !jfs->ub_dev || !jfs->ub_dev->ops ||
-	    !jfs->ub_dev->ops->destroy_jfs)
+	    !jfs->ub_dev->ops->destroy_jfs || !jfs->ub_dev->base)
 		return -EINVAL;
 
 	jfc = jfs->jfs_cfg.jfc;
 	jfs_id = jfs->jfs_id.id;
 	dev = jfs->ub_dev;
+	base = dev->base;
 
-	(void)ubcore_hash_table_check_remove(&dev->ht[UBCORE_HT_JFS],
+	(void)ubcore_hash_table_check_remove(&base->ht[UBCORE_HT_JFS],
 					     &jfs->hnode);
 	ubcore_destroy_tptable(&jfs->tptable);
 
@@ -470,6 +490,7 @@ EXPORT_SYMBOL(ubcore_delete_jfs);
 int ubcore_delete_jfs_batch(struct ubcore_jfs **jfs_arr, int jfs_num,
 			    int *bad_jfs_index)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_device *dev = NULL;
 	struct ubcore_jfc **jfc = NULL;
 	struct ubcore_jfs *jfs = NULL;
@@ -485,7 +506,7 @@ int ubcore_delete_jfs_batch(struct ubcore_jfs **jfs_arr, int jfs_num,
 
 	for (i = 0; i < jfs_num; ++i) {
 		jfs = jfs_arr[i];
-		if (!jfs || !jfs->ub_dev ||
+		if (!jfs || !jfs->ub_dev || !!jfs->ub_dev->base ||
 		    !jfs->ub_dev->ops ||
 		    !jfs->ub_dev->ops->destroy_jfs_batch) {
 			*bad_jfs_index = 0;
@@ -505,7 +526,8 @@ int ubcore_delete_jfs_batch(struct ubcore_jfs **jfs_arr, int jfs_num,
 		jfc[i] = jfs->jfs_cfg.jfc;
 		jfs_id = jfs->jfs_id.id;
 		dev = jfs->ub_dev;
-		(void)ubcore_hash_table_check_remove(&dev->ht[UBCORE_HT_JFS],
+		base = dev->base;
+		(void)ubcore_hash_table_check_remove(&base->ht[UBCORE_HT_JFS],
 						     &jfs->hnode);
 		ubcore_destroy_tptable(&jfs->tptable);
 
@@ -594,12 +616,14 @@ struct ubcore_jfr *ubcore_create_jfr(struct ubcore_device *dev,
 				     ubcore_event_callback_t jfae_handler,
 				     struct ubcore_udata *udata)
 {
+	struct ubcore_device_base *base;
 	struct ubcore_jfr *jfr;
 	int ret;
 
 	if (!dev || !dev->ops || !dev->ops->create_jfr ||
 	    !dev->ops->destroy_jfr || !cfg || !cfg->jfc ||
-	    !ubcore_eid_valid(dev, cfg->eid_index, udata))
+	    !ubcore_eid_valid(dev, cfg->eid_index, udata) ||
+		!dev->base)
 		return ERR_PTR(-EINVAL);
 
 	if (ubcore_check_jfr_cfg(cfg) != 0)
@@ -624,7 +648,8 @@ struct ubcore_jfr *ubcore_create_jfr(struct ubcore_device *dev,
 	kref_init(&jfr->ref_cnt);
 	init_completion(&jfr->comp);
 
-	ret = ubcore_hash_table_find_add(&dev->ht[UBCORE_HT_JFR], &jfr->hnode,
+	base = dev->base;
+	ret = ubcore_hash_table_find_add(&base->ht[UBCORE_HT_JFR], &jfr->hnode,
 					 jfr->jfr_id.id);
 	if (ret != 0) {
 		ubcore_destroy_tptable(&jfr->tptable);
@@ -684,13 +709,14 @@ EXPORT_SYMBOL(ubcore_query_jfr);
 
 int ubcore_delete_jfr(struct ubcore_jfr *jfr)
 {
+	struct ubcore_device_base *base;
 	struct ubcore_device *dev;
 	struct ubcore_jfc *jfc;
 	uint32_t jfr_id;
 	int ret;
 
 	if (!jfr || !jfr->ub_dev || !jfr->ub_dev->ops ||
-	    !jfr->ub_dev->ops->destroy_jfr)
+	    !jfr->ub_dev->ops->destroy_jfr || !jfr->ub_dev->base)
 		return -EINVAL;
 
 	if (atomic_read(&jfr->use_cnt)) {
@@ -701,8 +727,9 @@ int ubcore_delete_jfr(struct ubcore_jfr *jfr)
 	jfc = jfr->jfr_cfg.jfc;
 	jfr_id = jfr->jfr_id.id;
 	dev = jfr->ub_dev;
+	base = dev->base;
 
-	(void)ubcore_hash_table_check_remove(&dev->ht[UBCORE_HT_JFR],
+	(void)ubcore_hash_table_check_remove(&base->ht[UBCORE_HT_JFR],
 					     &jfr->hnode);
 	ubcore_destroy_tptable(&jfr->tptable);
 
@@ -726,6 +753,7 @@ EXPORT_SYMBOL(ubcore_delete_jfr);
 int ubcore_delete_jfr_batch(struct ubcore_jfr **jfr_arr, int jfr_num,
 			    int *bad_jfr_index)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_device *dev = NULL;
 	struct ubcore_jfc **jfc = NULL;
 	struct ubcore_jfr *jfr = NULL;
@@ -748,7 +776,7 @@ int ubcore_delete_jfr_batch(struct ubcore_jfr **jfr_arr, int jfr_num,
 	for (i = 0; i < jfr_num; ++i) {
 		jfr = jfr_arr[i];
 		jfc[i] = jfr->jfr_cfg.jfc;
-		if (!jfr || !jfr->ub_dev ||
+		if (!jfr || !jfr->ub_dev || !jfr->ub_dev->base ||
 		    !jfr->ub_dev->ops ||
 		    !jfr->ub_dev->ops->destroy_jfr_batch) {
 			*bad_jfr_index = 0;
@@ -770,7 +798,8 @@ int ubcore_delete_jfr_batch(struct ubcore_jfr **jfr_arr, int jfr_num,
 		jfr = jfr_arr[i];
 		jfr_id = jfr->jfr_id.id;
 		dev = jfr->ub_dev;
-		(void)ubcore_hash_table_check_remove(&dev->ht[UBCORE_HT_JFR],
+		base = dev->base;
+		(void)ubcore_hash_table_check_remove(&base->ht[UBCORE_HT_JFR],
 						     &jfr->hnode);
 		ubcore_destroy_tptable(&jfr->tptable);
 
@@ -1183,12 +1212,14 @@ struct ubcore_jetty *ubcore_create_jetty(struct ubcore_device *dev,
 					 ubcore_event_callback_t jfae_handler,
 					 struct ubcore_udata *udata)
 {
+	struct ubcore_device_base *base;
 	struct ubcore_jetty *jetty;
 	int ret;
 
 	if (!dev || !cfg || !dev->ops ||
 	    !dev->ops->create_jetty || !dev->ops->destroy_jetty ||
-	    !ubcore_eid_valid(dev, cfg->eid_index, udata))
+	    !ubcore_eid_valid(dev, cfg->eid_index, udata) ||
+		!dev->base)
 		return ERR_PTR(-EINVAL);
 
 	if (ubcore_jetty_pre_check(dev, cfg) != 0)
@@ -1234,7 +1265,8 @@ struct ubcore_jetty *ubcore_create_jetty(struct ubcore_device *dev,
 	kref_init(&jetty->ref_cnt);
 	init_completion(&jetty->comp);
 
-	ret = ubcore_hash_table_find_add(&dev->ht[UBCORE_HT_JETTY],
+	base = dev->base;
+	ret = ubcore_hash_table_find_add(&base->ht[UBCORE_HT_JETTY],
 					 &jetty->hnode, jetty->jetty_id.id);
 	if (ret != 0) {
 		ubcore_log_err("Failed to add jetty.\n");
@@ -1307,7 +1339,7 @@ EXPORT_SYMBOL(ubcore_query_jetty);
 
 static int ubcore_check_jetty_attr(struct ubcore_jetty *jetty)
 {
-	if (!jetty || !jetty->ub_dev ||
+	if (!jetty || !jetty->ub_dev || !jetty->ub_dev->base ||
 	    !jetty->ub_dev->ops ||
 	    !jetty->ub_dev->ops->destroy_jetty)
 		return -EINVAL;
@@ -1326,6 +1358,7 @@ static int ubcore_check_jetty_attr(struct ubcore_jetty *jetty)
 
 int ubcore_delete_jetty(struct ubcore_jetty *jetty)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_jetty_group *jetty_grp;
 	struct ubcore_jfc *send_jfc;
 	struct ubcore_jfc *recv_jfc;
@@ -1343,8 +1376,8 @@ int ubcore_delete_jetty(struct ubcore_jetty *jetty)
 	jfr = jetty->jetty_cfg.jfr;
 	jetty_id = jetty->jetty_id.id;
 	dev = jetty->ub_dev;
-
-	(void)ubcore_hash_table_check_remove(&dev->ht[UBCORE_HT_JETTY],
+	base = dev->base;
+	(void)ubcore_hash_table_check_remove(&base->ht[UBCORE_HT_JETTY],
 					     &jetty->hnode);
 	ubcore_destroy_tptable(&jetty->tptable);
 
@@ -1390,6 +1423,7 @@ EXPORT_SYMBOL(ubcore_delete_jetty);
 int ubcore_delete_jetty_batch(struct ubcore_jetty **jetty_arr, int jetty_num,
 			      int *bad_jetty_index)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_jetty_group *jetty_grp;
 	struct ubcore_jfc **send_jfc = NULL;
 	struct ubcore_jfc **recv_jfc = NULL;
@@ -1440,8 +1474,8 @@ int ubcore_delete_jetty_batch(struct ubcore_jetty **jetty_arr, int jetty_num,
 		jfr[i] = jetty->jetty_cfg.jfr;
 		jetty_id = jetty->jetty_id.id;
 		dev = jetty->ub_dev;
-
-		(void)ubcore_hash_table_check_remove(&dev->ht[UBCORE_HT_JETTY],
+		base = dev->base;
+		(void)ubcore_hash_table_check_remove(&base->ht[UBCORE_HT_JETTY],
 						     &jetty->hnode);
 		ubcore_destroy_tptable(&jetty->tptable);
 
@@ -2047,12 +2081,15 @@ EXPORT_SYMBOL(ubcore_unbind_jetty);
 struct ubcore_jetty *ubcore_find_jetty(struct ubcore_device *dev,
 				       uint32_t jetty_id)
 {
-	if (!dev) {
+	struct ubcore_device_base *base;
+	
+	if (!dev || !dev->base) {
 		ubcore_log_err("invalid parameter.\n");
 		return NULL;
 	}
 
-	return ubcore_hash_table_lookup(&dev->ht[UBCORE_HT_JETTY], jetty_id,
+	base = dev->base;
+	return ubcore_hash_table_lookup(&base->ht[UBCORE_HT_JETTY], jetty_id,
 					&jetty_id);
 }
 EXPORT_SYMBOL(ubcore_find_jetty);

@@ -965,14 +965,16 @@ static struct ubcore_hash_table *
 ubcore_get_vtpn_ht(struct ubcore_device *dev,
 		   enum ubcore_transport_mode trans_mode)
 {
+	struct ubcore_device_base *base = dev->base;
+	
 	if (trans_mode == UBCORE_TP_RM)
-		return &dev->ht[UBCORE_HT_RM_VTPN];
+		return &base->ht[UBCORE_HT_RM_VTPN];
 
 	if (trans_mode == UBCORE_TP_RC)
-		return &dev->ht[UBCORE_HT_RC_VTPN];
+		return &base->ht[UBCORE_HT_RC_VTPN];
 
 	if (trans_mode == UBCORE_TP_UM)
-		return &dev->ht[UBCORE_HT_UM_VTPN];
+		return &base->ht[UBCORE_HT_UM_VTPN];
 
 	return NULL;
 }
@@ -1153,7 +1155,8 @@ struct ubcore_vtpn *
 ubcore_find_get_vtpn_ctrlplane(struct ubcore_device *dev,
 			       struct ubcore_active_tp_cfg *active_tp_cfg)
 {
-	struct ubcore_hash_table *ht = &dev->ht[UBCORE_HT_CP_VTPN];
+	struct ubcore_device_base *base = dev->base;
+	struct ubcore_hash_table *ht = &base->ht[UBCORE_HT_CP_VTPN];
 	uint32_t hash;
 
 	hash = ubcore_get_vtpn_hash(ht, &active_tp_cfg->tp_handle.value);
@@ -1165,7 +1168,8 @@ static int ubcore_find_add_vtpn_ctrlplane(struct ubcore_device *dev,
 					  struct ubcore_vtpn *new_vtpn,
 					  struct ubcore_vtpn **exist_vtpn)
 {
-	struct ubcore_hash_table *ht = &dev->ht[UBCORE_HT_CP_VTPN];
+	struct ubcore_device_base *base = dev->base;
+	struct ubcore_hash_table *ht = &base->ht[UBCORE_HT_CP_VTPN];
 	uint32_t hash;
 
 	hash = ubcore_get_vtpn_hash(ht, &new_vtpn->tp_handle);
@@ -1185,7 +1189,8 @@ static int ubcore_find_add_vtpn_ctrlplane(struct ubcore_device *dev,
 static void ubcore_hash_table_rmv_vtpn_ctrlplane(struct ubcore_device *dev,
 						 struct ubcore_vtpn *vtpn)
 {
-	struct ubcore_hash_table *ht = &dev->ht[UBCORE_HT_CP_VTPN];
+	struct ubcore_device_base *base = dev->base;
+	struct ubcore_hash_table *ht = &base->ht[UBCORE_HT_CP_VTPN];
 
 	ubcore_hash_table_remove(ht, &vtpn->hnode);
 }
@@ -1612,20 +1617,21 @@ static int ubcore_find_add_vtp(struct ubcore_device *dev,
 			       enum ubcore_transport_mode mode,
 			       struct ubcore_vtp *vtp)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_hash_table *ht = NULL;
 	uint32_t hash;
 
 	switch (mode) {
 	case UBCORE_TP_RM:
-		ht = &dev->ht[UBCORE_HT_RM_VTP];
+		ht = &base->ht[UBCORE_HT_RM_VTP];
 		hash = ubcore_get_vtp_hash(&vtp->cfg.local_eid);
 		break;
 	case UBCORE_TP_RC:
-		ht = &dev->ht[UBCORE_HT_RC_VTP];
+		ht = &base->ht[UBCORE_HT_RC_VTP];
 		hash = ubcore_get_rc_vtp_hash(&vtp->cfg.peer_eid);
 		break;
 	case UBCORE_TP_UM:
-		ht = &dev->ht[UBCORE_HT_UM_VTP];
+		ht = &base->ht[UBCORE_HT_UM_VTP];
 		hash = ubcore_get_vtp_hash(&vtp->cfg.local_eid);
 		break;
 	default:
@@ -1699,21 +1705,22 @@ static void ubcore_remove_vtp(struct ubcore_device *dev,
 			      enum ubcore_transport_mode mode,
 			      struct ubcore_vtp *vtp)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_hash_table *ht = NULL;
 	struct ubcore_vtp *find_vtp = NULL;
 	uint32_t hash;
 
 	switch (mode) {
 	case UBCORE_TP_RM:
-		ht = &dev->ht[UBCORE_HT_RM_VTP];
+		ht = &base->ht[UBCORE_HT_RM_VTP];
 		hash = ubcore_get_vtp_hash(&vtp->cfg.local_eid);
 		break;
 	case UBCORE_TP_RC:
-		ht = &dev->ht[UBCORE_HT_RC_VTP];
+		ht = &base->ht[UBCORE_HT_RC_VTP];
 		hash = ubcore_get_rc_vtp_hash(&vtp->cfg.peer_eid);
 		break;
 	case UBCORE_TP_UM:
-		ht = &dev->ht[UBCORE_HT_UM_VTP];
+		ht = &base->ht[UBCORE_HT_UM_VTP];
 		hash = ubcore_get_vtp_hash(&vtp->cfg.local_eid);
 		break;
 	default:
@@ -1809,22 +1816,23 @@ struct ubcore_vtp *ubcore_find_vtp(struct ubcore_device *dev,
 				   union ubcore_eid *local_eid,
 				   union ubcore_eid *peer_eid)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_vtp *vtp_entry;
 
 	switch (mode) {
 	case UBCORE_TP_RM:
 		vtp_entry = ubcore_hash_table_lookup(
-			&dev->ht[UBCORE_HT_RM_VTP],
+			&base->ht[UBCORE_HT_RM_VTP],
 			ubcore_get_vtp_hash(local_eid), local_eid);
 		break;
 	case UBCORE_TP_RC:
 		vtp_entry = ubcore_hash_table_lookup(
-			&dev->ht[UBCORE_HT_RC_VTP],
+			&base->ht[UBCORE_HT_RC_VTP],
 			ubcore_get_rc_vtp_hash(peer_eid), peer_eid);
 		break;
 	case UBCORE_TP_UM:
 		vtp_entry = ubcore_hash_table_lookup(
-			&dev->ht[UBCORE_HT_UM_VTP],
+			&base->ht[UBCORE_HT_UM_VTP],
 			ubcore_get_vtp_hash(local_eid), local_eid);
 		break;
 	default:
@@ -1839,22 +1847,23 @@ struct ubcore_vtp *ubcore_find_get_vtp(struct ubcore_device *dev,
 				       union ubcore_eid *local_eid,
 				       union ubcore_eid *peer_eid)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_vtp *vtp_entry;
 
 	switch (mode) {
 	case UBCORE_TP_RM:
 		vtp_entry = ubcore_hash_table_lookup_get(
-			&dev->ht[UBCORE_HT_RM_VTP],
+			&base->ht[UBCORE_HT_RM_VTP],
 			ubcore_get_vtp_hash(local_eid), local_eid);
 		break;
 	case UBCORE_TP_RC:
 		vtp_entry = ubcore_hash_table_lookup_get(
-			&dev->ht[UBCORE_HT_RC_VTP],
+			&base->ht[UBCORE_HT_RC_VTP],
 			ubcore_get_rc_vtp_hash(peer_eid), peer_eid);
 		break;
 	case UBCORE_TP_UM:
 		vtp_entry = ubcore_hash_table_lookup_get(
-			&dev->ht[UBCORE_HT_UM_VTP],
+			&base->ht[UBCORE_HT_UM_VTP],
 			ubcore_get_vtp_hash(local_eid), local_eid);
 		break;
 	default:

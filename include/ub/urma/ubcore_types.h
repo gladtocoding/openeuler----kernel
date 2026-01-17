@@ -95,13 +95,6 @@ enum ubcore_resource_type {
 	UBCORE_RESOURCE_HCA_MAX
 };
 
-enum ubcore_ldev_attr_group {
-	UBCORE_ATTR_GROUP_DEV_DEFAULT = 0,
-	UBCORE_ATTR_GROUP_EIDS = 1,
-	UBCORE_ATTR_GROUP_NULL = 2,
-	UBCORE_ATTR_GROUP_MAX = 3
-};
-
 /* If UBCORE_ACCESS_LOCAL_ONLY is set, local access will have all the permissions of
  * READ, WRITE, and ATOMIC but external access is denied.
  * If UBCORE_ACCESS_LOCAL_ONLY is not set, in addition to having all permissions for local access,
@@ -114,12 +107,6 @@ enum ubcore_ldev_attr_group {
 #define UBCORE_ACCESS_ATOMIC (0x1 << 3)
 
 #define UBCORE_SEG_TOKEN_ID_INVALID UINT_MAX
-
-struct ubcore_cg_device {
-#ifdef CONFIG_CGROUP_RDMA
-	struct rdmacg_device dev;
-#endif
-};
 
 struct ubcore_cg_object {
 #ifdef CONFIG_CGROUP_RDMA
@@ -2870,32 +2857,6 @@ struct ubcore_bitmap {
 	spinlock_t lock;
 };
 
-enum ubcore_hash_table_type {
-	UBCORE_HT_JFS = 0, /* jfs hash table */
-	UBCORE_HT_JFR, /* jfr hash table */
-	UBCORE_HT_JFC, /* jfc hash table */
-	UBCORE_HT_JETTY, /* jetty hash table */
-	UBCORE_HT_TP, /* tp table */
-	UBCORE_HT_TPG, /* tpg table */
-	UBCORE_HT_RM_VTP, /* rm vtp table */
-	UBCORE_HT_RC_VTP, /* rc vtp table */
-	UBCORE_HT_UM_VTP, /* um vtp table */
-	UBCORE_HT_RM_VTPN, /* rm vtpn table */
-	UBCORE_HT_RC_VTPN, /* rc vtpn table */
-	UBCORE_HT_UM_VTPN, /* um vtpn table */
-	UBCORE_HT_CP_VTPN, /* vtpn table for control plane */
-	UBCORE_HT_UTP, /* utp table */
-	UBCORE_HT_VTPN, /* vtpn table */
-	UBCORE_HT_CTP, /* ctp table */
-	UBCORE_HT_EX_TP, /* exchange tp info for control plane */
-	UBCORE_HT_RM_CTP_ID, /* key: seid + deid + tag */
-	UBCORE_HT_RC_CTP_ID, /* seid + deid + sjettyid + djettyid + tag */
-	UBCORE_HT_RM_TP_ID, /* key: seid + deid + tag */
-	UBCORE_HT_RC_TP_ID, /* seid + deid + sjettyid + djettyid + tag */
-	UBCORE_HT_UTP_ID, /* key: seid + deid + tag */
-	UBCORE_HT_NUM
-};
-
 struct ubcore_eid_entry {
 	union ubcore_eid eid;
 	uint32_t eid_index;
@@ -2945,21 +2906,6 @@ struct ubcore_eid_attr {
 	struct device_attribute attr;
 };
 
-struct ubcore_logic_device {
-	struct device *dev;
-	struct ubcore_port_kobj port[UBCORE_MAX_PORT_CNT];
-	struct list_head node; /* add to ldev list */
-	possible_net_t net;
-	struct ubcore_device *ub_dev;
-	const struct attribute_group *dev_group[UBCORE_ATTR_GROUP_MAX];
-};
-
-struct ubcore_vtp_bitmap {
-	struct mutex lock;
-	uint32_t max_vtp_cnt;
-	uint64_t *bitmap;
-};
-
 struct ubcore_device {
 	struct list_head list_node; /* add to device list */
 
@@ -2978,35 +2924,14 @@ struct ubcore_device {
 
 	struct ubcore_device_cfg cfg;
 
-	/* port management */
-	struct list_head port_list;
-
-	/* For ubcore client */
-	struct rw_semaphore client_ctx_rwsem;
-	struct list_head client_ctx_list;
-	struct list_head event_handler_list;
-	struct rw_semaphore event_handler_rwsem;
-	struct ubcore_hash_table ht[UBCORE_HT_NUM]; /* to be replaced with uobj */
-
 	/* protect from unregister device */
-	atomic_t use_cnt;
-	struct completion comp;
+	atomic_t ref_cnt;
+
 	bool dynamic_eid; /* Assign eid dynamically with netdev notifier */
 	struct ubcore_eid_table eid_table;
-	struct ubcore_cg_device cg_device;
+
 	struct ubcore_sip_table sip_table;
-
-	/* logic device list and mutex */
-	struct ubcore_logic_device ldev;
-	struct mutex ldev_mutex;
-	struct list_head ldev_list;
-
-	/* ue_idx to uvs_instance mapping */
-	void **ue2uvs_table;
-	struct rw_semaphore ue2uvs_rwsem;
-
-	/* for vtp audit */
-	struct ubcore_vtp_bitmap vtp_bitmap;
+	void *base;
 };
 
 struct ubcore_client {

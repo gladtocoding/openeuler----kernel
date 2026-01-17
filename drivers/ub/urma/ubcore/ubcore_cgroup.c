@@ -12,36 +12,47 @@
 #include <ub/urma/ubcore_types.h>
 #include <ub/urma/ubcore_uapi.h>
 #include "ubcore_log.h"
+#include "ubcore_priv.h"
 
 #ifdef CONFIG_CGROUP_RDMA
 static inline bool ubcore_is_use_cg(struct ubcore_device *dev)
 {
+	struct ubcore_device_base *base = IS_ERR_OR_NULL(dev) ?
+		NULL : dev->base;
+
 	return (dev != NULL && dev->transport_type == UBCORE_TRANSPORT_UB &&
-		dev->cg_device.dev.name != NULL);
+		!IS_ERR_OR_NULL(base) && base->cg_device.dev.name != NULL);
 }
 
 void ubcore_cgroup_reg_dev(struct ubcore_device *dev)
 {
-	if (!dev || strnlen(dev->dev_name, UBCORE_MAX_DEV_NAME) >=
-				   UBCORE_MAX_DEV_NAME) {
+	struct ubcore_device_base *base;
+	
+	if (!dev || IS_ERR_OR_NULL(dev->base) ||
+		strnlen(dev->dev_name, UBCORE_MAX_DEV_NAME) >=
+			UBCORE_MAX_DEV_NAME) {
 		ubcore_log_err("Invalid parameter");
 		return;
 	}
 
-	dev->cg_device.dev.name = dev->dev_name;
+	base = dev->base;
+	base->cg_device.dev.name = dev->dev_name;
 	if (!ubcore_is_use_cg(dev))
 		return;
 
-	(void)rdmacg_register_device(&dev->cg_device.dev);
+	(void)rdmacg_register_device(&base->cg_device.dev);
 }
 EXPORT_SYMBOL(ubcore_cgroup_reg_dev);
 
 void ubcore_cgroup_unreg_dev(struct ubcore_device *dev)
 {
+	struct ubcore_device_base *base;
+	
 	if (!ubcore_is_use_cg(dev))
 		return;
 
-	rdmacg_unregister_device(&dev->cg_device.dev);
+	base = dev->base;
+	rdmacg_unregister_device(&base->cg_device.dev);
 }
 EXPORT_SYMBOL(ubcore_cgroup_unreg_dev);
 
@@ -67,6 +78,7 @@ int ubcore_cgroup_try_charge(struct ubcore_cg_object *cg_obj,
 			     enum ubcore_resource_type type)
 {
 	enum rdmacg_resource_type rdma_cg_type;
+	struct ubcore_device_base *base;
 
 	if (!cg_obj || !cg_obj->cg)
 		return 0;
@@ -78,7 +90,8 @@ int ubcore_cgroup_try_charge(struct ubcore_cg_object *cg_obj,
 	if (rdma_cg_type == RDMACG_RESOURCE_MAX)
 		return -EINVAL;
 
-	return rdmacg_try_charge(&cg_obj->cg, &dev->cg_device.dev,
+	base = dev->base;
+	return rdmacg_try_charge(&cg_obj->cg, &base->cg_device.dev,
 				 rdma_cg_type);
 }
 EXPORT_SYMBOL(ubcore_cgroup_try_charge);
@@ -88,6 +101,7 @@ void ubcore_cgroup_uncharge(struct ubcore_cg_object *cg_obj,
 			    enum ubcore_resource_type type)
 {
 	enum rdmacg_resource_type rdma_cg_type;
+	struct ubcore_device_base *base;
 
 	if (!cg_obj || !cg_obj->cg)
 		return;
@@ -99,7 +113,8 @@ void ubcore_cgroup_uncharge(struct ubcore_cg_object *cg_obj,
 	if (rdma_cg_type == RDMACG_RESOURCE_MAX)
 		return;
 
-	rdmacg_uncharge(cg_obj->cg, &dev->cg_device.dev, rdma_cg_type);
+	base = dev->base;
+	rdmacg_uncharge(cg_obj->cg, &base->cg_device.dev, rdma_cg_type);
 }
 EXPORT_SYMBOL(ubcore_cgroup_uncharge);
 

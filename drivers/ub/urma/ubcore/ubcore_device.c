@@ -30,6 +30,7 @@
 #include "ubcore_topo_info.h"
 #include "net/ubcore_session.h"
 #include "net/ubcore_cm.h"
+#include "ubcore_priv.h"
 
 #define UBCORE_MAX_MUE_NUM 16
 #define UBCORE_DEVICE_NAME "ubcore"
@@ -198,19 +199,22 @@ struct ubcore_event_work {
 void ubcore_set_client_ctx_data(struct ubcore_device *dev,
 				struct ubcore_client *client, void *data)
 {
+	struct ubcore_device_base *base;
 	struct ubcore_client_ctx *ctx;
 
 	if (dev == NULL || client == NULL || client->client_name == NULL ||
 	    strnlen(dev->dev_name, UBCORE_MAX_DEV_NAME) >=
 		    UBCORE_MAX_DEV_NAME ||
 	    strnlen(client->client_name, UBCORE_MAX_DEV_NAME) >=
-		    UBCORE_MAX_DEV_NAME) {
+		    UBCORE_MAX_DEV_NAME ||
+		dev->base == NULL) {
 		ubcore_log_err("dev or client is null");
 		return;
 	}
+	base = dev->base;
 
-	down_read(&dev->client_ctx_rwsem);
-	list_for_each_entry(ctx, &dev->client_ctx_list, list_node) {
+	down_read(&base->client_ctx_rwsem);
+	list_for_each_entry(ctx, &base->client_ctx_list, list_node) {
 		if (ctx->client == client) {
 			ctx->data = data;
 			goto out;
@@ -221,7 +225,7 @@ void ubcore_set_client_ctx_data(struct ubcore_device *dev,
 		dev->dev_name, client->client_name);
 
 out:
-	up_read(&dev->client_ctx_rwsem);
+	up_read(&base->client_ctx_rwsem);
 }
 EXPORT_SYMBOL(ubcore_set_client_ctx_data);
 
@@ -231,20 +235,22 @@ ubcore_lookup_client_context(struct ubcore_device *dev,
 {
 	struct ubcore_client_ctx *found_ctx = NULL;
 	struct ubcore_client_ctx *ctx, *tmp;
+	struct ubcore_device_base *base;
 
-	if (dev == NULL || client == NULL) {
+	if (dev == NULL || client == NULL || dev->base == NULL) {
 		ubcore_log_err("dev is null");
 		return NULL;
 	}
 
-	down_read(&dev->client_ctx_rwsem);
-	list_for_each_entry_safe(ctx, tmp, &dev->client_ctx_list, list_node) {
+	base = dev->base;
+	down_read(&base->client_ctx_rwsem);
+	list_for_each_entry_safe(ctx, tmp, &base->client_ctx_list, list_node) {
 		if (ctx->client == client) {
 			found_ctx = ctx;
 			break;
 		}
 	}
-	up_read(&dev->client_ctx_rwsem);
+	up_read(&base->client_ctx_rwsem);
 	return found_ctx;
 }
 
@@ -277,6 +283,7 @@ EXPORT_SYMBOL(ubcore_get_client_ctx_data);
 static int create_client_ctx(struct ubcore_device *dev,
 			     struct ubcore_client *client)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_client_ctx *ctx;
 
 	ctx = kmalloc(sizeof(struct ubcore_client_ctx), GFP_KERNEL);
@@ -286,29 +293,32 @@ static int create_client_ctx(struct ubcore_device *dev,
 	ctx->data = NULL;
 	ctx->client = client;
 
-	down_write(&dev->client_ctx_rwsem);
-	list_add(&ctx->list_node, &dev->client_ctx_list);
-	downgrade_write(&dev->client_ctx_rwsem);
+	down_write(&base->client_ctx_rwsem);
+	list_add(&ctx->list_node, &base->client_ctx_list);
+	downgrade_write(&base->client_ctx_rwsem);
 	if (client->add && client->add(dev) != 0) {
 		list_del(&ctx->list_node);
 		kfree(ctx);
-		up_read(&dev->client_ctx_rwsem);
+		up_read(&base->client_ctx_rwsem);
 		return -EPERM;
 	}
-	up_read(&dev->client_ctx_rwsem);
+	up_read(&base->client_ctx_rwsem);
 	return 0;
 }
 
 static void destroy_client_ctx(struct ubcore_device *dev,
 			       struct ubcore_client_ctx *ctx)
 {
-	if (dev == NULL || ctx == NULL)
+	struct ubcore_device_base *base;
+	
+	if (dev == NULL || ctx == NULL || dev->base == NULL)
 		return;
 
-	down_write(&dev->client_ctx_rwsem);
+	base = dev->base;
+	down_write(&base->client_ctx_rwsem);
 	list_del(&ctx->list_node);
 	kfree(ctx);
-	up_write(&dev->client_ctx_rwsem);
+	up_write(&base->client_ctx_rwsem);
 }
 
 int ubcore_register_client(struct ubcore_client *new_client)
@@ -452,18 +462,21 @@ void ubcore_get_device(struct ubcore_device *dev)
 		return;
 	}
 
-	atomic_inc(&dev->use_cnt);
+	atomic_inc(&dev->ref_cnt);
 }
 
 void ubcore_put_device(struct ubcore_device *dev)
 {
-	if (IS_ERR_OR_NULL(dev)) {
+	struct ubcore_device_base *base;
+
+	if (IS_ERR_OR_NULL(dev) || IS_ERR_OR_NULL(dev->base)) {
 		ubcore_log_err("Invalid parameter\n");
 		return;
 	}
 
-	if (atomic_dec_and_test(&dev->use_cnt))
-		complete(&dev->comp);
+	base = dev->base;
+	if (atomic_dec_and_test(&dev->ref_cnt))
+		complete(&base->comp);
 }
 
 struct ubcore_device *
@@ -620,6 +633,7 @@ static void ubcore_update_hash_tables_size(const struct ubcore_device_cap *cap)
 
 static int ubcore_alloc_hash_tables(struct ubcore_device *dev)
 {
+	struct ubcore_device_base *base = dev->base;
 	uint32_t i, j;
 	int ret;
 
@@ -627,7 +641,7 @@ static int ubcore_alloc_hash_tables(struct ubcore_device *dev)
 	for (i = 0; i < ARRAY_SIZE(g_ht_params); i++) {
 		if (g_ht_params[i].size == 0)
 			continue;
-		ret = ubcore_hash_table_alloc(&dev->ht[i], &g_ht_params[i]);
+		ret = ubcore_hash_table_alloc(&base->ht[i], &g_ht_params[i]);
 		if (ret != 0) {
 			ubcore_log_err("alloc hash tables failed.\n");
 			goto free_tables;
@@ -638,16 +652,17 @@ static int ubcore_alloc_hash_tables(struct ubcore_device *dev)
 
 free_tables:
 	for (j = 0; j < i; j++)
-		ubcore_hash_table_free(&dev->ht[j]);
+		ubcore_hash_table_free(&base->ht[j]);
 	return -1;
 }
 
 static void ubcore_free_hash_tables(struct ubcore_device *dev)
 {
+	struct ubcore_device_base *base = dev->base;
 	uint32_t i;
 
 	for (i = 0; i < ARRAY_SIZE(g_ht_params); i++)
-		ubcore_hash_table_free(&dev->ht[i]);
+		ubcore_hash_table_free(&base->ht[i]);
 }
 
 static void ubcore_device_release(struct device *device)
@@ -766,7 +781,8 @@ out:
 
 static int ubcore_create_main_device(struct ubcore_device *dev)
 {
-	struct ubcore_logic_device *ldev = &dev->ldev;
+	struct ubcore_device_base *base = dev->base;
+	struct ubcore_logic_device *ldev = &base->ldev;
 	struct net *net = &init_net;
 	int ret;
 
@@ -802,7 +818,8 @@ static int ubcore_create_main_device(struct ubcore_device *dev)
 
 static void ubcore_destroy_main_device(struct ubcore_device *dev)
 {
-	struct ubcore_logic_device *ldev = &dev->ldev;
+	struct ubcore_device_base *base = dev->base;
+	struct ubcore_logic_device *ldev = &base->ldev;
 
 	ubcore_unfill_logic_device_attr(ldev, dev);
 	device_del(ldev->dev);
@@ -831,6 +848,63 @@ static int init_ubcore_mue(struct ubcore_device *dev)
 	return 0;
 }
 
+static int create_ubcore_device_base(struct ubcore_device *dev)
+{
+	struct ubcore_device_base *base = NULL;
+	int ret = 0;
+
+	if (!IS_ERR_OR_NULL(dev->base)) {
+		ubcore_log_err(
+			"Invalid parameter with base already created.\n");
+		return -EINVAL;
+	}
+	base = kzalloc(sizeof(struct ubcore_device_base), GFP_KERNEL);
+	if (IS_ERR_OR_NULL(base))
+		return -ENOMEM;
+
+	dev->base = base;
+
+	init_rwsem(&base->client_ctx_rwsem);
+	INIT_LIST_HEAD(&base->client_ctx_list);
+	INIT_LIST_HEAD(&base->port_list);
+	init_rwsem(&base->event_handler_rwsem);
+	INIT_LIST_HEAD(&base->event_handler_list);
+	init_completion(&base->comp);
+
+	ret = ubcore_alloc_hash_tables(dev);
+	if (ret != 0) {
+		ubcore_log_err(
+			"Failed to alloc hash table, ret: %d", ret);
+		goto free_base;
+	}
+
+	mutex_init(&base->ldev_mutex);
+	INIT_LIST_HEAD(&base->ldev_list);
+	return 0;
+	
+free_base:
+	kfree(base);
+	dev->base = NULL;
+	return ret;
+}
+
+static void destroy_ubcore_device_base(
+	struct ubcore_device *dev)
+{
+	struct ubcore_device_base *base = dev->base;
+
+	if (IS_ERR_OR_NULL(base)) {
+		ubcore_log_err("Invalid base.\n");
+		return;
+	}
+
+	mutex_destroy(&base->ldev_mutex);
+	ubcore_free_hash_tables(dev);
+
+	kfree(base);
+	dev->base = NULL;
+}
+
 static int init_ubcore_device(struct ubcore_device *dev)
 {
 	if (dev->ops->query_device_attr != NULL &&
@@ -843,27 +917,19 @@ static int init_ubcore_device(struct ubcore_device *dev)
 		return -1;
 
 	INIT_LIST_HEAD(&dev->list_node);
-	init_rwsem(&dev->client_ctx_rwsem);
-	INIT_LIST_HEAD(&dev->client_ctx_list);
-	INIT_LIST_HEAD(&dev->port_list);
-	init_rwsem(&dev->event_handler_rwsem);
-	INIT_LIST_HEAD(&dev->event_handler_list);
-
-	init_completion(&dev->comp);
-	atomic_set(&dev->use_cnt, 1);
 
 	if (ubcore_create_eidtable(dev) != 0) {
 		ubcore_log_err("create eidtable failed.\n");
 		goto destroy_upi;
 	}
+	atomic_set(&dev->ref_cnt, 1);
 
-	if (ubcore_alloc_hash_tables(dev) != 0) {
-		ubcore_log_err("alloc hash tables failed.\n");
+	if (create_ubcore_device_base(dev) != 0) {
+		ubcore_log_err(
+			"Failed to create device base, dev_name: %s.\n",
+			dev->dev_name);
 		goto destroy_eidtable;
 	}
-
-	mutex_init(&dev->ldev_mutex);
-	INIT_LIST_HEAD(&dev->ldev_list);
 	return 0;
 
 destroy_eidtable:
@@ -875,8 +941,7 @@ destroy_upi:
 
 static void uninit_ubcore_device(struct ubcore_device *dev)
 {
-	mutex_destroy(&dev->ldev_mutex);
-	ubcore_free_hash_tables(dev);
+	destroy_ubcore_device_base(dev);
 	ubcore_destroy_eidtable(dev);
 	uninit_ubcore_mue(dev);
 }
@@ -959,21 +1024,22 @@ static void ubcore_clients_add(struct ubcore_device *dev)
 
 static void ubcore_clients_remove(struct ubcore_device *dev)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_client_ctx *ctx, *tmp;
 
-	down_read(&dev->client_ctx_rwsem);
-	list_for_each_entry_safe(ctx, tmp, &dev->client_ctx_list, list_node) {
+	down_read(&base->client_ctx_rwsem);
+	list_for_each_entry_safe(ctx, tmp, &base->client_ctx_list, list_node) {
 		if (ctx->client && ctx->client->remove)
 			ctx->client->remove(dev, ctx->data);
 	}
-	up_read(&dev->client_ctx_rwsem);
+	up_read(&base->client_ctx_rwsem);
 
-	down_write(&dev->client_ctx_rwsem);
-	list_for_each_entry_safe(ctx, tmp, &dev->client_ctx_list, list_node) {
+	down_write(&base->client_ctx_rwsem);
+	list_for_each_entry_safe(ctx, tmp, &base->client_ctx_list, list_node) {
 		list_del(&ctx->list_node);
 		kfree(ctx);
 	}
-	up_write(&dev->client_ctx_rwsem);
+	up_write(&base->client_ctx_rwsem);
 }
 
 static int ubcore_create_logic_device(struct ubcore_logic_device *ldev,
@@ -1014,10 +1080,11 @@ static void ubcore_destroy_logic_device(struct ubcore_logic_device *ldev,
 static void ubcore_remove_one_logic_device(struct ubcore_device *dev,
 					   struct net *net)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_logic_device *ldev, *tmp;
 
-	mutex_lock(&dev->ldev_mutex);
-	list_for_each_entry_safe(ldev, tmp, &dev->ldev_list, node) {
+	mutex_lock(&base->ldev_mutex);
+	list_for_each_entry_safe(ldev, tmp, &base->ldev_list, node) {
 		if (net_eq(read_pnet(&ldev->net), net)) {
 			ubcore_destroy_logic_device(ldev, dev);
 			list_del(&ldev->node);
@@ -1025,56 +1092,58 @@ static void ubcore_remove_one_logic_device(struct ubcore_device *dev,
 			break;
 		}
 	}
-	mutex_unlock(&dev->ldev_mutex);
+	mutex_unlock(&base->ldev_mutex);
 }
 
 static void ubcore_remove_logic_devices(struct ubcore_device *dev)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_logic_device *ldev, *tmp;
 
 	if (dev->transport_type != UBCORE_TRANSPORT_UB)
 		return;
 
-	mutex_lock(&dev->ldev_mutex);
-	list_for_each_entry_safe(ldev, tmp, &dev->ldev_list, node) {
+	mutex_lock(&base->ldev_mutex);
+	list_for_each_entry_safe(ldev, tmp, &base->ldev_list, node) {
 		ubcore_destroy_logic_device(ldev, dev);
 		list_del(&ldev->node);
 		kfree(ldev);
 	}
-	mutex_unlock(&dev->ldev_mutex);
+	mutex_unlock(&base->ldev_mutex);
 }
 
 static int ubcore_add_one_logic_device(struct ubcore_device *dev,
 				       struct net *net)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_logic_device *ldev;
 	int ret;
 
-	mutex_lock(&dev->ldev_mutex);
-	list_for_each_entry(ldev, &dev->ldev_list, node) {
+	mutex_lock(&base->ldev_mutex);
+	list_for_each_entry(ldev, &base->ldev_list, node) {
 		if (net_eq(read_pnet(&ldev->net), net)) {
-			mutex_unlock(&dev->ldev_mutex);
+			mutex_unlock(&base->ldev_mutex);
 			return 0;
 		}
 	}
 
 	ldev = kzalloc(sizeof(struct ubcore_logic_device), GFP_KERNEL);
 	if (ldev == NULL) {
-		mutex_unlock(&dev->ldev_mutex);
+		mutex_unlock(&base->ldev_mutex);
 		return -ENOMEM;
 	}
 
 	ret = ubcore_create_logic_device(ldev, dev, net);
 	if (ret) {
 		kfree(ldev);
-		mutex_unlock(&dev->ldev_mutex);
+		mutex_unlock(&base->ldev_mutex);
 		ubcore_log_err("add device failed %s in net %u", dev->dev_name,
 			       net->ns.inum);
 		return ret;
 	}
 
-	list_add_tail(&ldev->node, &dev->ldev_list);
-	mutex_unlock(&dev->ldev_mutex);
+	list_add_tail(&ldev->node, &base->ldev_list);
+	mutex_unlock(&base->ldev_mutex);
 	ubcore_log_info_rl("add device %s in net %u", dev->dev_name,
 			   net->ns.inum);
 	return 0;
@@ -1082,6 +1151,7 @@ static int ubcore_add_one_logic_device(struct ubcore_device *dev,
 
 static int ubcore_copy_logic_devices(struct ubcore_device *dev)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_net *unet;
 	int ret = 0;
 
@@ -1090,7 +1160,7 @@ static int ubcore_copy_logic_devices(struct ubcore_device *dev)
 
 	down_read(&g_ubcore_net_rwsem);
 	list_for_each_entry(unet, &g_ubcore_net_list, node) {
-		if (net_eq(read_pnet(&unet->net), read_pnet(&dev->ldev.net)))
+		if (net_eq(read_pnet(&unet->net), read_pnet(&base->ldev.net)))
 			continue;
 		ret = ubcore_add_one_logic_device(dev, read_pnet(&unet->net));
 		if (ret != 0)
@@ -1235,7 +1305,10 @@ EXPORT_SYMBOL(ubcore_register_device);
 
 void ubcore_unregister_device(struct ubcore_device *dev)
 {
-	if (dev == NULL || strnlen(dev->dev_name, UBCORE_MAX_DEV_NAME) >=
+	struct ubcore_device_base *base;
+
+	if (dev == NULL || dev->base == NULL ||
+		strnlen(dev->dev_name, UBCORE_MAX_DEV_NAME) >=
 				   UBCORE_MAX_DEV_NAME) {
 		ubcore_log_warn("Invalid input dev is null ptr.\n");
 		return;
@@ -1264,10 +1337,11 @@ void ubcore_unregister_device(struct ubcore_device *dev)
 	up_read(&g_device_rwsem);
 
 	ubcore_free_dev_nl_sessions(dev);
-	/* Pair with set use_cnt = 1 when init device */
+	/* Pair with set ref_cnt = 1 when init device */
 	ubcore_put_device(dev);
-	/* Wait for use cnt == 0 */
-	wait_for_completion(&dev->comp);
+	/* Wait for ref_cnt == 0 */
+	base = dev->base;
+	wait_for_completion(&base->comp);
 	uninit_ubcore_device(
 		dev); /* Protect eid table access security based on ref cnt */
 
@@ -1279,18 +1353,21 @@ EXPORT_SYMBOL(ubcore_unregister_device);
 void ubcore_stop_requests(struct ubcore_device *dev)
 {
 	struct ubcore_client_ctx *ctx, *tmp;
+	struct ubcore_device_base *base;
 
-	if (dev == NULL || strnlen(dev->dev_name, UBCORE_MAX_DEV_NAME) >=
+	if (dev == NULL || dev->base == NULL ||
+		strnlen(dev->dev_name, UBCORE_MAX_DEV_NAME) >=
 				   UBCORE_MAX_DEV_NAME) {
 		ubcore_log_err("Invalid parameter");
 		return;
 	}
-	down_read(&dev->client_ctx_rwsem);
-	list_for_each_entry_safe(ctx, tmp, &dev->client_ctx_list, list_node) {
+	base = dev->base;
+	down_read(&base->client_ctx_rwsem);
+	list_for_each_entry_safe(ctx, tmp, &base->client_ctx_list, list_node) {
 		if (ctx->client && ctx->client->stop)
 			ctx->client->stop(dev, ctx->data);
 	}
-	up_read(&dev->client_ctx_rwsem);
+	up_read(&base->client_ctx_rwsem);
 	ubcore_log_info("ubcore device: %s stop success.\n", dev->dev_name);
 }
 EXPORT_SYMBOL(ubcore_stop_requests);
@@ -1298,14 +1375,17 @@ EXPORT_SYMBOL(ubcore_stop_requests);
 void ubcore_register_event_handler(struct ubcore_device *dev,
 				   struct ubcore_event_handler *handler)
 {
-	if (dev == NULL || handler == NULL) {
+	struct ubcore_device_base *base;
+
+	if (dev == NULL || dev->base == NULL ||handler == NULL) {
 		ubcore_log_err("Invalid argument.\n");
 		return;
 	}
 
-	down_write(&dev->event_handler_rwsem);
-	list_add_tail(&handler->node, &dev->event_handler_list);
-	up_write(&dev->event_handler_rwsem);
+	base = dev->base;
+	down_write(&base->event_handler_rwsem);
+	list_add_tail(&handler->node, &base->event_handler_list);
+	up_write(&base->event_handler_rwsem);
 }
 EXPORT_SYMBOL(ubcore_register_event_handler);
 
@@ -1313,11 +1393,12 @@ static void ubcore_dispatch_event_clients(struct ubcore_event *event)
 {
 	struct ubcore_event_handler *handler;
 	struct ubcore_device *dev = event->ub_dev;
+	struct ubcore_device_base *base = dev->base;
 
-	down_read(&dev->event_handler_rwsem);
-	list_for_each_entry(handler, &dev->event_handler_list, node)
+	down_read(&base->event_handler_rwsem);
+	list_for_each_entry(handler, &base->event_handler_list, node)
 		handler->event_callback(event, handler);
-	up_read(&dev->event_handler_rwsem);
+	up_read(&base->event_handler_rwsem);
 }
 
 static void ubcore_dispatch_event_task(struct work_struct *work)
@@ -1352,14 +1433,17 @@ int ubcore_dispatch_event(struct ubcore_event *event)
 void ubcore_unregister_event_handler(struct ubcore_device *dev,
 				     struct ubcore_event_handler *handler)
 {
-	if (dev == NULL || handler == NULL) {
+	struct ubcore_device_base *base;
+	
+	if (dev == NULL|| dev->base == NULL || handler == NULL) {
 		ubcore_log_err("Invalid argument.\n");
 		return;
 	}
 
-	down_write(&dev->event_handler_rwsem);
+	base = dev->base;
+	down_write(&base->event_handler_rwsem);
 	list_del(&handler->node);
-	up_write(&dev->event_handler_rwsem);
+	up_write(&base->event_handler_rwsem);
 }
 EXPORT_SYMBOL(ubcore_unregister_event_handler);
 
@@ -1481,6 +1565,7 @@ int ubcore_process_mue_update_eid_tbl_notify_msg(struct ubcore_device *dev,
 {
 	struct ubcore_update_eid_tbl_notify *msg_notify =
 		(struct ubcore_update_eid_tbl_notify *)resp->data;
+	struct ubcore_device_base *base = dev->base;
 	struct ubcore_event event = { 0 };
 	struct net *net = &init_net;
 	union ubcore_eid eid;
@@ -1513,7 +1598,7 @@ int ubcore_process_mue_update_eid_tbl_notify_msg(struct ubcore_device *dev,
 	}
 
 	if (msg_notify->is_alloc_eid)
-		net = read_pnet(&dev->ldev.net);
+		net = read_pnet(&base->ldev.net);
 
 	if (ubcore_update_eidtbl_by_idx(dev, &msg_notify->eid,
 					msg_notify->eid_idx,
@@ -1530,7 +1615,9 @@ free_resp:
 
 bool ubcore_dev_accessible(struct ubcore_device *dev, struct net *net)
 {
-	return (g_shared_ns || net_eq(net, read_pnet(&dev->ldev.net)));
+	struct ubcore_device_base *base = dev->base;
+
+	return (g_shared_ns || net_eq(net, read_pnet(&base->ldev.net)));
 }
 
 struct ubcore_ucontext *
@@ -1905,19 +1992,20 @@ static void ubcore_reset_eid_ns(struct ubcore_device *dev, struct net *net)
 static int ubcore_modify_dev_ns(struct ubcore_device *dev, struct net *net,
 				bool exit)
 {
+	struct ubcore_device_base *base = dev->base;
 	struct net *cur;
 	int ret;
 
-	cur = read_pnet(&dev->ldev.net);
+	cur = read_pnet(&base->ldev.net);
 	if (net_eq(net, cur))
 		return 0;
 
-	kobject_uevent(&dev->ldev.dev->kobj, KOBJ_REMOVE);
+	kobject_uevent(&base->ldev.dev->kobj, KOBJ_REMOVE);
 	ubcore_clients_remove(dev);
-	write_pnet(&dev->ldev.net, net);
-	ret = device_rename(dev->ldev.dev, dev_name(dev->ldev.dev));
+	write_pnet(&base->ldev.net, net);
+	ret = device_rename(base->ldev.dev, dev_name(base->ldev.dev));
 	if (ret) {
-		write_pnet(&dev->ldev.net, cur);
+		write_pnet(&base->ldev.net, cur);
 		ubcore_log_err("Failed to rename device in the new ns.\n");
 		goto out;
 	}
@@ -1929,13 +2017,14 @@ static int ubcore_modify_dev_ns(struct ubcore_device *dev, struct net *net,
 
 out:
 	ubcore_clients_add(dev);
-	kobject_uevent(&dev->ldev.dev->kobj, KOBJ_ADD);
+	kobject_uevent(&base->ldev.dev->kobj, KOBJ_ADD);
 	return ret;
 }
 
 int ubcore_set_dev_ns(char *device_name, uint32_t ns_fd)
 {
 	struct ubcore_device *dev = NULL, *tmp;
+	struct ubcore_device_base *base = NULL;
 	struct net *net;
 	int ret = 0;
 
@@ -1955,7 +2044,8 @@ int ubcore_set_dev_ns(char *device_name, uint32_t ns_fd)
 	/* device_name len checked by genl */
 	down_read(&g_device_rwsem);
 	list_for_each_entry(tmp, &g_device_list, list_node) {
-		if (strcmp(dev_name(tmp->ldev.dev), device_name) == 0) {
+		base = tmp->base;
+		if (strcmp(dev_name(base->ldev.dev), device_name) == 0) {
 			dev = tmp;
 			break;
 		}
@@ -2131,6 +2221,7 @@ static int ubcore_get_eid_by_idx(struct ubcore_device *dev, uint32_t eid_idx,
 int ubcore_set_dev_eid_ns(char *device_name, uint32_t eid_index, uint32_t ns_fd)
 {
 	struct ubcore_logic_device *tmp_ldev = NULL;
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_device *dev = NULL;
 	union ubcore_eid eid = { 0 };
 	bool is_ldev_exist = false;
@@ -2138,7 +2229,7 @@ int ubcore_set_dev_eid_ns(char *device_name, uint32_t eid_index, uint32_t ns_fd)
 	int ret = 0;
 
 	dev = ubcore_find_device_with_name(device_name);
-	if (dev == NULL) {
+	if (dev == NULL ||  dev->base == NULL) {
 		ubcore_log_err("find dev_name: %s failed.\n", device_name);
 		return -EPERM;
 	}
@@ -2150,14 +2241,15 @@ int ubcore_set_dev_eid_ns(char *device_name, uint32_t eid_index, uint32_t ns_fd)
 		return PTR_ERR(net);
 	}
 
-	mutex_lock(&dev->ldev_mutex);
-	list_for_each_entry(tmp_ldev, &dev->ldev_list, node) {
+	base = dev->base;
+	mutex_lock(&base->ldev_mutex);
+	list_for_each_entry(tmp_ldev, &base->ldev_list, node) {
 		if (net_eq(read_pnet(&tmp_ldev->net), net)) {
 			is_ldev_exist = true;
 			break;
 		}
 	}
-	mutex_unlock(&dev->ldev_mutex);
+	mutex_unlock(&base->ldev_mutex);
 
 	if (is_ldev_exist == false) {
 		ubcore_log_err("failed to find ldev for dev_name:%s, net_fd:%u.\n",
@@ -2315,6 +2407,7 @@ void ubcore_class_unregister(void)
 
 void ubcore_dispatch_mgmt_event(struct ubcore_mgmt_event *event)
 {
+	struct ubcore_device_base *base = NULL;
 	struct ubcore_eid_info *eid_info;
 	struct net *net = &init_net;
 	int ret;
@@ -2328,7 +2421,8 @@ void ubcore_dispatch_mgmt_event(struct ubcore_mgmt_event *event)
 
 	switch (event->event_type) {
 	case UBCORE_MGMT_EVENT_EID_ADD:
-		net = read_pnet(&event->ub_dev->ldev.net);
+		base = event->ub_dev->base;
+		net = read_pnet(&base->ldev.net);
 		ret = ubcore_update_eidtbl_by_idx(event->ub_dev, &eid_info->eid,
 						  eid_info->eid_index, true,
 						  net);
