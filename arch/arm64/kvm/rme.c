@@ -273,8 +273,14 @@ retry:
 		return -ENXIO;
 	}
 
-	if (!io_private)
+	if (!io_private) {
 		ret = rmi_granule_undelegate(rtt_addr);
+#ifdef CONFIG_HISI_CCA_ENHANCED
+		if (kvm_realm_supports_enhanced_rmi(realm) && !ret)
+			unpin_user_page(phys_to_page(rtt_addr));
+#endif
+	}
+
 	if (WARN_ON(ret))
 		return -ENXIO;
 
@@ -334,7 +340,7 @@ static int realm_destroy_private_block(struct realm *realm,
 {
 	phys_addr_t rd = virt_to_phys(realm->rd);
 	phys_addr_t rtt;
-	unsigned long rtt_addr;
+	unsigned long rtt_addr, offset;
 	int ret;
 
 retry:
@@ -366,6 +372,8 @@ retry:
 
 	*out_rtt = rtt_addr;
 
+	for (offset = 0; offset < rme_rtt_level_mapsize(map_level); offset += PAGE_SIZE)
+		unpin_user_page(phys_to_page(rtt_addr + offset));
 	return 0;
 }
 
@@ -1764,18 +1772,6 @@ int _kvm_realm_enable_cap(struct kvm *kvm, struct kvm_enable_cap *cap)
 	case KVM_CAP_ARM_RME_ACTIVATE_REALM:
 		r = kvm_activate_realm(kvm);
 		break;
-	case KVM_CAP_ARM_RME_MAP_RAM_CCAL: {
-		struct arm_rme_map_ram_args args;
-		void __user *argp = u64_to_user_ptr(cap->args[1]);
-
-		if (copy_from_user(&args, argp, sizeof(args))) {
-			r = -EFAULT;
-			break;
-		}
-
-		r = realm_ccal_map_ram(kvm, &args);
-		break;
-	}
 	default:
 		r = -EINVAL;
 		break;
