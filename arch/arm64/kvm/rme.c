@@ -825,7 +825,7 @@ static void realm_unmap_private_range(struct kvm *kvm,
 
 	for (addr = start; addr < end; addr = next_addr) {
 #ifdef CONFIG_HISI_CCA_ENHANCED
-		if (kvm_realm_supports_enhanced_rmi(realm))
+		if (kvm_realm_supports_enhanced_rmi(realm) && addr >= RMM_L1_BLOCK_SIZE)
 			ret = realm_unmap_private_block(realm, addr, &next_addr);
 		else
 #endif
@@ -1405,7 +1405,7 @@ static int kvm_populate_realm(struct kvm *kvm,
 #ifdef CONFIG_HISI_CCA_ENHANCED
 		else if (kvm_realm_supports_enhanced_rmi(&kvm->arch.realm) &&
 			IS_ALIGNED(ipa_base, RMM_L2_BLOCK_SIZE) &&
-			IS_ALIGNED(end, RMM_L2_BLOCK_SIZE))
+			IS_ALIGNED(end, RMM_L2_BLOCK_SIZE) && ipa_base >= RMM_L1_BLOCK_SIZE)
 			ret = realm_ccal_populate_region(kvm, ipa_base, ipa_end, &end, args->flags);
 #endif
 		else

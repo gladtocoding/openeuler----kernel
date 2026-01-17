@@ -1543,13 +1543,8 @@ static int user_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa,
 		force_pte = true;
 		vma_shift = PAGE_SHIFT;
 	} else if (_vcpu_is_rec(vcpu)) {
-#ifdef CONFIG_HISI_CCA_ENHANCED
-		struct realm *realm = &kvm->arch.realm;
-		vma_shift = realm_get_vma_page_shift(realm, vma, fault_ipa, &force_pte, memcache);
-#else
 		force_pte = true;
 		vma_shift = PAGE_SHIFT;
-#endif
 	} else {
 		vma_shift = get_vma_page_shift(vma, hva);
 	}
