@@ -27,6 +27,8 @@
 #define MAX_CONN_NUMA	4096
 #define MAX_CONN	(MAX_CONN_NUMA * MAX_NUMA * 2)
 
+#define MAX_COMM_NUM	8
+
 struct sock_tuple {
 	u32 saddr;
 	u32 daddr;
@@ -55,6 +57,13 @@ struct {
 	__uint(max_entries, 128);
 } speed_port SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(key_size, sizeof(char[TASK_COMM_LEN]));
+	__uint(value_size, sizeof(u8));
+	__uint(max_entries, MAX_COMM_NUM);
+} target_comm SEC(".maps");
+
 struct dst_entry *bpf_skops_get_ingress_dst(struct bpf_sock_ops *skops) __ksym;
 int bpf_xdp_set_ingress_dst(struct xdp_md *xdp, void *dst) __ksym;
 int bpf_skb_change_dev(struct __sk_buff *skb, u32 ifindex) __ksym;
@@ -70,12 +79,33 @@ static inline bool is_speed_flow(u16 port)
 	return false;
 }
 
+static void handle_listen_cb(struct bpf_sock_ops *skops)
+{
+	char comm[TASK_COMM_LEN] = { 0 };
+	u8 *comm_val;
+
+	bpf_get_current_comm(comm, sizeof(comm));
+
+	comm_val = bpf_map_lookup_elem(&target_comm, comm);
+	if (comm_val && *comm_val == 1) {
+		u16 key = skops->local_port;
+		u8 val = 1;
+
+		bpf_map_update_elem(&speed_port, &key, &val, BPF_ANY);
+	}
+}
+
 SEC("hisock_sockops")
 int hisock_sockops_prog(struct bpf_sock_ops *skops)
 {
 	struct sock_tuple key = { 0 };
 	struct sock_value val = { 0 };
 	struct dst_entry *dst;
+
+	if (skops->op == BPF_SOCK_OPS_TCP_LISTEN_CB) {
+		handle_listen_cb(skops);
+		return SOCKOPS_SUCC;
+	}
 
 	if (!is_speed_flow(skops->local_port))
 		return SOCKOPS_SUCC;
