@@ -2020,6 +2020,7 @@ int ubcore_expose_dev_ns(char *device_name, uint32_t ns_fd)
 {
 	struct ubcore_device *dev;
 	struct net *net;
+	struct net *cur;
 	int ret = 0;
 
 	net = get_net_ns_by_fd(ns_fd);
@@ -2039,6 +2040,13 @@ int ubcore_expose_dev_ns(char *device_name, uint32_t ns_fd)
 		ubcore_log_err("Failed to find device.\n");
 		ret = -ENODEV;
 		goto put_net;
+	}
+
+	cur = read_pnet(&dev->ldev.net);
+	if (net_eq(net, cur)) {
+		ubcore_log_info("Device %s is already in net: %u\n",
+				device_name, net->ns.inum);
+		goto put_device;
 	}
 
 	down_read(&g_ubcore_net_rwsem);
@@ -2154,6 +2162,7 @@ int ubcore_set_dev_eid_ns(char *device_name, uint32_t eid_index, uint32_t ns_fd)
 	union ubcore_eid eid = { 0 };
 	bool is_ldev_exist = false;
 	struct net *net;
+	struct net *cur;
 	int ret = 0;
 
 	dev = ubcore_find_device_with_name(device_name);
@@ -2169,14 +2178,23 @@ int ubcore_set_dev_eid_ns(char *device_name, uint32_t eid_index, uint32_t ns_fd)
 		goto put_device;
 	}
 
-	mutex_lock(&dev->ldev_mutex);
-	list_for_each_entry(tmp_ldev, &dev->ldev_list, node) {
-		if (net_eq(read_pnet(&tmp_ldev->net), net)) {
-			is_ldev_exist = true;
-			break;
-		}
+	cur = read_pnet(&dev->ldev.net);
+	if (net_eq(net, cur)) {
+		ubcore_log_info("Device %s is already in net: %u\n",
+				device_name, net->ns.inum);
+		is_ldev_exist = true;
 	}
-	mutex_unlock(&dev->ldev_mutex);
+
+	if (!is_ldev_exist) {
+		mutex_lock(&dev->ldev_mutex);
+		list_for_each_entry(tmp_ldev, &dev->ldev_list, node) {
+			if (net_eq(read_pnet(&tmp_ldev->net), net)) {
+				is_ldev_exist = true;
+				break;
+			}
+		}
+		mutex_unlock(&dev->ldev_mutex);
+	}	
 
 	if (is_ldev_exist == false) {
 		ubcore_log_err("failed to find ldev for dev_name:%s, net_fd:%u.\n",
