@@ -8,6 +8,7 @@
 #include <linux/if_vlan.h>
 #include <linux/filter.h>
 #include <net/dst.h>
+#include <net/xdp.h>
 
 #include <uapi/linux/in.h>
 #include <uapi/linux/if_ether.h>
@@ -39,6 +40,7 @@ struct sock_tuple {
 struct sock_value {
 	unsigned long sk;
 	unsigned long ingress_dev;
+	unsigned long egress_dev;
 	struct ethhdr ingress_eth;
 	bool eth_updated;
 	u32 ingress_ifindex;
@@ -67,7 +69,7 @@ struct {
 
 int bpf_xdp_early_demux(struct xdp_md *xdp_ctx, unsigned long sk) __ksym;
 int bpf_xdp_set_ingress_dev(struct xdp_md *xdp_ctx, unsigned long dev) __ksym;
-int bpf_skb_change_dev(struct __sk_buff *skb, u32 ifindex) __ksym;
+int bpf_skb_set_egress_dev(struct __sk_buff *skb, unsigned long dev) __ksym;
 
 static inline bool is_speed_flow(u16 port)
 {
@@ -86,6 +88,17 @@ static inline unsigned long parse_ingress_dev(struct bpf_sock_ops *skops)
 	struct net_device *dev;
 
 	skb = BPF_CORE_READ((struct bpf_sock_ops_kern *)skops, skb);
+	dev = BPF_CORE_READ(skb, dev);
+
+	return (unsigned long)dev;
+}
+
+static inline unsigned long parse_egress_dev(struct xdp_md *ctx)
+{
+	struct sk_buff *skb;
+	struct net_device *dev;
+
+	skb = BPF_CORE_READ((struct hisock_xdp_buff *)ctx, skb);
 	dev = BPF_CORE_READ(skb, dev);
 
 	return (unsigned long)dev;
@@ -208,8 +221,8 @@ int hisock_ingress_prog(struct xdp_md *ctx)
 		val->eth_updated = true;
 	}
 
-	if (unlikely(!val->ingress_ifindex))
-		val->ingress_ifindex = ctx->ingress_ifindex;
+	if (!val->egress_dev)
+		val->egress_dev = parse_egress_dev(ctx);
 
 	bpf_xdp_set_ingress_dev(ctx, val->ingress_dev);
 	bpf_xdp_early_demux(ctx, val->sk);
@@ -272,8 +285,7 @@ int hisock_egress_prog(struct __sk_buff *skb)
 
 	memcpy(ehdr, &val->ingress_eth, ETH_HLEN);
 redirect:
-	if (likely(val->ingress_ifindex))
-		bpf_skb_change_dev(skb, val->ingress_ifindex);
+	bpf_skb_set_egress_dev(skb, val->egress_dev);
 
 	return HISOCK_REDIRECT;
 }
