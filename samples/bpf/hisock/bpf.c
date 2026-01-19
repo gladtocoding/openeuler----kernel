@@ -47,11 +47,22 @@ struct sock_value {
 };
 
 struct {
+	u32 local_mask;
+} g_bss = {};
+
+struct {
 	__uint(type, BPF_MAP_TYPE_HASH);
 	__uint(key_size, sizeof(struct sock_tuple));
 	__uint(value_size, sizeof(struct sock_value));
 	__uint(max_entries, MAX_CONN);
 } connmap SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_SOCKHASH);
+	__uint(key_size, sizeof(struct sock_tuple));
+	__uint(value_size, sizeof(int));
+	__uint(max_entries, MAX_CONN);
+} local_connmap SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_HASH);
@@ -80,6 +91,12 @@ static inline bool is_speed_flow(u16 port)
 		return true;
 
 	return false;
+}
+
+static inline bool is_local_conn(u32 laddr, u32 raddr)
+{
+	return (bpf_ntohl(laddr) & g_bss.local_mask) ==
+	       (bpf_ntohl(raddr) & g_bss.local_mask);
 }
 
 static inline bool is_ipv6_addr_mapped(u32 *addr6)
@@ -136,6 +153,11 @@ handle_establish_cb(struct bpf_sock_ops *skops, u32 laddr, u32 raddr)
 	key.daddr = laddr;
 	key.sport = bpf_ntohl(skops->remote_port);
 	key.dport = skops->local_port;
+
+	if (is_local_conn(laddr, raddr)) {
+		bpf_sock_hash_update(skops, &local_connmap, &key, BPF_NOEXIST);
+		return;
+	}
 
 	val.sk = (unsigned long)skops->sk;
 	val.ingress_dev = parse_ingress_dev(skops);
@@ -201,6 +223,11 @@ int hisock_sockops_prog(struct bpf_sock_ops *skops)
 				break;
 			handle_establish_inet_cb(skops);
 			break;
+		case BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB:
+			if (!is_speed_flow(bpf_ntohl(skops->remote_port)))
+				break;
+			handle_establish_inet_cb(skops);
+			break;
 		case BPF_SOCK_OPS_STATE_CB:
 			handle_terminate_inet_cb(skops);
 			break;
@@ -215,6 +242,11 @@ int hisock_sockops_prog(struct bpf_sock_ops *skops)
 				break;
 			handle_establish_inet6_cb(skops);
 			break;
+		case BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB:
+			if (!is_speed_flow(bpf_ntohl(skops->remote_port)))
+				break;
+			handle_establish_inet6_cb(skops);
+			break;
 		case BPF_SOCK_OPS_STATE_CB:
 			handle_terminate_inet6_cb(skops);
 			break;
@@ -224,6 +256,41 @@ int hisock_sockops_prog(struct bpf_sock_ops *skops)
 	}
 
 	return 1;
+}
+
+static inline void
+msg_redirect_cb(struct sk_msg_md *msg, u32 laddr, u32 raddr)
+{
+	struct sock_tuple key = { 0 };
+
+	key.daddr = raddr;
+	key.saddr = laddr;
+	key.dport = bpf_ntohl(msg->remote_port);
+	key.sport = msg->local_port;
+
+	bpf_msg_redirect_hash(msg, &local_connmap, &key, BPF_F_INGRESS);
+}
+
+static void msg_redirect_inet_cb(struct sk_msg_md *msg)
+{
+	msg_redirect_cb(msg, msg->local_ip4, msg->remote_ip4);
+}
+
+static void msg_redirect_inet6_cb(struct sk_msg_md *msg)
+{
+	msg_redirect_cb(msg, msg->local_ip6[3], msg->remote_ip6[3]);
+}
+
+SEC("hisock_skmsg")
+int hisock_skmsg_prog(struct sk_msg_md *msg)
+{
+	if (msg->family == AF_INET)
+		msg_redirect_inet_cb(msg);
+	else if (msg->family == AF_INET6 &&
+		 is_ipv6_addr_mapped(msg->local_ip6))
+		msg_redirect_inet6_cb(msg);
+
+	return SK_PASS;
 }
 
 SEC("hisock_ingress")

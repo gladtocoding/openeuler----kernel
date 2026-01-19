@@ -32,6 +32,8 @@
 #define TASK_COMM_LEN  16
 #endif
 
+#define HISOCK_BPFFS	"/sys/fs/bpf/hisock"
+#define DEF_LOCAL_MASK	0xFFFF0000
 #define DEF_BPF_PATH	"bpf.o"
 #define MAX_IF_NUM	8
 #define MAX_PORT_NUM	8
@@ -44,6 +46,7 @@ struct {
 	int port_num;
 	char *comm[MAX_COMM_NUM];
 	int comm_num;
+	__u32 local_mask;
 	char *cgrp_path;
 	char *bpf_path;
 	bool unload;
@@ -51,11 +54,17 @@ struct {
 
 struct hisock_prog_info {
 	const char *prog_name;
+	const char *pin_map;
 	enum bpf_prog_type prog_type;
 	enum bpf_attach_type attach_type;
 	int attach_flag;
 	int prog_fd;
+	bool is_skmsg;
 	bool is_xdp;
+};
+
+struct bss {
+	__u32 local_mask;
 };
 
 static struct hisock_prog_info prog_infos[] = {
@@ -63,8 +72,13 @@ static struct hisock_prog_info prog_infos[] = {
 		.prog_name	= "hisock_sockops_prog",
 		.prog_type	= BPF_PROG_TYPE_SOCK_OPS,
 		.attach_type	= BPF_CGROUP_SOCK_OPS,
-		.attach_flag	= 0,
-		.is_xdp		= false,
+	},
+	{
+		.prog_name      = "hisock_skmsg_prog",
+		.prog_type      = BPF_PROG_TYPE_SK_MSG,
+		.attach_type    = BPF_SK_MSG_VERDICT,
+		.pin_map	= "local_connmap",
+		.is_skmsg	= true,
 	},
 	{
 		.prog_name	= "hisock_ingress_prog",
@@ -77,8 +91,6 @@ static struct hisock_prog_info prog_infos[] = {
 		.prog_name	= "hisock_egress_prog",
 		.prog_type	= BPF_PROG_TYPE_HISOCK,
 		.attach_type	= BPF_HISOCK_EGRESS,
-		.attach_flag	= 0,
-		.is_xdp		= false,
 	},
 };
 
@@ -231,6 +243,30 @@ static int set_target_comm(struct bpf_object *obj)
 	return 0;
 }
 
+static int set_global_bss(struct bpf_object *obj)
+{
+	struct bpf_map *bss_map;
+	struct bss g_bss;
+	int zero = 0;
+	int map_fd;
+
+	g_bss.local_mask = hisock.local_mask ?: DEF_LOCAL_MASK;
+
+	bss_map = bpf_object__find_map_by_name(obj, ".bss");
+	if (!bss_map) {
+		fprintf(stderr, "ERROR: failed to find bss map\n");
+		return -1;
+	}
+
+	map_fd = bpf_map__fd(bss_map);
+	if (bpf_map_update_elem(map_fd, &zero, &g_bss, BPF_ANY) < 0) {
+		fprintf(stderr, "ERROR: failed to update bss map\n");
+		return -1;
+	}
+
+	return 0;
+}
+
 static int detach_progs(void)
 {
 	struct hisock_prog_info *info;
@@ -258,6 +294,16 @@ static int detach_progs(void)
 			continue;
 		}
 
+		if (info->is_skmsg) {
+			char pin_path[64];
+
+			snprintf(pin_path, sizeof(pin_path), "%s/%s",
+				 HISOCK_BPFFS, info->pin_map);
+
+			unlink(pin_path);
+			continue;
+		}
+
 		if (bpf_prog_detach(cgrp_fd, info->attach_type)) {
 			fprintf(stderr, "ERROR: failed to detach prog %s\n", info->prog_name);
 			err_cnt++;
@@ -268,7 +314,7 @@ static int detach_progs(void)
 	return -err_cnt;
 }
 
-static int attach_progs(void)
+static int attach_progs(struct bpf_object *obj)
 {
 	struct hisock_prog_info *info;
 	int i, j, cgrp_fd;
@@ -287,6 +333,31 @@ static int attach_progs(void)
 						   info->attach_flag, NULL))
 					goto fail;
 			}
+			continue;
+		}
+
+		if (info->is_skmsg) {
+			struct bpf_map *map;
+			char pin_path[64];
+
+			map = bpf_object__find_map_by_name(obj, info->pin_map);
+			if (!map) {
+				fprintf(stderr, "ERROR: failed to find pin map\n");
+				goto fail;
+			}
+
+			snprintf(pin_path, sizeof(pin_path), "%s/%s",
+				 HISOCK_BPFFS, info->pin_map);
+
+			if (bpf_map__pin(map, pin_path)) {
+				fprintf(stderr, "ERROR: failed to pin map\n");
+				goto fail;
+			}
+
+			if (bpf_prog_attach(info->prog_fd, bpf_map__fd(map),
+					    info->attach_type, info->attach_flag))
+				goto fail;
+
 			continue;
 		}
 
@@ -347,7 +418,13 @@ static int do_hisock(void)
 		return -1;
 	}
 
-	if (attach_progs()) {
+	if (set_global_bss(obj)) {
+		fprintf(stderr, "ERROR: failed to set global bss\n");
+		bpf_object__close(obj);
+		return -1;
+	}
+
+	if (attach_progs(obj)) {
 		fprintf(stderr, "ERROR: failed to attach progs\n");
 		bpf_object__close(obj);
 		return -1;
@@ -361,7 +438,7 @@ static void do_help(void)
 {
 	fprintf(stderr,
 		"Load:   hisock_cmd [-f BPF_FILE] [-c CGRP_PATH] "
-		"[-p PORT] [-C COMM] [-i INTERFACE]\n"
+		"[-p PORT] [-C COMM] [-m LOCAL_MASK] [-i INTERFACE]\n"
 		"Unload: hisock_cmd -u [-c CGRP_PATH] [-i INTERFACE]\n");
 }
 
@@ -371,7 +448,7 @@ static int parse_args(int argc, char **argv)
 
 	hisock.bpf_path = DEF_BPF_PATH;
 
-	while ((opt = getopt(argc, argv, "f:c:p:i:C:uh")) != -1) {
+	while ((opt = getopt(argc, argv, "f:c:p:i:C:m:uh")) != -1) {
 		switch (opt) {
 		case 'f':
 			hisock.bpf_path = optarg;
@@ -390,6 +467,9 @@ static int parse_args(int argc, char **argv)
 		case 'C':
 			hisock.comm[hisock.comm_num] = optarg;
 			hisock.comm_num++;
+			break;
+		case 'm':
+			hisock.local_mask = (__u32)strtoul(optarg, NULL, 16);
 			break;
 		case 'u':
 			hisock.unload = true;
