@@ -5122,9 +5122,10 @@ static int generic_xdp_hisock_redirect(struct sk_buff *skb)
 	iph = ip_hdr(skb);
 	skb->transport_header = skb->network_header + iph->ihl * 4;
 
-	skb_orphan(skb);
+	if (!skb_sk_is_prefetched(skb))
+		skb_orphan(skb);
 
-	if (!skb_valid_dst(skb)) {
+	if (unlikely(!skb_valid_dst(skb))) {
 		if (ip_route_input_noref(skb, iph->daddr, iph->saddr,
 					 iph->tos, skb->dev))
 			goto free_skb;
