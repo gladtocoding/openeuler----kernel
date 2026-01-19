@@ -12135,6 +12135,25 @@ __bpf_kfunc int bpf_xdp_early_demux(struct xdp_md *xdp_ctx, unsigned long _sk)
 	return 0;
 }
 
+__bpf_kfunc int
+bpf_xdp_set_ingress_dev(struct xdp_md *xdp_ctx, unsigned long _dev)
+{
+	struct net_device *dev = (struct net_device *)_dev;
+	struct xdp_buff *xdp = (struct xdp_buff *)xdp_ctx;
+	struct hisock_xdp_buff *hxdp = (void *)xdp;
+	struct sk_buff *skb = hxdp->skb;
+
+	if (!skb)
+		return -EOPNOTSUPP;
+
+	if (!dev || !virt_addr_valid(dev))
+		return -EFAULT;
+
+	skb->dev = dev;
+	skb->skb_iif = dev->ifindex;
+	return 0;
+}
+
 __bpf_kfunc int bpf_xdp_change_dev(struct xdp_md *xdp_ctx, u32 ifindex)
 {
 	struct xdp_buff *xdp = (struct xdp_buff *)xdp_ctx;
@@ -12194,6 +12213,7 @@ BTF_ID_FLAGS(func, bpf_dynptr_from_xdp)
 #ifdef CONFIG_HISOCK
 BTF_ID_FLAGS(func, bpf_xdp_set_ingress_dst)
 BTF_ID_FLAGS(func, bpf_xdp_early_demux)
+BTF_ID_FLAGS(func, bpf_xdp_set_ingress_dev)
 BTF_ID_FLAGS(func, bpf_xdp_change_dev)
 #endif
 BTF_SET8_END(bpf_kfunc_check_set_xdp)
