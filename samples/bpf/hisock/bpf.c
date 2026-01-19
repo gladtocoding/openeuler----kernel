@@ -23,9 +23,6 @@
 #define SOCKOPS_SUCC	1
 #define SOCKOPS_FAIL	0
 
-#define PORT_LOCAL	1
-#define PORT_REMOTE	2
-
 #define MAX_NUMA	8
 #define MAX_CONN_NUMA	4096
 #define MAX_CONN	(MAX_CONN_NUMA * MAX_NUMA * 2)
@@ -62,16 +59,12 @@ struct dst_entry *bpf_skops_get_ingress_dst(struct bpf_sock_ops *skops) __ksym;
 int bpf_xdp_set_ingress_dst(struct xdp_md *xdp, void *dst) __ksym;
 int bpf_skb_change_dev(struct __sk_buff *skb, u32 ifindex) __ksym;
 
-static inline bool is_speed_flow(u32 local, u32 remote)
+static inline bool is_speed_flow(u16 port)
 {
 	u8 *val;
 
-	val = bpf_map_lookup_elem(&speed_port, &local);
-	if (val && *val == PORT_LOCAL)
-		return true;
-
-	val = bpf_map_lookup_elem(&speed_port, &remote);
-	if (val && *val == PORT_REMOTE)
+	val = bpf_map_lookup_elem(&speed_port, &port);
+	if (val && *val == 1)
 		return true;
 
 	return false;
@@ -84,12 +77,11 @@ int hisock_sockops_prog(struct bpf_sock_ops *skops)
 	struct sock_value val = { 0 };
 	struct dst_entry *dst;
 
-	if (!is_speed_flow(skops->local_port, bpf_ntohl(skops->remote_port)))
+	if (!is_speed_flow(skops->local_port))
 		return SOCKOPS_SUCC;
 
 	switch (skops->op) {
 	case BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB:
-	case BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB:
 		dst = bpf_skops_get_ingress_dst(skops);
 		if (!dst)
 			return SOCKOPS_FAIL;
