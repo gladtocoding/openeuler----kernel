@@ -12109,6 +12109,32 @@ __bpf_kfunc int bpf_xdp_set_ingress_dst(struct xdp_md *xdp_ctx, void *dst__ign)
 	return 0;
 }
 
+__bpf_kfunc int bpf_xdp_early_demux(struct xdp_md *xdp_ctx, unsigned long _sk)
+{
+	struct dst_entry *dst;
+	struct sock *sk = (struct sock *)_sk;
+	struct xdp_buff *xdp = (struct xdp_buff *)xdp_ctx;
+	struct hisock_xdp_buff *hxdp = (struct hisock_xdp_buff *)xdp;
+	struct sk_buff *skb = hxdp->skb;
+
+	if (!skb)
+		return -EOPNOTSUPP;
+
+	if (!sk || !virt_addr_valid(sk))
+		return -EFAULT;
+
+	if (!sk_fullsock(sk))
+		return -EINVAL;
+
+	dst = rcu_dereference(sk->sk_rx_dst);
+	if (dst)
+		dst = dst_check(dst, 0);
+	if (dst && sk->sk_rx_dst_ifindex == skb->skb_iif)
+		skb_dst_set_noref(skb, dst);
+
+	return 0;
+}
+
 __bpf_kfunc int bpf_xdp_change_dev(struct xdp_md *xdp_ctx, u32 ifindex)
 {
 	struct xdp_buff *xdp = (struct xdp_buff *)xdp_ctx;
@@ -12167,6 +12193,7 @@ BTF_SET8_START(bpf_kfunc_check_set_xdp)
 BTF_ID_FLAGS(func, bpf_dynptr_from_xdp)
 #ifdef CONFIG_HISOCK
 BTF_ID_FLAGS(func, bpf_xdp_set_ingress_dst)
+BTF_ID_FLAGS(func, bpf_xdp_early_demux)
 BTF_ID_FLAGS(func, bpf_xdp_change_dev)
 #endif
 BTF_SET8_END(bpf_kfunc_check_set_xdp)

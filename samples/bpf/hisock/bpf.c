@@ -20,9 +20,6 @@
 #define IP_OFFSET       0x1FFF
 #define CSUM_SHIFT_BITS	16
 
-#define SOCKOPS_SUCC	1
-#define SOCKOPS_FAIL	0
-
 #define MAX_NUMA	8
 #define MAX_CONN_NUMA	4096
 #define MAX_CONN	(MAX_CONN_NUMA * MAX_NUMA * 2)
@@ -37,7 +34,7 @@ struct sock_tuple {
 };
 
 struct sock_value {
-	struct dst_entry *ingress_dst;
+	unsigned long sk;
 	struct ethhdr ingress_eth;
 	bool eth_updated;
 	u32 ingress_ifindex;
@@ -64,8 +61,7 @@ struct {
 	__uint(max_entries, MAX_COMM_NUM);
 } target_comm SEC(".maps");
 
-struct dst_entry *bpf_skops_get_ingress_dst(struct bpf_sock_ops *skops) __ksym;
-int bpf_xdp_set_ingress_dst(struct xdp_md *xdp, void *dst) __ksym;
+int bpf_xdp_early_demux(struct xdp_md *xdp_ctx, unsigned long sk) __ksym;
 int bpf_skb_change_dev(struct __sk_buff *skb, u32 ifindex) __ksym;
 
 static inline bool is_speed_flow(u16 port)
@@ -100,28 +96,23 @@ int hisock_sockops_prog(struct bpf_sock_ops *skops)
 {
 	struct sock_tuple key = { 0 };
 	struct sock_value val = { 0 };
-	struct dst_entry *dst;
 
 	if (skops->op == BPF_SOCK_OPS_TCP_LISTEN_CB) {
 		handle_listen_cb(skops);
-		return SOCKOPS_SUCC;
+		return 1;
 	}
 
 	if (!is_speed_flow(skops->local_port))
-		return SOCKOPS_SUCC;
+		return 1;
 
 	switch (skops->op) {
 	case BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB:
-		dst = bpf_skops_get_ingress_dst(skops);
-		if (!dst)
-			return SOCKOPS_FAIL;
-
 		key.saddr = skops->remote_ip4;
 		key.sport = bpf_ntohl(skops->remote_port);
 		key.daddr = skops->local_ip4;
 		key.dport = skops->local_port;
 
-		val.ingress_dst = dst;
+		val.sk = (unsigned long)skops->sk;
 		bpf_map_update_elem(&connmap, &key, &val, BPF_ANY);
 
 		bpf_sock_ops_cb_flags_set(skops, BPF_SOCK_OPS_STATE_CB_FLAG);
@@ -146,7 +137,7 @@ int hisock_sockops_prog(struct bpf_sock_ops *skops)
 		break;
 	}
 
-	return SOCKOPS_SUCC;
+	return 1;
 }
 
 SEC("hisock_ingress")
@@ -203,8 +194,7 @@ int hisock_ingress_prog(struct xdp_md *ctx)
 	if (unlikely(!val->ingress_ifindex))
 		val->ingress_ifindex = ctx->ingress_ifindex;
 
-	if (likely(val->ingress_dst))
-		bpf_xdp_set_ingress_dst(ctx, val->ingress_dst);
+	bpf_xdp_early_demux(ctx, val->sk);
 
 	return XDP_HISOCK_REDIRECT;
 }
