@@ -156,8 +156,12 @@ static int parse_port_range(const char *port_str, int map_fd)
 				return -1;
 			}
 
-			for (port = start; port <= end; port++)
-				bpf_map_update_elem(map_fd, &port, &val, BPF_ANY);
+			for (port = start; port <= end; port++) {
+				if (bpf_map_update_elem(map_fd, &port, &val, BPF_ANY) < 0) {
+					fprintf(stderr, "ERROR: failed to update port\n");
+					return -1;
+				}
+			}
 
 			printf("Speed port range: %u-%u\n", start, end);
 		} else {
@@ -166,7 +170,12 @@ static int parse_port_range(const char *port_str, int map_fd)
 				fprintf(stderr, "Invalid port: %s\n", token);
 				return -1;
 			}
-			bpf_map_update_elem(map_fd, &port, &val, BPF_ANY);
+
+			if (bpf_map_update_elem(map_fd, &port, &val, BPF_ANY) < 0) {
+				fprintf(stderr, "ERROR: failed to update port range\n");
+				return -1;
+			}
+
 			printf("Speed port: %u\n", port);
 		}
 	}
