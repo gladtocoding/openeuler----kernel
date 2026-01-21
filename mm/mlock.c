@@ -63,6 +63,7 @@ static struct lruvec *__mlock_folio(struct folio *folio, struct lruvec *lruvec)
 	/* There is nothing more we can do while it's off LRU */
 	if (!folio_test_clear_lru(folio))
 		return lruvec;
+	thp_block_dec_mig_folio(folio, PG_lru);
 
 	lruvec = folio_lruvec_relock_irq(folio, lruvec);
 
@@ -97,6 +98,7 @@ static struct lruvec *__mlock_folio(struct folio *folio, struct lruvec *lruvec)
 	__count_vm_events(UNEVICTABLE_PGCULLED, folio_nr_pages(folio));
 out:
 	folio_set_lru(folio);
+	thp_block_add_mig_folio(folio, PG_lru);
 	return lruvec;
 }
 
@@ -116,6 +118,7 @@ static struct lruvec *__mlock_new_folio(struct folio *folio, struct lruvec *lruv
 out:
 	lruvec_add_folio(lruvec, folio);
 	folio_set_lru(folio);
+	thp_block_add_mig_folio(folio, PG_lru);
 	return lruvec;
 }
 
@@ -126,6 +129,7 @@ static struct lruvec *__munlock_folio(struct folio *folio, struct lruvec *lruvec
 
 	if (!folio_test_clear_lru(folio))
 		goto munlock;
+	thp_block_dec_mig_folio(folio, PG_lru);
 
 	isolated = true;
 	lruvec = folio_lruvec_relock_irq(folio, lruvec);
@@ -156,8 +160,10 @@ munlock:
 		__count_vm_events(UNEVICTABLE_PGRESCUED, nr_pages);
 	}
 out:
-	if (isolated)
+	if (isolated) {
 		folio_set_lru(folio);
+		thp_block_add_mig_folio(folio, PG_lru);
+	}
 	return lruvec;
 }
 

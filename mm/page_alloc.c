@@ -841,6 +841,7 @@ static inline void __add_to_free_list(struct page *page, struct zone *zone,
 	else
 		list_add(&page->buddy_list, &area->free_list[migratetype]);
 	area->nr_free++;
+	thp_block_dec_used_page(zone, page, order);
 }
 
 /*
@@ -879,6 +880,7 @@ static inline void __del_page_from_free_list(struct page *page, struct zone *zon
 	__ClearPageBuddy(page);
 	set_page_private(page, 0);
 	zone->free_area[order].nr_free--;
+	thp_block_add_used_page(zone, page, order);
 }
 
 static inline void del_page_from_free_list(struct page *page, struct zone *zone,

@@ -1166,6 +1166,7 @@ isolate_migratepages_block(struct compact_control *cc, unsigned long low_pfn,
 		/* Try isolate the folio */
 		if (!folio_test_clear_lru(folio))
 			goto isolate_fail_put;
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		lruvec = folio_lruvec(folio);
 
@@ -1202,6 +1203,7 @@ isolate_migratepages_block(struct compact_control *cc, unsigned long low_pfn,
 				low_pfn += folio_nr_pages(folio) - 1;
 				nr_scanned += folio_nr_pages(folio) - 1;
 				folio_set_lru(folio);
+				thp_block_add_mig_folio(folio, PG_lru);
 				goto isolate_fail_put;
 			}
 		}
@@ -1292,6 +1294,7 @@ isolate_abort:
 		unlock_page_lruvec_irqrestore(locked, flags);
 	if (folio) {
 		folio_set_lru(folio);
+		thp_block_add_mig_folio(folio, PG_lru);
 		folio_put(folio);
 	}
 

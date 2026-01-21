@@ -92,10 +92,14 @@ static void page_cache_release(struct folio *folio)
 {
 	struct lruvec *lruvec = NULL;
 	unsigned long flags;
+	bool lru_clear_folio = folio_test_lru(folio);
 
 	__page_cache_release(folio, &lruvec, &flags);
 	if (lruvec)
 		unlock_page_lruvec_irqrestore(lruvec, flags);
+	if (lru_clear_folio) {
+		thp_block_dec_mig_folio(folio, PG_lru);
+	}
 }
 
 void __folio_put(struct folio *folio)
@@ -205,6 +209,9 @@ static void folio_batch_move_lru(struct folio_batch *fbatch, move_fn_t move_fn)
 
 	if (lruvec)
 		unlock_page_lruvec_irqrestore(lruvec, flags);
+	for (i = 0; i < folio_batch_count(fbatch); i++) {
+		thp_block_add_mig_folio(fbatch->folios[i], PG_lru);
+	}
 	folios_put(fbatch);
 }
 
@@ -246,6 +253,7 @@ void folio_rotate_reclaimable(struct folio *folio)
 			folio_put(folio);
 			return;
 		}
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		local_lock_irqsave(&lru_rotate.lock, flags);
 		fbatch = this_cpu_ptr(&lru_rotate.fbatch);
@@ -347,6 +355,7 @@ void folio_activate(struct folio *folio)
 			folio_put(folio);
 			return;
 		}
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		local_lock(&cpu_fbatches.lock);
 		fbatch = this_cpu_ptr(&cpu_fbatches.activate);
@@ -365,10 +374,12 @@ void folio_activate(struct folio *folio)
 	struct lruvec *lruvec;
 
 	if (folio_test_clear_lru(folio)) {
+		thp_block_dec_mig_folio(folio, PG_lru);
 		lruvec = folio_lruvec_lock_irq(folio);
 		folio_activate_fn(lruvec, folio);
 		unlock_page_lruvec_irq(lruvec);
 		folio_set_lru(folio);
+		thp_block_add_mig_folio(folio, PG_lru);
 	}
 }
 #endif
@@ -692,6 +703,7 @@ void deactivate_file_folio(struct folio *folio)
 		folio_put(folio);
 		return;
 	}
+	thp_block_dec_mig_folio(folio, PG_lru);
 
 	local_lock(&cpu_fbatches.lock);
 	fbatch = this_cpu_ptr(&cpu_fbatches.lru_deactivate_file);
@@ -718,6 +730,7 @@ void folio_deactivate(struct folio *folio)
 			folio_put(folio);
 			return;
 		}
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		local_lock(&cpu_fbatches.lock);
 		fbatch = this_cpu_ptr(&cpu_fbatches.lru_deactivate);
@@ -744,6 +757,7 @@ void folio_mark_lazyfree(struct folio *folio)
 			folio_put(folio);
 			return;
 		}
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		local_lock(&cpu_fbatches.lock);
 		fbatch = this_cpu_ptr(&cpu_fbatches.lru_lazyfree);
@@ -968,11 +982,13 @@ void lru_cache_disable(void)
  */
 void folios_put_refs(struct folio_batch *folios, unsigned int *refs)
 {
-	int i, j;
+	int i, j, k;
 	struct lruvec *lruvec = NULL;
 	unsigned long flags = 0;
+	struct folio_batch lru_clear_folios;
+	folio_batch_init(&lru_clear_folios);
 
-	for (i = 0, j = 0; i < folios->nr; i++) {
+	for (i = 0, j = 0, k = 0; i < folios->nr; i++) {
 		struct folio *folio = folios->folios[i];
 		unsigned int nr_refs = refs ? refs[i] : 1;
 
@@ -1003,6 +1019,9 @@ void folios_put_refs(struct folio_batch *folios, unsigned int *refs)
 			free_huge_folio(folio);
 			continue;
 		}
+		if (folio_test_lru(folio)) {
+			lru_clear_folios.folios[k++] = folio;
+		}
 		folio_unqueue_deferred_split(folio);
 		__page_cache_release(folio, &lruvec, &flags);
 
@@ -1012,6 +1031,9 @@ void folios_put_refs(struct folio_batch *folios, unsigned int *refs)
 	}
 	if (lruvec)
 		unlock_page_lruvec_irqrestore(lruvec, flags);
+	for (i = 0; i < k; i++) {
+		thp_block_dec_mig_folio(lru_clear_folios.folios[i], PG_lru);
+	}
 	if (!j) {
 		folio_batch_reinit(folios);
 		return;

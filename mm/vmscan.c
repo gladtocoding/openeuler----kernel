@@ -1700,6 +1700,7 @@ static unsigned long isolate_lru_folios(unsigned long nr_to_scan,
 			folio_put(folio);
 			goto move;
 		}
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		nr_taken += nr_pages;
 		nr_zone_taken[folio_zonenum(folio)] += nr_pages;
@@ -1765,6 +1766,7 @@ bool folio_isolate_lru(struct folio *folio)
 
 	if (folio_test_clear_lru(folio)) {
 		struct lruvec *lruvec;
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		folio_get(folio);
 		lruvec = folio_lruvec_lock_irq(folio);
@@ -1870,6 +1872,7 @@ static unsigned int move_folios_to_lru(struct lruvec *lruvec,
 
 			continue;
 		}
+		thp_block_add_mig_folio(folio, PG_lru);
 
 		/*
 		 * All pages were isolated from the same lruvec (and isolation
@@ -4367,6 +4370,7 @@ static bool isolate_folio(struct lruvec *lruvec, struct folio *folio, struct sca
 		folio_put(folio);
 		return false;
 	}
+	thp_block_dec_mig_folio(folio, PG_lru);
 
 	/* see the comment on MAX_NR_TIERS */
 	if (!folio_test_referenced(folio))
@@ -7589,6 +7593,7 @@ void check_move_unevictable_folios(struct folio_batch *fbatch)
 		/* block memcg migration while the folio moves between lrus */
 		if (!folio_test_clear_lru(folio))
 			continue;
+		thp_block_dec_mig_folio(folio, PG_lru);
 
 		lruvec = folio_lruvec_relock_irq(folio, lruvec);
 		if (folio_evictable(folio) && folio_test_unevictable(folio)) {
@@ -7598,6 +7603,7 @@ void check_move_unevictable_folios(struct folio_batch *fbatch)
 			pgrescued += nr_pages;
 		}
 		folio_set_lru(folio);
+		thp_block_add_mig_folio(folio, PG_lru);
 	}
 
 	if (lruvec) {

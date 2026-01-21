@@ -129,6 +129,7 @@ static int move_lru_folios_to_list(struct lruvec *lruvec,
 
 	/* racing with another isolation */
 	if (!folio_test_clear_lru(folio)) {
+		thp_block_dec_mig_folio(folio, PG_lru);
 		folio_put(folio);
 		return -1;
 	}

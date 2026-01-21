@@ -3322,6 +3322,7 @@ static void lru_add_page_tail(struct page *head, struct page *tail,
 			tail->mlock_count = 0;
 		else
 			list_add_tail(&tail->lru, &head->lru);
+		thp_block_add_mig_page(tail, PG_lru);
 		SetPageLRU(tail);
 	}
 }
@@ -3370,6 +3371,9 @@ static void __split_huge_page_tail(struct folio *folio, int tail,
 #endif
 			 (1L << PG_dirty) |
 			 LRU_GEN_MASK | LRU_REFS_MASK));
+
+	if (PageLRU(page_tail))
+		thp_block_dec_mig_page(page_tail, PG_lru);
 
 	/* ->mapping in first and second tail page is replaced by other uses */
 	VM_BUG_ON_PAGE(tail > 2 && page_tail->mapping != TAIL_MAPPING,
