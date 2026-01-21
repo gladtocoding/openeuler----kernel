@@ -563,7 +563,6 @@ struct kvm_vcpu_arch {
 	enum fp_type fp_type;
 	unsigned int sve_max_vl;
 	u64 svcr;
-	u64 fpmr;
 
 	/* Stage 2 paging state used by the hardware on next switch */
 	struct kvm_s2_mmu *hw_mmu;
@@ -690,6 +689,7 @@ struct kvm_vcpu_arch {
 		u64 prod_el2;
 	} hdbss)
 #endif
+	KABI_EXTEND(u64 fpmr)
 };
 
 /*

@@ -164,8 +164,8 @@ struct thread_struct {
 	struct {
 		unsigned long	tp_value;	/* TLS register */
 		unsigned long	tp2_value;
-		u64		fpmr;
-		unsigned long	pad;
+		KABI_BROKEN_INSERT(u64		fpmr)
+		KABI_BROKEN_INSERT(unsigned long	pad)
 		struct user_fpsimd_state fpsimd_state;
 	} uw;
 
