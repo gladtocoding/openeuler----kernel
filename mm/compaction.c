@@ -53,10 +53,15 @@ static inline bool is_via_compact_memory(int order)
 	return order == -1;
 }
 
+static inline bool is_thp_block_compact(int order)
+{
+	return order == pageblock_order;
+}
 #else
 #define count_compact_event(item) do { } while (0)
 #define count_compact_events(item, delta) do { } while (0)
 static inline bool is_via_compact_memory(int order) { return false; }
+static inline bool is_thp_block_compact(int order) { return false; }
 #endif
 
 #if defined CONFIG_COMPACTION || defined CONFIG_CMA
@@ -1224,7 +1229,8 @@ isolate_success_no_list:
 		 * or a lock is contended. For contention, isolate quickly to
 		 * potentially remove one source of contention.
 		 */
-		if (cc->nr_migratepages >= COMPACT_CLUSTER_MAX &&
+		if (!is_thp_block_compact(cc->order) &&
+			cc->nr_migratepages >= COMPACT_CLUSTER_MAX &&
 		    !cc->finish_pageblock && !cc->contended) {
 			++low_pfn;
 			break;
@@ -1679,6 +1685,61 @@ static void fast_isolate_freepages(struct compact_control *cc)
 	fast_isolate_around(cc, low_pfn);
 }
 
+static void thp_isolate_freepages(struct compact_control *cc, int min_order) 
+{
+	unsigned int limit = max(1U, freelist_scan_limit(cc) >> 1);
+	unsigned int nr_scanned = 0, total_isolated = 0;
+	unsigned long nr_isolated = 0;
+	struct page *page = NULL;
+	struct zone *zone = cc->zone;
+	int order, max_order = cc->order > 0 ? cc->order : pageblock_order;
+ 
+	for (order = min_order; order < max_order; order++) {
+		struct free_area *area;
+		struct list_head *freelist;
+		struct page *freepage, *tmppage;
+		unsigned long flags, order_scanned = 0;
+		area = &zone->free_area[order];
+		if (!area->nr_free) {
+			continue;
+		}
+		spin_lock_irqsave(&zone->lock, flags);
+		freelist = &area->free_list[MIGRATE_MOVABLE];
+		list_for_each_entry_safe_reverse(freepage, tmppage, freelist, buddy_list) {
+			nr_scanned++;
+			order_scanned++;
+			page = freepage;
+			move_freelist_head(freelist, freepage);
+			if(!test_and_set_block_isolated(page)) {
+				if (__isolate_free_page(page, order)) {
+					set_page_private(page, order);
+					nr_isolated = 1UL << order;
+					nr_scanned += nr_isolated - 1;
+					total_isolated += nr_isolated;
+					cc->nr_freepages += nr_isolated;
+					list_add_tail(&page->lru, &cc->freepages[order]);
+					count_compact_events(COMPACTISOLATED, nr_isolated);
+				}
+				clear_block_isolated(page);
+			}
+			/**
+			 * may need optimization
+			 */
+			if (order_scanned > limit || cc->nr_freepages >= cc->nr_migratepages)
+				break;
+		}
+		spin_unlock_irqrestore(&zone->lock, flags);
+		/**
+		 * Since the migrate pages can be compound, isolate too many free pages
+		 * at a time may waste time. We do not know weather the order is large 
+		 * enough for the next migrate pages.
+		 */
+		if (nr_isolated > limit || cc->nr_freepages >= cc->nr_migratepages)
+			break;
+	}
+	cc->total_free_scanned += nr_scanned;
+}
+
 /*
  * Based on information in the current compact_control, find blocks
  * suitable for isolating free pages from and then isolate them.
@@ -1822,7 +1883,11 @@ again:
 	if (start_order == NR_PAGE_ORDERS) {
 		if (has_isolated_pages)
 			return NULL;
-		isolate_freepages(cc);
+		if(is_thp_block_compact(cc->order)) {
+			thp_isolate_freepages(cc, order);
+		} else {
+			isolate_freepages(cc);
+		}
 		has_isolated_pages = true;
 		goto again;
 	}
@@ -2040,6 +2105,59 @@ static unsigned long fast_find_migrateblock(struct compact_control *cc)
 	return pfn;
 }
 
+static isolate_migrate_t thp_isolate_migratepages(struct compact_control *cc) 
+{
+	int max_retry = block_max_tick;
+	struct page *page;
+	struct zone *zone = cc->zone;
+	struct thp_block_util_entry *block, *block_skip = NULL;
+	const isolate_mode_t isolate_mode =
+		(sysctl_compact_unevictable_allowed ? ISOLATE_UNEVICTABLE : 0) |
+		(cc->mode != MIGRATE_SYNC ? ISOLATE_ASYNC_MIGRATE : 0);
+	cc->ignore_skip_hint = true;
+	cc->isolated_page = NULL;
+retry:
+	block_skip = NULL;
+	block = thp_block_list_first_entry_or_null(zone);
+	if (block != NULL) {
+		if (!block_ready_migration(block)) {
+			block_skip = block;
+		}
+		page = pageblock_pfn_to_page(block->start_pfn, pageblock_end_pfn(block->start_pfn), zone);
+		if (!page || !isolation_suitable(cc, page) ||
+			  !suitable_migration_source(cc, page) || 
+			  test_and_set_block_isolated(page)) {
+			block_skip = block;
+		}
+	}
+	if (block_skip != NULL) {
+		__set_block_skip(zone, block_skip);
+		if (max_retry) {
+			--max_retry;
+			goto retry;
+		}
+		return ISOLATE_NONE;
+	}
+	if (block != NULL && isolate_migratepages_block(cc, block->start_pfn, pageblock_end_pfn(block->start_pfn),
+					isolate_mode)) {
+		clear_block_isolated(page);
+		cc->isolated_page = NULL;
+		__set_block_skip(zone, block);
+		return ISOLATE_ABORT;
+	}
+	if (!cc->nr_migratepages) {
+		cc->isolated_page = NULL;
+		if (block != NULL) {
+			clear_block_isolated(page);
+			__set_block_skip(zone, block);
+		}
+		return ISOLATE_NONE;
+	} else {
+		cc->isolated_page = page;
+		return ISOLATE_SUCCESS;
+	}
+}
+
 /*
  * Isolate all pages that can be migrated from the first suitable block,
  * starting at the block pointed to by the migrate scanner pfn within
@@ -2055,6 +2173,9 @@ static isolate_migrate_t isolate_migratepages(struct compact_control *cc)
 		(sysctl_compact_unevictable_allowed ? ISOLATE_UNEVICTABLE : 0) |
 		(cc->mode != MIGRATE_SYNC ? ISOLATE_ASYNC_MIGRATE : 0);
 	bool fast_find_block;
+
+	if (is_thp_block_compact(cc->order)) 
+		return thp_isolate_migratepages(cc);
 
 	/*
 	 * Start at where we last stopped, or beginning of the zone as
@@ -2611,6 +2732,10 @@ rescan:
 				cc->zone->compact_cached_migrate_pfn[1] =
 					cc->zone->compact_cached_migrate_pfn[0];
 			}
+			if (is_thp_block_compact(cc->order)) {
+				ret = COMPACT_COMPLETE;
+				goto out;
+			}
 
 			/*
 			 * We haven't isolated and migrated anything, but
@@ -2637,9 +2762,13 @@ rescan:
 		trace_mm_compaction_migratepages(nr_migratepages, nr_succeeded);
 
 		/* All pages were either migrated or will be released */
+		if (cc->isolated_page != NULL)
+			clear_block_isolated(cc->isolated_page);
 		cc->nr_migratepages = 0;
 		if (err) {
 			putback_movable_pages(&cc->migratepages);
+			if (cc->isolated_page != NULL)
+				set_block_skip(cc->zone, cc->isolated_page);
 			/*
 			 * migrate_pages() may return -ENOMEM when scanners meet
 			 * and we want compact_finished() to detect it

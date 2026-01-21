@@ -297,6 +297,21 @@ struct page *sparse_decode_mem_map(unsigned long coded_mem_map, unsigned long pn
 }
 #endif /* CONFIG_MEMORY_HOTPLUG */
 
+static unsigned long usemap_size(void)
+{
+	return BITS_TO_LONGS(SECTION_BLOCKFLAGS_BITS) * sizeof(unsigned long);
+}
+ 
+static unsigned long thp_block_size(void)
+{
+	return (1UL << (PFN_SECTION_SHIFT - pageblock_order)) * sizeof(struct thp_block_util_entry);
+}
+ 
+size_t mem_section_usage_size(void)
+{
+	return sizeof(struct mem_section_usage) + usemap_size() + thp_block_size();
+}
+
 static void __meminit sparse_init_one_section(struct mem_section *ms,
 		unsigned long pnum, struct page *mem_map,
 		struct mem_section_usage *usage, unsigned long flags)
@@ -304,17 +319,8 @@ static void __meminit sparse_init_one_section(struct mem_section *ms,
 	ms->section_mem_map &= ~SECTION_MAP_MASK;
 	ms->section_mem_map |= sparse_encode_mem_map(mem_map, pnum)
 		| SECTION_HAS_MEM_MAP | flags;
+	usage->blocks = (struct thp_block_util_entry *)(((void *)usage->pageblock_flags) + usemap_size());
 	ms->usage = usage;
-}
-
-static unsigned long usemap_size(void)
-{
-	return BITS_TO_LONGS(SECTION_BLOCKFLAGS_BITS) * sizeof(unsigned long);
-}
-
-size_t mem_section_usage_size(void)
-{
-	return sizeof(struct mem_section_usage) + usemap_size();
 }
 
 #ifdef CONFIG_MEMORY_HOTREMOVE

@@ -1463,9 +1463,22 @@ static unsigned long __init usemap_size(unsigned long zone_start_pfn, unsigned l
 	return usemapsize / BITS_PER_BYTE;
 }
 
+static unsigned long __init thp_block_size(unsigned long zone_start_pfn, unsigned long zonesize) 
+{
+	unsigned long listsize;
+ 
+	zonesize += zone_start_pfn & (pageblock_nr_pages - 1);
+	listsize = roundup(zonesize, pageblock_nr_pages);
+	listsize = listsize >> pageblock_order;
+ 
+	return listsize * sizeof(struct thp_block_util_entry);
+}
+
 static void __ref setup_usemap(struct zone *zone)
 {
 	unsigned long usemapsize = usemap_size(zone->zone_start_pfn,
+					       zone->spanned_pages);
+	unsigned long listsize = thp_block_size(zone->zone_start_pfn,
 					       zone->spanned_pages);
 	zone->pageblock_flags = NULL;
 	if (usemapsize) {
@@ -1476,10 +1489,25 @@ static void __ref setup_usemap(struct zone *zone)
 			panic("Failed to allocate %ld bytes for zone %s pageblock flags on node %d\n",
 			      usemapsize, zone->name, zone_to_nid(zone));
 	}
+	if (listsize) {
+		zone->blocks =  
+			memblock_alloc_node(listsize, __alignof__(struct thp_block_util_entry),
+					zone_to_nid(zone));
+		if (!zone->blocks) {
+			panic("Failed to allocate %ld bytes for zone %s thp block list on node %d\n",
+					listsize, zone->name, zone_to_nid(zone));
+		}
+	}
 }
 #else
 static inline void setup_usemap(struct zone *zone) {}
 #endif /* CONFIG_SPARSEMEM */
+
+static void __init thp_block_init_zone(struct zone *zone)
+{
+	INIT_LIST_HEAD(&zone->block_lists);
+	spin_lock_init(&zone->block_list_lock);
+}
 
 #ifdef CONFIG_HUGETLB_PAGE_SIZE_VARIABLE
 
@@ -1633,6 +1661,7 @@ static void __init free_area_init_core(struct pglist_data *pgdat)
 			continue;
 
 		setup_usemap(zone);
+		thp_block_init_zone(zone);
 		init_currently_empty_zone(zone, zone->zone_start_pfn, size);
 	}
 }

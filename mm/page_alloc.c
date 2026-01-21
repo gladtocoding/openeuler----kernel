@@ -330,6 +330,178 @@ static inline bool deferred_pages_enabled(void)
 }
 #endif /* CONFIG_DEFERRED_STRUCT_PAGE_INIT */
 
+static inline bool block_ready(struct thp_block_util_entry *block) {return block->start_pfn != 0;}
+ 
+static inline struct thp_block_util_entry *pfn_to_thp_block_entry(const struct page *page,
+								unsigned long pfn) 
+{
+#ifdef CONFIG_SPARSEMEM
+	return section_to_thp_blocks(__pfn_to_section(pfn)) + ((pfn & (PAGES_PER_SECTION-1)) >> pageblock_order);
+#else
+	pfn = pfn - pageblock_start_pfn(page_zone(page)->zone_start_pfn);
+	return page_zone(page)->blocks + (pfn >> pageblock_order);
+#endif /* CONFIG_SPARSEMEM */
+}
+ 
+int block_ready_migration(struct thp_block_util_entry *block) 
+{
+    int used;
+    if (!block_ready(block))
+        return 0;
+    used = get_block_used(block);
+    if (get_block_mig(block) != used)
+        return 0;
+    if (used > migrate_threshold || used == 0)
+        return 0;
+    return 1;
+}
+ 
+static void put_block_to_suitable_list(struct zone *zone, struct thp_block_util_entry *block) 
+{
+	int migritable = 0;
+    if (block->tick > 0) {
+        block->tick--;
+    } else if (block_ready_migration(block)) {
+        migritable = 1;
+    }
+    if (block->list_mark != migritable) {
+        unsigned long flags;
+        spin_lock_irqsave(&zone->block_list_lock, flags);
+        if(block->list_mark != migritable) {
+            if(migritable == 1) {
+                if(get_block_used(block) <= migrate_threshold / 2) {
+                    list_add(&block->list_type, &zone->block_lists);
+                } else {
+                    list_add_tail(&block->list_type, &zone->block_lists);
+                }
+            } else if(block->list_mark == 1) {
+                list_del(&block->list_type);
+            }
+            block->list_mark = migritable;
+        }
+        spin_unlock_irqrestore(&zone->block_list_lock, flags);
+    }
+}
+ 
+int test_and_set_block_isolated(struct page *page) 
+{
+    struct thp_block_util_entry *block = pfn_to_thp_block_entry(page, page_to_pfn(page));
+    int isolated = atomic_cmpxchg(&block->isolated, 0, 1);
+    return isolated;
+}
+ 
+void clear_block_isolated(struct page *page) 
+{
+    struct thp_block_util_entry *block = pfn_to_thp_block_entry(page, page_to_pfn(page));
+    BUG_ON(!atomic_cmpxchg(&block->isolated, 1, 0));
+}
+ 
+void __set_block_skip(struct zone *zone, struct thp_block_util_entry *block)
+{
+    block->tick = block_max_tick;
+    put_block_to_suitable_list(zone, block);
+}
+ 
+void set_block_skip(struct zone *zone, struct page *page) 
+{
+    struct thp_block_util_entry *block = pfn_to_thp_block_entry(page, page_to_pfn(page));
+    __set_block_skip(zone, block);
+}
+ 
+static void thp_block_reset(struct zone *zone, struct page *page) 
+{
+    unsigned long pfn = page_to_pfn(page);
+    struct thp_block_util_entry *block = pfn_to_thp_block_entry(page, pfn);
+    block->list_mark = 0;
+    atomic_set(&block->isolated, 0);
+    set_block_used(block, pageblock_nr_pages);
+    set_block_mig(block, 0);
+    block->tick = 0;
+    INIT_LIST_HEAD(&block->list_type);
+    put_block_to_suitable_list(zone, block);
+    block->start_pfn = pageblock_start_pfn(pfn);
+}
+ 
+static void __thp_block_add_used_page(struct zone *zone, struct page *page, long nr_pages) 
+{
+    struct thp_block_util_entry *block = pfn_to_thp_block_entry(page, page_to_pfn(page));
+    if (!block_ready(block)) {
+        thp_block_reset(zone, page);
+    }
+    add_block_used(block, nr_pages);
+    put_block_to_suitable_list(zone, block);
+}
+ 
+void thp_block_add_used_page(struct zone *zone, struct page *page, unsigned long order) 
+{
+    unsigned long pfn = page_to_pfn(page);
+    unsigned long total_pages = 1UL << order;
+    while (total_pages) {
+        long nr_pages = min(total_pages, pageblock_nr_pages);
+        __thp_block_add_used_page(zone, pfn_to_page(pfn), nr_pages);
+        pfn += nr_pages;
+        total_pages -= nr_pages;
+    }
+}
+ 
+void thp_block_dec_used_page(struct zone *zone, struct page *page, unsigned long order) 
+{
+    unsigned long pfn = page_to_pfn(page);
+    unsigned long total_pages = 1UL << order;
+    while (total_pages) {
+        long nr_pages = min(total_pages, pageblock_nr_pages);
+        __thp_block_add_used_page(zone, pfn_to_page(pfn), -nr_pages);
+        pfn += nr_pages;
+        total_pages -= nr_pages;
+    }
+}
+ 
+static void __thp_block_add_mig_folio(struct zone* zone, struct page *page, long nr_pages, unsigned long flag) 
+{
+    struct thp_block_util_entry *block = pfn_to_thp_block_entry(page, page_to_pfn(page));
+    if (!block_ready(block)) {
+        thp_block_reset(zone, page);
+    }
+    if (flag == PG_lru) {
+        add_block_mig(block, nr_pages);
+        put_block_to_suitable_list(zone, block);
+    }
+}
+void thp_block_add_mig_folio(struct folio *folio, unsigned long flag) 
+{
+    struct zone *zone = page_zone(&folio->page);
+    unsigned long total_pages = folio_nr_pages(folio);
+    unsigned long pfn = folio_pfn(folio);
+    while (total_pages) {
+        long nr_pages = min(total_pages, pageblock_nr_pages);
+        __thp_block_add_mig_folio(zone, pfn_to_page(pfn), nr_pages, flag);
+        pfn += nr_pages;
+        total_pages -= nr_pages;
+    }
+}
+ 
+void thp_block_add_mig_page(struct page *page, unsigned long flag) 
+{
+    __thp_block_add_mig_folio(page_zone(page), page, 1, flag);
+}
+ 
+void thp_block_dec_mig_folio(struct folio *folio, unsigned long flag) 
+{
+    struct zone *zone = page_zone(&folio->page);
+    unsigned long total_pages = folio_nr_pages(folio);
+    unsigned long pfn = folio_pfn(folio);
+    while (total_pages) {
+        long nr_pages = min(total_pages, pageblock_nr_pages);
+        __thp_block_add_mig_folio(zone, pfn_to_page(pfn), -nr_pages, flag);
+        pfn += nr_pages;
+        total_pages -= nr_pages;
+    }
+}
+void thp_block_dec_mig_page(struct page *page, unsigned long flag) 
+{
+	__thp_block_add_mig_folio(page_zone(page), page, -1, flag);
+}
+
 /* Return a pointer to the bitmap storing bits affecting a block of pages */
 static inline unsigned long *get_pageblock_bitmap(const struct page *page,
 							unsigned long pfn)

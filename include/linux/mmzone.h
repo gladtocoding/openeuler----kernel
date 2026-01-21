@@ -901,8 +901,13 @@ struct zone {
 	 * Flags for a pageblock_nr_pages block. See pageblock-flags.h.
 	 * In SPARSEMEM, this map is stored in struct mem_section
 	 */
+	/* thp block */
+	struct thp_block_util_entry *blocks;
 	unsigned long		*pageblock_flags;
 #endif /* CONFIG_SPARSEMEM */
+
+	struct list_head block_lists;
+    spinlock_t block_list_lock;
 
 	/* zone_start_pfn == zone_start_paddr >> PAGE_SHIFT */
 	unsigned long		zone_start_pfn;
@@ -1868,6 +1873,7 @@ struct mem_section_usage {
 	DECLARE_BITMAP(subsection_map, SUBSECTIONS_PER_SECTION);
 #endif
 	/* See declaration of similar field in struct zone */
+	struct thp_block_util_entry *blocks;
 	unsigned long pageblock_flags[0];
 };
 
@@ -1924,6 +1930,11 @@ extern struct mem_section mem_section[NR_SECTION_ROOTS][SECTIONS_PER_ROOT];
 static inline unsigned long *section_to_usemap(struct mem_section *ms)
 {
 	return ms->usage->pageblock_flags;
+}
+
+static inline struct thp_block_util_entry *section_to_thp_blocks(struct mem_section *ms) 
+{
+	return ms->usage->blocks;
 }
 
 static inline struct mem_section *__nr_to_section(unsigned long nr)
