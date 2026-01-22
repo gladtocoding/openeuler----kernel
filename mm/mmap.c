@@ -48,6 +48,7 @@
 #include <linux/sched/mm.h>
 #include <linux/ksm.h>
 #include <linux/share_pool.h>
+#include <linux/numa_user_replication.h>
 
 #include <linux/uaccess.h>
 #include <asm/cacheflush.h>
@@ -1432,6 +1433,14 @@ unsigned long __do_mmap_mm(struct mm_struct *mm, struct file *file, unsigned lon
 			vm_flags |= VM_NORESERVE;
 	}
 
+#ifdef CONFIG_USER_REPLICATION
+	if (memcg_replication_enabled(mm) || (flags & MAP_REPLICA)) {
+		vm_flags |= VM_REPLICA_INIT;
+		if (vmflags_might_be_replicated(vm_flags))
+			vm_flags |= VM_REPLICA_COMMIT;
+	}
+#endif
+
 	addr = __mmap_region(mm, file, addr, len, vm_flags, pgoff, uf);
 	if (!IS_ERR_VALUE(addr) &&
 	    ((vm_flags & VM_LOCKED) ||
@@ -1840,7 +1849,14 @@ generic_get_unmapped_area_topdown(struct file *filp, unsigned long addr,
 			return addr;
 	}
 
+#ifdef CONFIG_USER_REPLICATION
+	if (flags & MAP_REPLICA)
+		info.flags = 0;
+	else
+		info.flags = VM_UNMAPPED_AREA_TOPDOWN;
+#else
 	info.flags = VM_UNMAPPED_AREA_TOPDOWN;
+#endif
 	info.length = len;
 	info.low_limit = PAGE_SIZE;
 	info.high_limit = arch_get_mmap_base(addr, mm->mmap_base);
@@ -3198,6 +3214,14 @@ static int do_brk_flags(struct vma_iterator *vmi, struct vm_area_struct *vma,
 	 * Note: This happens *after* clearing old mappings in some code paths.
 	 */
 	flags |= VM_DATA_DEFAULT_FLAGS | VM_ACCOUNT | mm->def_flags;
+#ifdef CONFIG_USER_REPLICATION
+	if (memcg_replication_enabled(mm)) {
+		flags |= VM_REPLICA_INIT;
+		if (vmflags_might_be_replicated(flags))
+			flags |= VM_REPLICA_COMMIT;
+	}
+#endif
+
 	if (!may_expand_vm(mm, flags, len >> PAGE_SHIFT))
 		return -ENOMEM;
 
@@ -3665,6 +3689,14 @@ static struct vm_area_struct *__install_special_mapping(
 
 	vma->vm_ops = ops;
 	vma->vm_private_data = priv;
+
+#ifdef CONFIG_USER_REPLICATION
+	if (memcg_replication_enabled(mm)) {
+		__vm_flags_mod(vma, VM_REPLICA_INIT, VM_NONE);
+		if (vma_might_be_replicated(vma))
+			__vm_flags_mod(vma, VM_REPLICA_COMMIT, VM_NONE);
+	}
+#endif
 
 	ret = insert_vm_struct(mm, vma);
 	if (ret)
