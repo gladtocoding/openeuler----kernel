@@ -42,6 +42,7 @@
 #include <linux/completion.h>
 #include <linux/suspend.h>
 #include <linux/zswap.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/tlbflush.h>
 #include <linux/swapops.h>
@@ -2015,7 +2016,7 @@ static int unuse_pte(struct vm_area_struct *vma, pmd_t *pmd,
 	if (pte_swp_uffd_wp(old_pte))
 		new_pte = pte_mkuffd_wp(new_pte);
 setpte:
-	set_pte_at(vma->vm_mm, addr, pte, new_pte);
+	set_pte_at_replicated(vma->vm_mm, addr, pte, new_pte);
 	swap_free(entry);
 out:
 	if (pte)

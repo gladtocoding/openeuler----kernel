@@ -22,6 +22,9 @@ static inline pgd_t *numa_replicate_pgt_pgd(int nid)
 	pgd_page = alloc_pages_node(nid, GFP_PGTABLE_KERNEL, 2);
 	BUG_ON(pgd_page == NULL);
 
+	SetPageReplicated(pgd_page);
+	SetPageReplicated(pgd_page + 2);
+
 	new_pgd = (pgd_t *)page_address(pgd_page);
 	new_pgd += (PAGE_SIZE * 2 / sizeof(pgd_t)); //Extra pages for KPTI
 	copy_page(new_pgd, swapper_pg_dir);
