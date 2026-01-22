@@ -606,7 +606,7 @@ void __init preallocate_vmalloc_pages(void)
 {
 	unsigned long addr;
 
-	for (addr = MODULES_VADDR; addr <= VMALLOC_END;
+	for (addr = MODULES_VADDR; addr <= VMALLOC_END && addr != 0UL;
 			addr = ALIGN(addr + 1, PGDIR_SIZE)) {
 		pgd_t *pgd = pgd_offset_k(addr);
 		p4d_t *p4d;

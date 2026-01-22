@@ -14,6 +14,7 @@
 #include <linux/pagewalk.h>
 #include <linux/rmap.h>
 #include <linux/swapops.h>
+#include <linux/numa_user_replication.h>
 #include <asm/tlbflush.h>
 #include "internal.h"
 
@@ -200,17 +201,17 @@ again:
 			anon_exclusive = folio_test_anon(folio) &&
 					  PageAnonExclusive(page);
 			if (anon_exclusive) {
-				pte = ptep_clear_flush(vma, addr, ptep);
+				pte = ptep_clear_flush_replicated(vma, addr, ptep);
 
 				if (folio_try_share_anon_rmap_pte(folio, page)) {
-					set_pte_at(mm, addr, ptep, pte);
+					set_pte_at_replicated(mm, addr, ptep, pte);
 					folio_unlock(folio);
 					folio_put(folio);
 					mpfn = 0;
 					goto next;
 				}
 			} else {
-				pte = ptep_get_and_clear(mm, addr, ptep);
+				pte = ptep_get_and_clear_replicated(mm, addr, ptep);
 			}
 
 			migrate->cpages++;
@@ -247,7 +248,7 @@ again:
 				if (pte_swp_uffd_wp(pte))
 					swp_pte = pte_swp_mkuffd_wp(swp_pte);
 			}
-			set_pte_at(mm, addr, ptep, swp_pte);
+			set_pte_at_replicated(mm, addr, ptep, swp_pte);
 
 			/*
 			 * This is like regular unmap: we remove the rmap and
@@ -534,6 +535,8 @@ int migrate_vma_setup(struct migrate_vma *args)
 		return -EINVAL;
 	if (args->fault_page && !is_device_private_page(args->fault_page))
 		return -EINVAL;
+	if (vma_has_replicas(args->vma))
+		return -EINVAL;
 
 	memset(args->src, 0, sizeof(*args->src) * nr_pages);
 	args->cpages = 0;
@@ -664,12 +667,12 @@ static void migrate_vma_insert_page(struct migrate_vma *migrate,
 
 	if (flush) {
 		flush_cache_page(vma, addr, pte_pfn(orig_pte));
-		ptep_clear_flush(vma, addr, ptep);
-		set_pte_at_notify(mm, addr, ptep, entry);
+		ptep_clear_flush_replicated(vma, addr, ptep);
+		set_pte_at_notify_replicated(mm, addr, ptep, entry);
 		update_mmu_cache(vma, addr, ptep);
 	} else {
 		/* No need to invalidate - it was non-present before */
-		set_pte_at(mm, addr, ptep, entry);
+		set_pte_at_replicated(mm, addr, ptep, entry);
 		update_mmu_cache(vma, addr, ptep);
 	}
 
