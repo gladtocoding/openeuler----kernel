@@ -75,6 +75,7 @@
 #include <linux/memremap.h>
 #include <linux/userfaultfd_k.h>
 #include <linux/mm_inline.h>
+#include <linux/numa_user_replication.h>
 
 #include <asm/tlbflush.h>
 
@@ -843,7 +844,7 @@ static bool folio_referenced_one(struct folio *folio,
 				referenced++;
 			}
 
-			if (ptep_clear_flush_young_notify(vma, address,
+			if (ptep_clear_flush_young_notify_replicated(vma, address,
 						pvmw.pte))
 				referenced++;
 		} else if (IS_ENABLED(CONFIG_TRANSPARENT_HUGEPAGE)) {
@@ -992,10 +993,10 @@ static int page_vma_mkclean_one(struct page_vma_mapped_walk *pvmw)
 				continue;
 
 			flush_cache_page(vma, address, pte_pfn(entry));
-			entry = ptep_clear_flush(vma, address, pte);
+			entry = ptep_clear_flush_replicated(vma, address, pte);
 			entry = pte_wrprotect(entry);
 			entry = pte_mkclean(entry);
-			set_pte_at(vma->vm_mm, address, pte, entry);
+			set_pte_at_replicated(vma->vm_mm, address, pte, entry);
 			ret = 1;
 		} else {
 #ifdef CONFIG_TRANSPARENT_HUGEPAGE
@@ -1744,11 +1745,11 @@ static bool try_to_unmap_one(struct folio *folio, struct vm_area_struct *vma,
 				 * transition on a cached TLB entry is written through
 				 * and traps if the PTE is unmapped.
 				 */
-				pteval = ptep_get_and_clear(mm, address, pvmw.pte);
+				pteval = ptep_get_and_clear_replicated(mm, address, pvmw.pte);
 
 				set_tlb_ubc_flush_pending(mm, pteval, address);
 			} else {
-				pteval = ptep_clear_flush(vma, address, pvmw.pte);
+				pteval = ptep_clear_flush_replicated(vma, address, pvmw.pte);
 			}
 		}
 
@@ -1775,7 +1776,7 @@ static bool try_to_unmap_one(struct folio *folio, struct vm_area_struct *vma,
 			} else {
 				dec_mm_counter(mm, mm_counter(folio));
 				add_reliable_folio_counter(folio, mm, -1);
-				set_pte_at(mm, address, pvmw.pte, pteval);
+				set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 			}
 
 		} else if (pte_unused(pteval) && !userfaultfd_armed(vma)) {
@@ -1839,18 +1840,18 @@ static bool try_to_unmap_one(struct folio *folio, struct vm_area_struct *vma,
 				 * If the folio was redirtied, it cannot be
 				 * discarded. Remap the page to page table.
 				 */
-				set_pte_at(mm, address, pvmw.pte, pteval);
+				set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 				folio_set_swapbacked(folio);
 				goto walk_abort;
 			}
 
 			if (swap_duplicate(entry) < 0) {
-				set_pte_at(mm, address, pvmw.pte, pteval);
+				set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 				goto walk_abort;
 			}
 			if (arch_unmap_one(mm, vma, address, pteval) < 0) {
 				swap_free(entry);
-				set_pte_at(mm, address, pvmw.pte, pteval);
+				set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 				goto walk_abort;
 			}
 
@@ -1858,7 +1859,7 @@ static bool try_to_unmap_one(struct folio *folio, struct vm_area_struct *vma,
 			if (anon_exclusive &&
 			    folio_try_share_anon_rmap_pte(folio, subpage)) {
 				swap_free(entry);
-				set_pte_at(mm, address, pvmw.pte, pteval);
+				set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 				goto walk_abort;
 			}
 			if (list_empty(&mm->mmlist)) {
@@ -1877,7 +1878,7 @@ static bool try_to_unmap_one(struct folio *folio, struct vm_area_struct *vma,
 				swp_pte = pte_swp_mksoft_dirty(swp_pte);
 			if (pte_uffd_wp(pteval))
 				swp_pte = pte_swp_mkuffd_wp(swp_pte);
-			set_pte_at(mm, address, pvmw.pte, swp_pte);
+			set_pte_at_replicated(mm, address, pvmw.pte, swp_pte);
 		} else {
 			/*
 			 * This is a locked file-backed folio,
@@ -2115,11 +2116,11 @@ static bool try_to_migrate_one(struct folio *folio, struct vm_area_struct *vma,
 				 * transition on a cached TLB entry is written through
 				 * and traps if the PTE is unmapped.
 				 */
-				pteval = ptep_get_and_clear(mm, address, pvmw.pte);
+				pteval = ptep_get_and_clear_replicated(mm, address, pvmw.pte);
 
 				set_tlb_ubc_flush_pending(mm, pteval, address);
 			} else {
-				pteval = ptep_clear_flush(vma, address, pvmw.pte);
+				pteval = ptep_clear_flush_replicated(vma, address, pvmw.pte);
 			}
 		}
 
@@ -2161,7 +2162,7 @@ static bool try_to_migrate_one(struct folio *folio, struct vm_area_struct *vma,
 				swp_pte = pte_swp_mksoft_dirty(swp_pte);
 			if (pte_swp_uffd_wp(pteval))
 				swp_pte = pte_swp_mkuffd_wp(swp_pte);
-			set_pte_at(mm, pvmw.address, pvmw.pte, swp_pte);
+			set_pte_at_replicated(mm, pvmw.address, pvmw.pte, swp_pte);
 			trace_set_migration_pte(pvmw.address, pte_val(swp_pte),
 						compound_order(&folio->page));
 			/*
@@ -2177,7 +2178,7 @@ static bool try_to_migrate_one(struct folio *folio, struct vm_area_struct *vma,
 			} else {
 				dec_mm_counter(mm, mm_counter(folio));
 				add_reliable_folio_counter(folio, mm, -1);
-				set_pte_at(mm, address, pvmw.pte, pteval);
+				set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 			}
 
 		} else if (pte_unused(pteval) && !userfaultfd_armed(vma)) {
@@ -2202,7 +2203,7 @@ static bool try_to_migrate_one(struct folio *folio, struct vm_area_struct *vma,
 					set_huge_pte_at(mm, address, pvmw.pte,
 							pteval, hsz);
 				else
-					set_pte_at(mm, address, pvmw.pte, pteval);
+					set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 				ret = false;
 				page_vma_mapped_walk_done(&pvmw);
 				break;
@@ -2222,7 +2223,7 @@ static bool try_to_migrate_one(struct folio *folio, struct vm_area_struct *vma,
 				}
 			} else if (anon_exclusive &&
 				   folio_try_share_anon_rmap_pte(folio, subpage)) {
-				set_pte_at(mm, address, pvmw.pte, pteval);
+				set_pte_at_replicated(mm, address, pvmw.pte, pteval);
 				ret = false;
 				page_vma_mapped_walk_done(&pvmw);
 				break;
@@ -2255,7 +2256,7 @@ static bool try_to_migrate_one(struct folio *folio, struct vm_area_struct *vma,
 				set_huge_pte_at(mm, address, pvmw.pte, swp_pte,
 						hsz);
 			else
-				set_pte_at(mm, address, pvmw.pte, swp_pte);
+				set_pte_at_replicated(mm, address, pvmw.pte, swp_pte);
 			trace_set_migration_pte(address, pte_val(swp_pte),
 						compound_order(&folio->page));
 			/*
@@ -2369,7 +2370,7 @@ static bool page_make_device_exclusive_one(struct folio *folio,
 
 		/* Nuke the page table entry. */
 		flush_cache_page(vma, address, pte_pfn(ptent));
-		pteval = ptep_clear_flush(vma, address, pvmw.pte);
+		pteval = ptep_clear_flush_replicated(vma, address, pvmw.pte);
 
 		/* Set the dirty flag on the folio now the pte is gone. */
 		if (pte_dirty(pteval))
@@ -2400,7 +2401,7 @@ static bool page_make_device_exclusive_one(struct folio *folio,
 		if (pte_uffd_wp(pteval))
 			swp_pte = pte_swp_mkuffd_wp(swp_pte);
 
-		set_pte_at(mm, address, pvmw.pte, swp_pte);
+		set_pte_at_replicated(mm, address, pvmw.pte, swp_pte);
 
 		/*
 		 * There is a reference on the page for the swap entry which has
