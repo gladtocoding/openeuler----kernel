@@ -162,6 +162,10 @@
 #include <linux/oenetcls.h>
 const struct oecls_hook_ops __rcu *oecls_ops __read_mostly;
 EXPORT_SYMBOL_GPL(oecls_ops);
+struct static_key_false oecls_rps_needed __read_mostly;
+EXPORT_SYMBOL(oecls_rps_needed);
+struct static_key_false oecls_localrps_needed __read_mostly;
+EXPORT_SYMBOL(oecls_localrps_needed);
 #endif
 
 static DEFINE_SPINLOCK(ptype_lock);
@@ -5194,6 +5198,12 @@ static int netif_rx_internal(struct sk_buff *skb)
 
 	trace_netif_rx(skb);
 
+#if IS_ENABLED(CONFIG_OENETCLS)
+	if (static_branch_unlikely(&oecls_localrps_needed)) {
+		if (oenetcls_skb_set_localcpu(skb, enqueue_to_backlog, &ret))
+			return ret;
+	}
+#endif
 #ifdef CONFIG_RPS
 	if (static_branch_unlikely(&rps_needed)) {
 		struct rps_dev_flow voidflow, *rflow = &voidflow;
@@ -5882,6 +5892,14 @@ static int netif_receive_skb_internal(struct sk_buff *skb)
 		return NET_RX_SUCCESS;
 
 	rcu_read_lock();
+#if IS_ENABLED(CONFIG_OENETCLS)
+	if (static_branch_unlikely(&oecls_rps_needed)) {
+		if (oenetcls_skb_set_cpu(skb, enqueue_to_backlog, &ret)) {
+			rcu_read_unlock();
+			return ret;
+		}
+	}
+#endif
 #ifdef CONFIG_RPS
 	if (static_branch_unlikely(&rps_needed)) {
 		struct rps_dev_flow voidflow, *rflow = &voidflow;
@@ -5894,11 +5912,6 @@ static int netif_receive_skb_internal(struct sk_buff *skb)
 		}
 	}
 #endif
-
-#if IS_ENABLED(CONFIG_OENETCLS)
-	oenetcls_skb_set_cpu(skb);
-#endif
-
 	ret = __netif_receive_skb(skb);
 	rcu_read_unlock();
 	return ret;
@@ -5919,6 +5932,10 @@ void netif_receive_skb_list_internal(struct list_head *head)
 	list_splice_init(&sublist, head);
 
 	rcu_read_lock();
+#if IS_ENABLED(CONFIG_OENETCLS)
+	if (static_branch_unlikely(&oecls_rps_needed))
+		oenetcls_skblist_set_cpu(head, enqueue_to_backlog);
+#endif
 #ifdef CONFIG_RPS
 	if (static_branch_unlikely(&rps_needed)) {
 		list_for_each_entry_safe(skb, next, head, list) {
@@ -5933,11 +5950,6 @@ void netif_receive_skb_list_internal(struct list_head *head)
 		}
 	}
 #endif
-
-#if IS_ENABLED(CONFIG_OENETCLS)
-	oenetcls_skblist_set_cpu(head);
-#endif
-
 	__netif_receive_skb_list(head);
 	rcu_read_unlock();
 }
