@@ -59,8 +59,13 @@ typedef unsigned int __bitwise gfp_t;
 #define ___GFP_SKIP_ZERO	0
 #define ___GFP_SKIP_KASAN	0
 #endif
+#ifdef CONFIG_USER_REPLICATION
+#define ___GFP_MAYDIE		0x4000000u
+#else
+#define ___GFP_MAYDIE		0
+#endif
 #ifdef CONFIG_LOCKDEP
-#define ___GFP_NOLOCKDEP	0x4000000u
+#define ___GFP_NOLOCKDEP	0x8000000u
 #else
 #define ___GFP_NOLOCKDEP	0
 #endif
@@ -257,8 +262,11 @@ typedef unsigned int __bitwise gfp_t;
 /* Alloc memory from mirrored region */
 #define __GFP_RELIABLE ((__force gfp_t)___GFP_RELIABLE)
 
+/* May fallback to oom-killer when used with __GFP_THISNODE */
+#define __GFP_MAYDIE ((__force gfp_t)___GFP_MAYDIE)
+
 /* Room for N __GFP_FOO bits */
-#define __GFP_BITS_SHIFT (26 + IS_ENABLED(CONFIG_LOCKDEP))
+#define __GFP_BITS_SHIFT (27 + IS_ENABLED(CONFIG_LOCKDEP))
 #define __GFP_BITS_MASK ((__force gfp_t)((1 << __GFP_BITS_SHIFT) - 1))
 
 /**
