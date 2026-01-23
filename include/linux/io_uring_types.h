@@ -215,6 +215,7 @@ struct io_ring_ctx {
 		struct percpu_ref	refs;
 
 		enum task_work_notify_mode	notify_method;
+		KABI_FILL_HOLE(unsigned int	ext_flags);
 	} ____cacheline_aligned_in_smp;
 
 	/* submission data */
@@ -290,6 +291,7 @@ struct io_ring_ctx {
 		atomic_t		cq_wait_nr;
 		atomic_t		cq_timeouts;
 		struct wait_queue_head	cq_wait;
+		KABI_FILL_HOLE(ktime_t	sq_thread_wakeup_period);
 	} ____cacheline_aligned_in_smp;
 
 	/* timeouts */
