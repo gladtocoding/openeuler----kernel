@@ -1535,6 +1535,15 @@ static struct ctl_table vm_table[] = {
 		.extra2		= &vm_cache_limit_ratio_max,
 	},
 #endif
+	{
+		.procname	= "force_cgroup_v2_swappiness",
+		.data		= &force_cgroup_v2_swappiness,
+		.maxlen		= sizeof(force_cgroup_v2_swappiness),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec_minmax,
+		.extra1		= &zero,
+		.extra2		= &one,
+	},
 #ifdef CONFIG_HUGETLB_PAGE
 	{
 		.procname	= "nr_hugepages",
