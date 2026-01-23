@@ -215,6 +215,10 @@ struct io_ring_ctx {
 		struct percpu_ref	refs;
 
 		enum task_work_notify_mode	notify_method;
+#ifndef __GENKSYMS__
+		unsigned int		ext_flags;
+		ktime_t			sq_thread_wakeup_period;
+#endif
 	} ____cacheline_aligned_in_smp;
 
 	/* submission data */
