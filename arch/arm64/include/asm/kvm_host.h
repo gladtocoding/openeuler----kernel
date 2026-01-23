@@ -689,6 +689,7 @@ struct kvm_vcpu_arch {
 		u64 prod_el2;
 	} hdbss)
 #endif
+	KABI_EXTEND(u64 fpmr)
 };
 
 /*
