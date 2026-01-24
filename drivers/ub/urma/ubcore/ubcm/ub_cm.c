@@ -15,6 +15,7 @@
 #include <linux/fs.h>
 #include <linux/version.h>
 #include <ub/urma/ubcore_uapi.h>
+#include "ubcore_priv.h"
 #include "ubcm_log.h"
 #include "ubcm_genl.h"
 #include "ub_mad.h"
@@ -78,19 +79,22 @@ static int ubcm_get_ubc_dev(struct ubcore_device *device)
 		return -EINVAL;
 	}
 
-	atomic_inc(&device->use_cnt);
+	atomic_inc(&device->ref_cnt);
 	return 0;
 }
 
 static void ubcm_put_ubc_dev(struct ubcore_device *device)
 {
+	struct ubcore_device_base *base;
+
 	if (IS_ERR_OR_NULL(device)) {
 		ubcm_log_err("Invalid parameter.\n");
 		return;
 	}
 
-	if (atomic_dec_and_test(&device->use_cnt))
-		complete(&device->comp);
+	base = device->base;
+	if (atomic_dec_and_test(&device->ref_cnt))
+		complete(&base->comp);
 }
 
 static void ubcm_get_device(struct ubcm_device *cm_dev)
