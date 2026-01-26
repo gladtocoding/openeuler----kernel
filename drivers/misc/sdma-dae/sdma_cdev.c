@@ -225,11 +225,16 @@ static int sdma_wait_cq_writeback(struct hisi_sdma_channel *pchannel)
 	while (!sdma_channel_is_quiescent(pchannel) && cnt++ < SDMA_POLL_TIMEOUT) {
 		cq_tail = sdma_channel_get_cq_tail(pchannel);
 		sdma_channel_set_cq_head(pchannel, cq_tail);
-		pchannel->sync_info_base->cq_head = (u16)cq_tail;
-		pchannel->sync_info_base->cq_tail = (u16)cq_tail;
-		pchannel->sync_info_base->sq_head = (u16)cq_tail;
 		msleep(SDMA_POLL_DELAY);
 	}
+
+	/* Flip cq_vld if circular queue reversed */
+	if ((u16)cq_tail < pchannel->sync_info_base->cq_head)
+		pchannel->sync_info_base->cq_vld ^= 1;
+
+	pchannel->sync_info_base->cq_head = (u16)cq_tail;
+	pchannel->sync_info_base->cq_tail = (u16)cq_tail;
+	pchannel->sync_info_base->sq_head = (u16)cq_tail;
 
 	if (cnt > SDMA_POLL_TIMEOUT)
 		return -ETIMEDOUT;
@@ -1406,7 +1411,7 @@ static int sdma_core_open(struct inode *inode, struct file *file)
 	}
 	sdma_dev = inode->i_rdev;
 	sdma_idx = MINOR(sdma_dev);
-	if (sdma_idx >= HISI_SDMA_MAX_DEVS) {
+	if (sdma_idx >= g_info.core_dev->sdma_device_num) {
 		pr_err("Wrong id of sdma device\n");
 		return -ENODEV;
 	}
@@ -1433,8 +1438,6 @@ ssize_t sdma_read_info(struct file *file, char __user *buf SDMA_UNUSED, size_t s
 	else
 		dev_info(dev, "SDMA is running unter safe mode\n");
 
-	if (share_chns > pdev->nr_channel)
-		share_chns = pdev->nr_channel;
 	dev_info(dev, "SDMA%u has %u channels in total, %u share_channels\n",
 		 pdev->idx, pdev->nr_channel, share_chns);
 
