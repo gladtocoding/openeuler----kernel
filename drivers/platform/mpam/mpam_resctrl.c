@@ -151,14 +151,9 @@ u32 resctrl_arch_get_num_closid(struct rdt_resource *ignored)
 	return mpam_intpartid_max + 1;
 }
 
-static u32 get_num_reqpartid(void)
+u32 get_num_reqpartid(void)
 {
 	return mpam_partid_max + 1;
-}
-
-u32 get_num_reqpartid_per_closid(void)
-{
-	return get_num_reqpartid() / resctrl_arch_get_num_closid(NULL);
 }
 
 u32 resctrl_arch_system_num_rmid_idx(void)
@@ -186,12 +181,28 @@ static u32 rmid2pmg(u32 rmid)
 	return rmid & pmg_mask;
 }
 
+static u32 req_pmg2rmid(u32 reqpartid, u32 pmg)
+{
+	u8 pmg_shift = fls(mpam_pmg_max);
+	u32 pmg_mask = ~(~0 << pmg_shift);
+
+	return (reqpartid << pmg_shift) | (pmg & pmg_mask);
+}
+
+static u32 *reqpartid_map;
+
 u32 req2intpartid(u32 reqpartid)
 {
-	u8 intpartid_shift = fls(mpam_intpartid_max);
-	u32 intpartid_mask = ~(~0 << intpartid_shift);
+	WARN_ON_ONCE(reqpartid >= get_num_reqpartid());
 
-	return reqpartid & intpartid_mask;
+	/*
+	 * Directly return intPartid in case that mpam_reset_ris() access
+	 * NULL pointer.
+	 */
+	if (reqpartid < resctrl_arch_get_num_closid(NULL))
+		return reqpartid;
+
+	return reqpartid_map[reqpartid];
 }
 
 /*
@@ -1202,6 +1213,78 @@ static int mpam_resctrl_resource_init(struct mpam_resctrl_res *res)
 	return 0;
 }
 
+static int reqpartid_init(void)
+{
+	int req_num, idx;
+
+	req_num = get_num_reqpartid();
+	reqpartid_map = kcalloc(req_num, sizeof(u32), GFP_KERNEL);
+	if (!reqpartid_map)
+		return -ENOMEM;
+
+	for (idx = 0; idx < req_num; idx++) {
+		if (idx < resctrl_arch_get_num_closid(NULL))
+			reqpartid_map[idx] = idx;
+		else
+			/* dummy intPartid */
+			reqpartid_map[idx] = U32_MAX;
+	}
+
+	return 0;
+}
+
+void reqpartid_exit(void)
+{
+	kfree(reqpartid_map);
+}
+
+void update_rmid_entries_for_reqpartid(u32 reqpartid)
+{
+	int pmg;
+
+	for (pmg = 0; pmg <= mpam_pmg_max; pmg++)
+		update_rmid_entry(reqpartid_map[reqpartid],
+				  req_pmg2rmid(reqpartid, pmg));
+}
+
+int resctrl_arch_expand_rmid(u32 intpartid)
+{
+	int i;
+
+	for (i = resctrl_arch_get_num_closid(NULL);
+	     i < get_num_reqpartid(); i++) {
+		if (reqpartid_map[i] == U32_MAX) {
+			reqpartid_map[i] = intpartid;
+			update_rmid_entries_for_reqpartid(i);
+			return i;
+		}
+	}
+
+	return -ENOSPC;
+}
+
+void resctrl_arch_shrink_rmid(u32 closid, u32 rmid)
+{
+	int pmg;
+	int reqpartid = rmid2reqpartid(rmid);
+
+	if (reqpartid < resctrl_arch_get_num_closid(NULL))
+		return;
+
+	WARN_ON_ONCE(closid != req2intpartid(reqpartid));
+
+	for (pmg = 0; pmg <= mpam_pmg_max; pmg++) {
+		if (rmid_is_occupied(reqpartid_map[reqpartid],
+				     req_pmg2rmid(reqpartid, pmg)))
+			break;
+	}
+
+	if (pmg > mpam_pmg_max) {
+		reqpartid_map[reqpartid] = U32_MAX;
+		update_rmid_entries_for_reqpartid(reqpartid);
+	}
+}
+
 int mpam_resctrl_setup(void)
 {
 	int err = 0;
@@ -1233,24 +1316,35 @@ int mpam_resctrl_setup(void)
 	}
 	cpus_read_unlock();
 
-	if (!err && !exposed_alloc_capable && !exposed_mon_capable)
-		err = -EOPNOTSUPP;
+	if (err)
+		return err;
 
-	if (!err) {
-		if (!is_power_of_2(mpam_pmg_max + 1)) {
-			/*
-			 * If not all the partid*pmg values are valid indexes,
-			 * resctrl may allocate pmg that don't exist. This
-			 * should cause an error interrupt.
-			 */
-			pr_warn("Number of PMG is not a power of 2! resctrl may misbehave");
-		}
+	if (!exposed_alloc_capable && !exposed_mon_capable)
+		return -EOPNOTSUPP;
 
-		err = resctrl_init();
-		if (!err)
-			WRITE_ONCE(resctrl_enabled, true);
+	err = reqpartid_init();
+	if (err)
+		return err;
+
+	if (!is_power_of_2(mpam_pmg_max + 1)) {
+		/*
+			* If not all the partid*pmg values are valid indexes,
+			* resctrl may allocate pmg that don't exist. This
+			* should cause an error interrupt.
+			*/
+		pr_warn("Number of PMG is not a power of 2! resctrl may misbehave");
 	}
 
+	err = resctrl_init();
+	if (err)
+		goto err;
+
+	WRITE_ONCE(resctrl_enabled, true);
+
+	return 0;
+
+err:
+	reqpartid_exit();
 	return err;
 }
 
@@ -1261,6 +1355,7 @@ void mpam_resctrl_exit(void)
 
 	WRITE_ONCE(resctrl_enabled, false);
 	resctrl_exit();
+	reqpartid_exit();
 }
 
 u32 resctrl_arch_get_config(struct rdt_resource *r, struct rdt_domain *d,
