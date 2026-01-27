@@ -80,7 +80,7 @@ enum ipi_msg_type {
 	IPI_TIMER,
 	IPI_IRQ_WORK,
 	IPI_WAKEUP,
-#if (CONFIG_TEE_SGI_INTERRUPT)
+#if IS_ENABLED(CONFIG_TEE_SGI_INTERRUPT)
 	IPI_RESERVE,
 	IPI_TPCM,
 #endif
@@ -849,7 +849,7 @@ static const char *ipi_types[NR_IPI] __tracepoint_string = {
 	S(IPI_TIMER, "Timer broadcast interrupts"),
 	S(IPI_IRQ_WORK, "IRQ work interrupts"),
 	S(IPI_WAKEUP, "CPU wake-up interrupts"),
-#if (CONFIG_TEE_SGI_INTERRUPT)
+#if IS_ENABLED(CONFIG_TEE_SGI_INTERRUPT)
 	S(IPI_RESERVE, "reserve id 7 interrupts"),
 	S(IPI_TPCM, "TPCM interrupts"),
 #endif
@@ -944,7 +944,7 @@ static void ipi_cpu_crash_stop(unsigned int cpu, struct pt_regs *regs)
 #endif
 }
 
-#if (CONFIG_TEE_SGI_INTERRUPT)
+#if IS_ENABLED(CONFIG_TEE_SGI_INTERRUPT)
 static DEFINE_SPINLOCK(irq_8_lock);
 static irq_8_handler the_irq_8_handler;
 
@@ -1042,7 +1042,7 @@ static void do_handle_IPI(int ipinr)
 		break;
 #endif
 
-#if (CONFIG_TEE_SGI_INTERRUPT)
+#if IS_ENABLED(CONFIG_TEE_SGI_INTERRUPT)
 	case IPI_RESERVE:
 		pr_crit("CPU%u: IPI message 7 is not supported!", cpu);
 		break;
