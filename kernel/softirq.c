@@ -26,6 +26,10 @@
 #include <linux/tick.h>
 #include <linux/irq.h>
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+#include <asm/fpsimd.h>
+#endif
+
 #define CREATE_TRACE_POINTS
 #include <trace/events/irq.h>
 
@@ -262,6 +266,9 @@ asmlinkage __visible void __softirq_entry __do_softirq(void)
 	__u32 pending;
 	int softirq_bit;
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	struct fpsimd_state state;
+#endif
 	/*
 	 * Mask out PF_MEMALLOC as the current task context is borrowed for the
 	 * softirq. A softirq handled, such as network RX, might set PF_MEMALLOC
@@ -273,8 +280,11 @@ asmlinkage __visible void __softirq_entry __do_softirq(void)
 	account_irq_enter_time(current);
 
 	__local_bh_disable_ip(_RET_IP_, SOFTIRQ_OFFSET);
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	_kernel_fpsimd_save(&state);
+	uaccess_priviliged_state_save();
+#endif
 	in_hardirq = lockdep_softirq_start();
-
 restart:
 	/* Reset the pending bitmask before enabling irqs */
 	set_softirq_pending(0);
@@ -322,6 +332,11 @@ restart:
 
 	lockdep_softirq_end(in_hardirq);
 	account_irq_exit_time(current);
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	uaccess_priviliged_state_restore();
+	_kernel_fpsimd_load(&state);
+#endif
 	__local_bh_enable(SOFTIRQ_OFFSET);
 	WARN_ON_ONCE(in_interrupt());
 	current_restore_flags(old_flags, PF_MEMALLOC);
@@ -612,11 +627,20 @@ static void tasklet_action_common(struct softirq_action *a,
 {
 	struct tasklet_struct *list;
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	struct fpsimd_state state;
+#endif
+
 	local_irq_disable();
 	list = tl_head->head;
 	tl_head->head = NULL;
 	tl_head->tail = &tl_head->head;
 	local_irq_enable();
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	_kernel_fpsimd_save(&state);
+	uaccess_priviliged_state_save();
+#endif
 
 	while (list) {
 		struct tasklet_struct *t = list;
@@ -645,6 +669,11 @@ static void tasklet_action_common(struct softirq_action *a,
 		__raise_softirq_irqoff(softirq_nr);
 		local_irq_enable();
 	}
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	uaccess_priviliged_state_restore();
+	_kernel_fpsimd_load(&state);
+#endif
 }
 
 static __latent_entropy void tasklet_action(struct softirq_action *a)
