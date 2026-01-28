@@ -11,6 +11,28 @@
 #include <asm/assembler.h>
 #include <asm/fpsimdmacros.h>
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+/*
+ * Save the FP registers.
+ *
+ * x0 - pointer to struct fpsimd_state_light
+ */
+SYM_FUNC_START(fpsimd_save_state_light)
+	fpsimd_save_light x0
+	ret
+SYM_FUNC_END(fpsimd_save_state_light)
+
+/*
+ * Load the FP registers.
+ *
+ * x0 - pointer to struct fpsimd_state_light
+ */
+SYM_FUNC_START(fpsimd_load_state_light)
+	fpsimd_restore_light x0
+	ret
+SYM_FUNC_END(fpsimd_load_state_light)
+#endif
+
 /*
  * Save the FP registers.
  *

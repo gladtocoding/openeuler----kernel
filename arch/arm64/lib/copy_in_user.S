@@ -64,6 +64,25 @@ SYM_FUNC_START(__arch_copy_in_user)
 SYM_FUNC_END(__arch_copy_in_user)
 EXPORT_SYMBOL(__arch_copy_in_user)
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	.macro ldsve reg1, reg2, reg3, reg4, ptr
+	USER(9997f, ld1 {\reg1, \reg2, \reg3, \reg4}, [\ptr])
+	.endm
+
+	.macro stsve reg1, reg2, reg3, reg4, ptr
+	USER(9997f, st1 {\reg1, \reg2, \reg3, \reg4}, [\ptr])
+	.endm
+
+SYM_FUNC_START(__arch_copy_in_user_fpsimd)
+	add	end, x0, x2
+	mov	srcin, x1
+#include "copy_template_fpsimd.S"
+	mov	x0, #0
+	ret
+SYM_FUNC_END(__arch_copy_in_user_fpsimd)
+EXPORT_SYMBOL(__arch_copy_in_user_fpsimd)
+#endif
+
 	.section .fixup,"ax"
 	.align	2
 9997:	cmp	dst, dstin
