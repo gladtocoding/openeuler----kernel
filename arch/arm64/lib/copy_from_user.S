@@ -71,3 +71,33 @@ USER(9998f, ldtrb tmp1w, [srcin])
 	ret
 SYM_FUNC_END(__arch_copy_from_user)
 EXPORT_SYMBOL(__arch_copy_from_user)
+
+
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	.macro ldsve reg1, reg2, reg3, reg4, ptr
+	USER(9997f, ld1 {\reg1, \reg2, \reg3, \reg4}, [\ptr])
+	.endm
+
+	.macro stsve reg1, reg2, reg3, reg4, ptr
+	KERNEL_ME_SAFE(9998f, st1 {\reg1, \reg2, \reg3, \reg4}, [\ptr])
+	.endm
+
+SYM_FUNC_START(__arch_copy_from_user_fpsimd)
+	add	end, x0, x2
+	mov	srcin, x1
+#include "copy_template_fpsimd.S"
+	mov	x0, #0				// Nothing to copy
+	ret
+
+	// Exception fixups
+9997:	cmp	dst, dstin
+	b.ne	9998f
+	// Before being absolutely sure we couldn't copy anything, try harder
+USER(9998f, ldtrb tmp1w, [srcin])
+	strb	tmp1w, [dst], #1
+9998:	sub	x0, end, dst			// bytes not copied
+	ret
+SYM_FUNC_END(__arch_copy_from_user_fpsimd)
+EXPORT_SYMBOL(__arch_copy_from_user_fpsimd)
+#endif
