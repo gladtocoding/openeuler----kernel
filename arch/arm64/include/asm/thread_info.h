@@ -89,6 +89,8 @@ void arch_release_task_struct(struct task_struct *tsk);
 #define TIF_PATCH_PENDING	28	/* pending live patching update */
 #define TIF_SME			29	/* SME in use */
 #define TIF_SME_VL_INHERIT	30	/* Inherit SME vl_onexec across exec */
+#define TIF_KERNEL_FPSIMD	31	/* Use FPSIMD in kernel */
+#define TIF_PRIV_UACC_ENABLED	32	/* Whether priviliged uaccess was manually enabled */
 
 #define _TIF_SIGPENDING		(1 << TIF_SIGPENDING)
 #define _TIF_NEED_RESCHED	(1 << TIF_NEED_RESCHED)
@@ -108,6 +110,8 @@ void arch_release_task_struct(struct task_struct *tsk);
 #define _TIF_32BIT_AARCH64	(1 << TIF_32BIT_AARCH64)
 #define _TIF_PATCH_PENDING	(1 << TIF_PATCH_PENDING)
 #define _TIF_POLLING_NRFLAG	(1 << TIF_POLLING_NRFLAG)
+#define _TIF_KERNEL_FPSIMD	(1 << TIF_KERNEL_FPSIMD)
+#define _TIF_PRIV_UACC_ENABLED  (1 << TIF_PRIV_UACC_ENABLED)
 
 #define _TIF_WORK_MASK		(_TIF_NEED_RESCHED | _TIF_SIGPENDING | \
 				 _TIF_NOTIFY_RESUME | _TIF_FOREIGN_FPSTATE | \
