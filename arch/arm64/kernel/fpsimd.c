@@ -1579,6 +1579,11 @@ void do_fpsimd_exc(unsigned long esr, struct pt_regs *regs)
 		       current);
 }
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+static void kernel_fpsimd_rollback_changes(void);
+static void kernel_fpsimd_restore_changes(struct task_struct *tsk);
+#endif
+
 void fpsimd_thread_switch(struct task_struct *next)
 {
 	bool wrong_task, wrong_cpu;
@@ -1587,10 +1592,11 @@ void fpsimd_thread_switch(struct task_struct *next)
 		return;
 
 	__get_cpu_fpsimd_context();
-
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	kernel_fpsimd_rollback_changes();
+#endif
 	/* Save unsaved fpsimd state, if any: */
 	fpsimd_save();
-
 	/*
 	 * Fix up TIF_FOREIGN_FPSTATE to correctly describe next's
 	 * state.  For kernel threads, FPSIMD registers are never loaded
@@ -1603,6 +1609,9 @@ void fpsimd_thread_switch(struct task_struct *next)
 	update_tsk_thread_flag(next, TIF_FOREIGN_FPSTATE,
 			       wrong_task || wrong_cpu);
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	kernel_fpsimd_restore_changes(next);
+#endif
 	__put_cpu_fpsimd_context();
 }
 
@@ -1932,6 +1941,95 @@ void kernel_neon_end(void)
 	put_cpu_fpsimd_context();
 }
 EXPORT_SYMBOL_GPL(kernel_neon_end);
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+bool kernel_fpsimd_begin(void)
+{
+	if (WARN_ON(!system_capabilities_finalized()) ||
+	       !system_supports_fpsimd() ||
+	       in_irq() || irqs_disabled() || in_nmi())
+		return false;
+
+	preempt_disable();
+	if (test_and_set_thread_flag(TIF_KERNEL_FPSIMD)) {
+		preempt_enable();
+
+		WARN_ON(1);
+		return false;
+	}
+
+	/*
+	 * Leaving streaming mode enabled will cause issues for any kernel
+	 * NEON and leaving streaming mode or ZA enabled may increase power
+	 * consumption.
+	 */
+	if (system_supports_sme())
+		sme_smstop();
+
+	fpsimd_save_state_light(&current->thread.ustate);
+	preempt_enable();
+
+	return true;
+}
+EXPORT_SYMBOL(kernel_fpsimd_begin);
+
+void kernel_fpsimd_end(void)
+{
+	if (!system_supports_fpsimd())
+		return;
+
+	preempt_disable();
+	if (test_and_clear_thread_flag(TIF_KERNEL_FPSIMD))
+		fpsimd_load_state_light(&current->thread.ustate);
+
+	preempt_enable();
+}
+EXPORT_SYMBOL(kernel_fpsimd_end);
+
+void _kernel_fpsimd_save(struct fpsimd_state *state)
+{
+	if (!system_supports_fpsimd())
+		return;
+
+	BUG_ON(preemptible());
+	if (test_thread_flag(TIF_KERNEL_FPSIMD))
+		fpsimd_save_state_light(state);
+}
+
+void _kernel_fpsimd_load(struct fpsimd_state *state)
+{
+	if (!system_supports_fpsimd())
+		return;
+
+	BUG_ON(preemptible());
+	if (test_thread_flag(TIF_KERNEL_FPSIMD))
+		fpsimd_load_state_light(state);
+}
+
+static void kernel_fpsimd_rollback_changes(void)
+{
+	if (!system_supports_fpsimd())
+		return;
+
+	BUG_ON(preemptible());
+	if (test_thread_flag(TIF_KERNEL_FPSIMD)) {
+		fpsimd_save_state_light(&current->thread.kstate);
+		fpsimd_load_state_light(&current->thread.ustate);
+	}
+}
+
+static void kernel_fpsimd_restore_changes(struct task_struct *tsk)
+{
+	if (!system_supports_fpsimd())
+		return;
+
+	BUG_ON(preemptible());
+	if (test_ti_thread_flag(task_thread_info(tsk), TIF_KERNEL_FPSIMD)) {
+		fpsimd_save_state_light(&tsk->thread.ustate);
+		fpsimd_load_state_light(&tsk->thread.kstate);
+	}
+}
+#endif
 
 #ifdef CONFIG_EFI
 
