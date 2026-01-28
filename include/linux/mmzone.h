@@ -209,7 +209,7 @@ enum node_stat_item {
 	NR_PAGETABLE,		/* used for pagetables */
 	NR_SECONDARY_PAGETABLE, /* secondary pagetables, e.g. KVM pagetables */
 #ifdef CONFIG_IOMMU_SUPPORT
-	NR_IOMMU_PAGES,		/* # of pages allocated by IOMMU */
+	KABI_EXTEND_ENUM(NR_IOMMU_PAGES)		/* # of pages allocated by IOMMU */
 #endif
 #ifdef CONFIG_SWAP
 	NR_SWAPCACHE,
