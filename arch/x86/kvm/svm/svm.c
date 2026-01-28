@@ -3361,7 +3361,7 @@ static inline int complete_userspace_buslock(struct kvm_vcpu *vcpu)
 	 * execute the bus-locking instruction.  Set the bus lock counter to '1'
 	 * to effectively step past the bus lock.
 	 */
-	if (kvm_is_linear_rip(vcpu, vcpu->arch.cui_linear_rip))
+	if (kvm_is_linear_rip(vcpu, vcpu->arch_ext->cui_linear_rip))
 		svm->vmcb->control.bus_lock_counter = 1;
 
 	return 1;
@@ -3374,11 +3374,11 @@ static int bus_lock_exit(struct kvm_vcpu *vcpu)
 	vcpu->run->exit_reason = KVM_EXIT_X86_BUS_LOCK;
 	vcpu->run->flags |= KVM_RUN_X86_BUS_LOCK;
 
-	vcpu->arch.cui_linear_rip = kvm_get_linear_rip(vcpu);
+	vcpu->arch_ext->cui_linear_rip = kvm_get_linear_rip(vcpu);
 	vcpu->arch.complete_userspace_io = complete_userspace_buslock;
 
 	if (is_guest_mode(vcpu))
-		svm->nested.ctl.bus_lock_rip = vcpu->arch.cui_linear_rip;
+		svm->nested.ctl.bus_lock_rip = vcpu->arch_ext->cui_linear_rip;
 
 	return 0;
 }
