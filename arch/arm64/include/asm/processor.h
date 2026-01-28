@@ -137,6 +137,10 @@ struct cpu_context {
 	unsigned long pc;
 };
 
+struct fpsimd_state {
+	__uint128_t v[4];
+};
+
 struct thread_struct {
 	struct cpu_context	cpu_context;	/* cpu context */
 
@@ -174,6 +178,12 @@ struct thread_struct {
 	KABI_RESERVE(6)
 	KABI_RESERVE(7)
 	KABI_RESERVE(8)
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	KABI_EXTEND(
+	struct fpsimd_state	ustate;
+	struct fpsimd_state	kstate;
+	)
+#endif
 };
 
 static inline unsigned int thread_get_vl(struct thread_struct *thread,
