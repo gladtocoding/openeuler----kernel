@@ -30,6 +30,10 @@
 
 #include <asm/softirq_stack.h>
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+#include <asm/fpsimd.h>
+#endif
+
 #define CREATE_TRACE_POINTS
 #include <trace/events/irq.h>
 
@@ -517,6 +521,9 @@ static void handle_softirqs(bool ksirqd)
 	__u32 pending;
 	int softirq_bit;
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	struct fpsimd_state state;
+#endif
 	/*
 	 * Mask out PF_MEMALLOC as the current task context is borrowed for the
 	 * softirq. A softirq handled, such as network RX, might set PF_MEMALLOC
@@ -526,9 +533,15 @@ static void handle_softirqs(bool ksirqd)
 
 	pending = local_softirq_pending();
 
+
 	softirq_handle_begin();
 	in_hardirq = lockdep_softirq_start();
 	account_softirq_enter(current);
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	_kernel_fpsimd_save(&state);
+	uaccess_priviliged_state_save();
+#endif
 
 restart:
 	/* Reset the pending bitmask before enabling irqs */
@@ -578,7 +591,14 @@ restart:
 
 	account_softirq_exit(current);
 	lockdep_softirq_end(in_hardirq);
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	uaccess_priviliged_state_restore();
+	_kernel_fpsimd_load(&state);
+#endif
+
 	softirq_handle_end();
+
 	current_restore_flags(old_flags, PF_MEMALLOC);
 }
 
@@ -812,11 +832,20 @@ static void tasklet_action_common(struct softirq_action *a,
 {
 	struct tasklet_struct *list;
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	struct fpsimd_state state;
+#endif
+
 	local_irq_disable();
 	list = tl_head->head;
 	tl_head->head = NULL;
 	tl_head->tail = &tl_head->head;
 	local_irq_enable();
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	_kernel_fpsimd_save(&state);
+	uaccess_priviliged_state_save();
+#endif
 
 	while (list) {
 		struct tasklet_struct *t = list;
@@ -849,6 +878,11 @@ static void tasklet_action_common(struct softirq_action *a,
 		__raise_softirq_irqoff(softirq_nr);
 		local_irq_enable();
 	}
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	uaccess_priviliged_state_restore();
+	_kernel_fpsimd_load(&state);
+#endif
 }
 
 static __latent_entropy void tasklet_action(struct softirq_action *a)

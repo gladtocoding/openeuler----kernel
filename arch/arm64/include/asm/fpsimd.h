@@ -46,6 +46,21 @@
 
 struct task_struct;
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+extern void fpsimd_save_state_light(struct fpsimd_state *state);
+extern void fpsimd_load_state_light(struct fpsimd_state *state);
+#else
+static inline void fpsimd_save_state_light(struct fpsimd_state *state)
+{
+	(void) state;
+}
+
+static inline void fpsimd_load_state_light(struct fpsimd_state *state)
+{
+	(void) state;
+}
+#endif
+
 extern void fpsimd_save_state(struct user_fpsimd_state *state);
 extern void fpsimd_load_state(struct user_fpsimd_state *state);
 
