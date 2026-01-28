@@ -8,6 +8,20 @@
 
 #include <asm/assembler.h>
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+/* Lightweight fpsimd context saving/restoration.
+ * Necessary for vectorized kernel memory movement
+ * implementation
+ */
+.macro fpsimd_save_light state
+	st1 {v20.16b, v21.16b, v22.16b, v23.16b}, [\state]
+.endm
+
+.macro fpsimd_restore_light state
+	ld1 {v20.16b, v21.16b, v22.16b, v23.16b}, [\state]
+.endm
+#endif
+
 .macro fpsimd_save state, tmpnr
 	stp	q0, q1, [\state, #16 * 0]
 	stp	q2, q3, [\state, #16 * 2]
