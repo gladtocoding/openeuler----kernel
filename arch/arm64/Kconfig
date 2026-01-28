@@ -1481,6 +1481,21 @@ config ARM64_ILP32
 	  is an ABI where long and pointers are 32bits but it uses the AARCH64
 	  instruction set.
 
+config USE_VECTORIZED_COPY
+       bool "Use vectorized instructions in copy_to/from user"
+       depends on KERNEL_MODE_NEON
+       default y
+       help
+	   This option turns on vectorization to speed up copy_to/from_user routines.
+
+config VECTORIZED_COPY_VALIDATE
+       bool "Validate result of vectorized copy using regular implementation"
+       depends on KERNEL_MODE_NEON
+       depends on USE_VECTORIZED_COPY
+       default n
+       help
+	   This option turns on vectorization to speed up copy_to/from_user routines.
+
 menuconfig AARCH32_EL0
 	bool "Kernel support for 32-bit EL0"
 	depends on ARM64_4K_PAGES || EXPERT

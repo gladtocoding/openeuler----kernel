@@ -209,6 +209,17 @@ static int max_extfrag_threshold = 1000;
 
 #endif /* CONFIG_SYSCTL */
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+int sysctl_copy_to_user_threshold = -1;
+EXPORT_SYMBOL(sysctl_copy_to_user_threshold);
+
+int sysctl_copy_from_user_threshold = -1;
+EXPORT_SYMBOL(sysctl_copy_from_user_threshold);
+
+int sysctl_copy_in_user_threshold = -1;
+EXPORT_SYMBOL(sysctl_copy_in_user_threshold);
+#endif
+
 #if defined(CONFIG_BPF_SYSCALL) && defined(CONFIG_SYSCTL)
 static int bpf_stats_handler(struct ctl_table *table, int write,
 			     void *buffer, size_t *lenp, loff_t *ppos)
@@ -3402,6 +3413,30 @@ static struct ctl_table vm_table[] = {
 		.proc_handler   = proc_dointvec_minmax,
 		.extra1         = SYSCTL_ZERO,
 		.extra2         = SYSCTL_ONE,
+	},
+#endif
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+	{
+		.procname	= "copy_to_user_threshold",
+		.data		= &sysctl_copy_to_user_threshold,
+		.maxlen		= sizeof(int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec
+	},
+	{
+		.procname	= "copy_from_user_threshold",
+		.data		= &sysctl_copy_from_user_threshold,
+		.maxlen		= sizeof(int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec
+	},
+	{
+		.procname	= "copy_in_user_threshold",
+		.data		= &sysctl_copy_in_user_threshold,
+		.maxlen		= sizeof(int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec
 	},
 #endif
 	{ }

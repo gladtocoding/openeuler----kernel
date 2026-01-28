@@ -137,6 +137,10 @@ struct cpu_context {
 	unsigned long pc;
 };
 
+struct fpsimd_state {
+	__uint128_t v[4];
+};
+
 struct thread_struct {
 	struct cpu_context	cpu_context;	/* cpu context */
 
@@ -166,6 +170,9 @@ struct thread_struct {
 	u64			sctlr_tcf0;
 	u64			gcr_user_incl;
 #endif
+	struct fpsimd_state	ustate;
+	struct fpsimd_state	kstate;
+
 	KABI_USE(1, unsigned int vl[ARM64_VEC_MAX])
 	KABI_USE(2, unsigned int vl_onexec[ARM64_VEC_MAX])
 	KABI_USE(3, u64 tpidr2_el0)

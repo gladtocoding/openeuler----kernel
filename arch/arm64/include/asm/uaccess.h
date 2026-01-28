@@ -23,6 +23,7 @@
 #include <asm/ptrace.h>
 #include <asm/memory.h>
 #include <asm/extable.h>
+#include <asm/neon.h>
 
 #define HAVE_GET_KERNEL_NOFAULT
 
@@ -174,7 +175,7 @@ static inline void __uaccess_enable_hw_pan(void)
 			CONFIG_ARM64_PAN));
 }
 
-static inline void uaccess_disable_privileged(void)
+static inline void __uaccess_disable_privileged(void)
 {
 	if (uaccess_ttbr0_disable())
 		return;
@@ -182,12 +183,68 @@ static inline void uaccess_disable_privileged(void)
 	__uaccess_enable_hw_pan();
 }
 
-static inline void uaccess_enable_privileged(void)
+static inline void uaccess_disable_privileged(void)
+{
+	preempt_disable();
+
+	if (!test_and_clear_thread_flag(TIF_PRIV_UACC_ENABLED)) {
+		WARN_ON(1);
+		preempt_enable();
+		return;
+	}
+
+	__uaccess_disable_privileged();
+
+	preempt_enable();
+}
+
+static inline void __uaccess_enable_privileged(void)
 {
 	if (uaccess_ttbr0_enable())
 		return;
 
 	__uaccess_disable_hw_pan();
+}
+
+static inline void uaccess_enable_privileged(void)
+{
+	preempt_disable();
+
+	if (test_and_set_thread_flag(TIF_PRIV_UACC_ENABLED)) {
+		WARN_ON(1);
+		preempt_enable();
+		return;
+	}
+
+	__uaccess_enable_privileged();
+
+	preempt_enable();
+}
+
+static inline void uaccess_priviliged_context_switch(struct task_struct *next)
+{
+	bool curr_enabled = !!test_thread_flag(TIF_PRIV_UACC_ENABLED);
+	bool next_enabled = !!test_ti_thread_flag(&next->thread_info, TIF_PRIV_UACC_ENABLED);
+
+	if (curr_enabled == next_enabled)
+		return;
+
+	if (curr_enabled)
+		__uaccess_disable_privileged();
+	else
+		__uaccess_enable_privileged();
+}
+
+static inline void uaccess_priviliged_state_save(void)
+{
+	if (test_thread_flag(TIF_PRIV_UACC_ENABLED))
+		__uaccess_disable_privileged();
+}
+
+static inline void uaccess_priviliged_state_restore(void)
+{
+	if (test_thread_flag(TIF_PRIV_UACC_ENABLED))
+		__uaccess_enable_privileged();
 }
 
 /*
@@ -386,7 +443,97 @@ do {									\
 		goto err_label;						\
 } while(0)
 
-extern unsigned long __must_check __arch_copy_from_user(void *to, const void __user *from, unsigned long n);
+#define USER_COPY_CHUNK_SIZE 4096
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+
+extern int sysctl_copy_from_user_threshold;
+
+#define verify_fpsimd_copy(to, from, n, ret)									\
+({														\
+	unsigned long __verify_ret = 0;										\
+	__verify_ret = memcmp(to, from, ret ? n - ret : n);							\
+	if (__verify_ret)											\
+		pr_err("FPSIMD:%s inconsistent state\n", __func__);						\
+	if (ret)												\
+		pr_err("FPSIMD:%s failed to copy data, expected=%lu, copied=%lu\n", __func__, n, n - ret);	\
+	__verify_ret |= ret;											\
+	__verify_ret;												\
+})
+
+#define compare_fpsimd_copy(to, from, n, ret_fpsimd, ret)							\
+({														\
+	unsigned long __verify_ret = 0;										\
+	__verify_ret = memcmp(to, from, ret ? n - ret : n);							\
+	if (__verify_ret)											\
+		pr_err("FIXUP:%s inconsistent state\n", __func__);						\
+	if (ret)												\
+		pr_err("FIXUP:%s failed to copy data, expected=%lu, copied=%lu\n", __func__, n, n - ret);	\
+	__verify_ret |= ret;											\
+	if (ret_fpsimd != ret) {										\
+		pr_err("FIXUP:%s difference between FPSIMD %lu and regular %lu\n", __func__, n - ret_fpsimd, n - ret);	\
+		__verify_ret |= 1;										\
+	} else {												\
+		__verify_ret = 0;										\
+	}													\
+	__verify_ret;												\
+})
+
+extern unsigned long __must_check
+__arch_copy_from_user(void *to, const void __user *from, unsigned long n);
+
+extern unsigned long __must_check
+__arch_copy_from_user_fpsimd(void *to, const void __user *from, unsigned long n);
+
+static __always_inline unsigned long __must_check
+raw_copy_from_user(void *to, const void __user *from, unsigned long n)
+{
+	unsigned long __acfu_ret;
+
+	if (sysctl_copy_from_user_threshold == -1 || n < sysctl_copy_from_user_threshold) {
+		uaccess_ttbr0_enable();
+		__acfu_ret = __arch_copy_from_user(to,
+				     __uaccess_mask_ptr(from), n);
+		uaccess_ttbr0_disable();
+	} else {
+		if (kernel_fpsimd_begin()) {
+			unsigned long __acfu_ret_fpsimd;
+
+			uaccess_enable_privileged();
+			__acfu_ret_fpsimd = __arch_copy_from_user_fpsimd((to),
+					__uaccess_mask_ptr(from), n);
+			uaccess_disable_privileged();
+
+			__acfu_ret = __acfu_ret_fpsimd;
+			kernel_fpsimd_end();
+#ifdef CONFIG_VECTORIZED_COPY_VALIDATE
+			if (verify_fpsimd_copy(to, __uaccess_mask_ptr(from), n,
+						__acfu_ret)) {
+
+				uaccess_ttbr0_enable();
+				__acfu_ret = __arch_copy_from_user((to),
+						__uaccess_mask_ptr(from), n);
+				uaccess_ttbr0_disable();
+
+				compare_fpsimd_copy(to, __uaccess_mask_ptr(from), n,
+						__acfu_ret_fpsimd, __acfu_ret);
+			}
+#endif
+		} else {
+			uaccess_ttbr0_enable();
+			__acfu_ret = __arch_copy_from_user((to),
+					__uaccess_mask_ptr(from), n);
+			uaccess_ttbr0_disable();
+		}
+	}
+
+
+	return __acfu_ret;
+}
+#else
+extern unsigned long __must_check
+__arch_copy_from_user(void *to, const void __user *from, unsigned long n);
+
 #define raw_copy_from_user(to, from, n)					\
 ({									\
 	unsigned long __acfu_ret;					\
@@ -397,7 +544,66 @@ extern unsigned long __must_check __arch_copy_from_user(void *to, const void __u
 	__acfu_ret;							\
 })
 
-extern unsigned long __must_check __arch_copy_to_user(void __user *to, const void *from, unsigned long n);
+#endif
+
+#ifdef CONFIG_USE_VECTORIZED_COPY
+
+extern int sysctl_copy_to_user_threshold;
+
+extern unsigned long __must_check
+__arch_copy_to_user(void __user *to, const void *from, unsigned long n);
+
+extern unsigned long __must_check
+__arch_copy_to_user_fpsimd(void __user *to, const void *from, unsigned long n);
+
+static __always_inline unsigned long __must_check
+raw_copy_to_user(void __user *to, const void *from, unsigned long n)
+{
+	unsigned long __actu_ret;
+
+
+	if (sysctl_copy_to_user_threshold == -1 || n < sysctl_copy_to_user_threshold) {
+		uaccess_ttbr0_enable();
+		__actu_ret = __arch_copy_to_user(__uaccess_mask_ptr(to),
+			     from, n);
+		uaccess_ttbr0_disable();
+	} else {
+		if (kernel_fpsimd_begin()) {
+			unsigned long __actu_ret_fpsimd;
+
+			uaccess_enable_privileged();
+			__actu_ret_fpsimd = __arch_copy_to_user_fpsimd(__uaccess_mask_ptr(to),
+					from, n);
+			uaccess_disable_privileged();
+
+			kernel_fpsimd_end();
+			__actu_ret = __actu_ret_fpsimd;
+#ifdef CONFIG_VECTORIZED_COPY_VALIDATE
+			if (verify_fpsimd_copy(__uaccess_mask_ptr(to), from, n,
+						__actu_ret)) {
+				uaccess_ttbr0_enable();
+				__actu_ret = __arch_copy_to_user(__uaccess_mask_ptr(to),
+						from, n);
+				uaccess_ttbr0_disable();
+
+				compare_fpsimd_copy(__uaccess_mask_ptr(to), from, n,
+						__actu_ret_fpsimd, __actu_ret);
+			}
+#endif
+		} else {
+			uaccess_ttbr0_enable();
+			__actu_ret = __arch_copy_to_user(__uaccess_mask_ptr(to),
+					from, n);
+			uaccess_ttbr0_disable();
+		}
+	}
+
+	return __actu_ret;
+}
+#else
+extern unsigned long __must_check
+__arch_copy_to_user(void __user *to, const void *from, unsigned long n);
+
 #define raw_copy_to_user(to, from, n)					\
 ({									\
 	unsigned long __actu_ret;					\
@@ -407,7 +613,62 @@ extern unsigned long __must_check __arch_copy_to_user(void __user *to, const voi
 	uaccess_ttbr0_disable();					\
 	__actu_ret;							\
 })
+#endif
 
+#ifdef CONFIG_USE_VECTORIZED_COPY
+
+extern int sysctl_copy_in_user_threshold;
+
+extern unsigned long __must_check
+__arch_copy_in_user(void __user *to, const void __user *from, unsigned long n);
+
+extern unsigned long __must_check
+__arch_copy_in_user_fpsimd(void __user *to, const void __user *from, unsigned long n);
+
+static __always_inline unsigned long __must_check
+raw_copy_in_user(void __user *to, const void __user *from, unsigned long n)
+{
+	unsigned long __aciu_ret;
+
+	if (sysctl_copy_in_user_threshold == -1 || n < sysctl_copy_in_user_threshold) {
+		uaccess_ttbr0_enable();
+		__aciu_ret = __arch_copy_in_user(__uaccess_mask_ptr(to),
+			     __uaccess_mask_ptr(from), n);
+		uaccess_ttbr0_disable();
+	} else {
+		if (kernel_fpsimd_begin()) {
+			unsigned long __aciu_ret_fpsimd;
+
+			uaccess_enable_privileged();
+			__aciu_ret_fpsimd = __arch_copy_in_user_fpsimd(__uaccess_mask_ptr(to),
+					__uaccess_mask_ptr(from), n);
+			uaccess_disable_privileged();
+
+			kernel_fpsimd_end();
+			__aciu_ret = __aciu_ret_fpsimd;
+#ifdef CONFIG_VECTORIZED_COPY_VALIDATE
+			if (verify_fpsimd_copy(__uaccess_mask_ptr(to), __uaccess_mask_ptr(from), n,
+						__aciu_ret)) {
+				uaccess_ttbr0_enable();
+				__aciu_ret = __arch_copy_in_user(__uaccess_mask_ptr(to),
+						__uaccess_mask_ptr(from), n);
+				uaccess_ttbr0_disable();
+
+				compare_fpsimd_copy(__uaccess_mask_ptr(to), __uaccess_mask_ptr(from), n,
+						__aciu_ret_fpsimd, __aciu_ret);
+			}
+#endif
+		} else {
+			uaccess_ttbr0_enable();
+			__aciu_ret = __arch_copy_in_user(__uaccess_mask_ptr(to),
+					__uaccess_mask_ptr(from), n);
+			uaccess_ttbr0_disable();
+		}
+	}
+
+	return __aciu_ret;
+}
+#else
 extern unsigned long __must_check __arch_copy_in_user(void __user *to, const void __user *from, unsigned long n);
 #define raw_copy_in_user(to, from, n)					\
 ({									\
@@ -418,6 +679,8 @@ extern unsigned long __must_check __arch_copy_in_user(void __user *to, const voi
 	uaccess_ttbr0_disable();					\
 	__aciu_ret;							\
 })
+
+#endif
 
 #define INLINE_COPY_TO_USER
 #define INLINE_COPY_FROM_USER
