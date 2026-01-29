@@ -69,7 +69,7 @@ static int setup_ummu(struct obmm_export_region *e_reg)
 		return retval;
 
 	/* register the memory region through UMMU */
-	pr_info("call ummu_core_alloc_tdev(), priv_len=%u, tid=%u\n", attr.priv_len, tokenid);
+	pr_debug("call ummu_core_alloc_tdev(), priv_len=%u, tid=%u\n", attr.priv_len, tokenid);
 	e_reg->ummu_dev = ummu_core_alloc_tdev(&attr, &tokenid);
 	if (e_reg->ummu_dev == NULL) {
 		pr_err("Failed to create UMMU device\n");
@@ -81,7 +81,7 @@ static int setup_ummu(struct obmm_export_region *e_reg)
 		 dev_name(e_reg->ummu_dev));
 
 	/* DMA mapping */
-	pr_info("call dma_map_sgtable(..., dir=DMA_BIDIRECTIONAL, attrs=0)\n");
+	pr_debug("call dma_map_sgtable(..., dir=DMA_BIDIRECTIONAL, attrs=0)\n");
 	retval = dma_map_sgtable(e_reg->ummu_dev, &e_reg->sgt, DMA_BIDIRECTIONAL, 0);
 	if (retval) {
 		pr_err("Failed to map sgtable on UMMU. ret=%pe\n", ERR_PTR(retval));
