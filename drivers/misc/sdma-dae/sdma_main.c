@@ -19,7 +19,8 @@
 #define BASE_DIR		"sdma" /* Subdir in /sys/kernel/debug/  */
 #define UPPER_SHIFT		32
 #define MAX_INPUT_LENGTH	128
-#define SDMA_VERSION		"1.0.6"
+#define SDMA_VERSION		"1.0.7"
+#define SDMA_ACPI_NAME		"HISI0431"
 
 u32 share_chns = 16;
 module_param(share_chns, uint, RW_R_R);
@@ -491,7 +492,7 @@ static int sdma_device_remove(struct platform_device *pdev)
 }
 
 static const struct acpi_device_id sdma_acpi_match[] = {
-	{ "HISI0431", 0 },
+	{ SDMA_ACPI_NAME, 0 },
 	{}
 };
 MODULE_DEVICE_TABLE(acpi, sdma_acpi_match);
