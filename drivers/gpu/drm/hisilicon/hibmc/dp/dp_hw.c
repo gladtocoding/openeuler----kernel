@@ -307,7 +307,7 @@ void hibmc_dp_set_cbar(struct hibmc_dp *dp, const struct hibmc_dp_cbar_cfg *cfg)
 {
 	struct hibmc_dp_dev *dp_dev = dp->dp_dev;
 	struct hibmc_dp_color_raw raw_data;
- 
+
 	if (cfg->enable) {
 		hibmc_dp_reg_write_field(dp_dev, HIBMC_DP_COLOR_BAR_CTRL,
 					 HIBMC_DP_COLOR_BAR_TIMING_SEL_M, cfg->self_timing);
