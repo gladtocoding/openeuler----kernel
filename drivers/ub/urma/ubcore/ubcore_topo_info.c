@@ -495,7 +495,6 @@ static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 	}
 
 	route_list->route_num += IODIE_NUM;
-	ubcore_log_err("get topo primary eid, route_num: %u.\n", num);
 
 	return 0;
 }
