@@ -287,18 +287,9 @@ static struct obmm_export_region *alloc_region_from_cmd(struct obmm_cmd_export *
 
 static void print_export_param(const struct obmm_cmd_export *cmd_export)
 {
-	unsigned int i;
-
-	pr_info("obmm_export: len(sizes)=%#llx sizes={", cmd_export->length);
-	for (i = 0; i < cmd_export->length && i < OBMM_MAX_LOCAL_NUMA_NODES; i++)
-		if (cmd_export->size[i])
-			pr_cont(" [%u]:%#llx", i, cmd_export->size[i]);
-	if (i < cmd_export->length)
-		pr_cont(" ...");
-
-	pr_cont(" } flags=%#llx deid=" EID_FMT64 " priv_len=%u\n", cmd_export->flags,
-		EID_ARGS64_H(cmd_export->deid), EID_ARGS64_L(cmd_export->deid),
-		cmd_export->priv_len);
+	pr_debug("obmm_export: len(sizes)=%#llx flags=%#llx deid=" EID_FMT64 " priv_len=%u\n",
+		 cmd_export->length, cmd_export->flags, EID_ARGS64_H(cmd_export->deid),
+		 EID_ARGS64_L(cmd_export->deid), cmd_export->priv_len);
 }
 
 /* obmm_export_from_pool: create an OBMM-exported memory region. The region is
@@ -338,7 +329,7 @@ int obmm_export_from_pool(struct obmm_cmd_export *cmd_export)
 	cmd_export->uba = uba;
 	cmd_export->mem_id = mem_id;
 
-	pr_info("obmm_export: mem_id=%llu online.\n", mem_id);
+	pr_debug("obmm_export: mem_id=%llu online.\n", mem_id);
 	return 0;
 
 out_unexport:
