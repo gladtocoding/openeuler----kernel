@@ -289,7 +289,7 @@ static void print_export_param(const struct obmm_cmd_export *cmd_export)
 {
 	unsigned int i;
 
-	pr_info("obmm_export: len(sizes)=%#llx sizes={", cmd_export->length);
+	pr_debug("obmm_export: len(sizes)=%#llx sizes={", cmd_export->length);
 	for (i = 0; i < cmd_export->length && i < OBMM_MAX_LOCAL_NUMA_NODES; i++)
 		if (cmd_export->size[i])
 			pr_cont(" [%u]:%#llx", i, cmd_export->size[i]);
@@ -338,7 +338,7 @@ int obmm_export_from_pool(struct obmm_cmd_export *cmd_export)
 	cmd_export->uba = uba;
 	cmd_export->mem_id = mem_id;
 
-	pr_info("obmm_export: mem_id=%llu online.\n", mem_id);
+	pr_debug("obmm_export: mem_id=%llu online.\n", mem_id);
 	return 0;
 
 out_unexport:
