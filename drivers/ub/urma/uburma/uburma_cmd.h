@@ -2,6 +2,15 @@
 /*
  * Copyright (c) Huawei Technologies Co., Ltd. 2023-2025. All rights reserved.
  *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms and conditions of the GNU General Public License,
+ * version 2, as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * for more details.
+ *
  * Description: uburma cmd header file
  * Author: Qian Guoxin
  * Create: 2023-2-28
@@ -12,13 +21,13 @@
 #ifndef UBURMA_CMD_H
 #define UBURMA_CMD_H
 
-#include <uapi/linux/in.h>
-#include <uapi/linux/in6.h>
+#include <ubcore_api.h>/linux/in.h>
+#include <ubcore_api.h>/linux/in6.h>
 #include <linux/types.h>
 #include <linux/uaccess.h>
 #include <linux/socket.h>
 
-#include "ub/urma/ubcore_types.h"
+#include "ubcore_types.h"
 #include "uburma_types.h"
 
 struct uburma_cmd_hdr {
@@ -92,6 +101,34 @@ enum uburma_cmd {
 	UBURMA_CMD_SET_TP_ATTR,
 	UBURMA_CMD_GET_TP_ATTR,
 	UBURMA_CMD_EXCHANGE_TP_INFO,
+	UBURMA_CMD_GET_EID_BY_IP,
+	UBURMA_CMD_GET_IP_BY_EID,
+	UBURMA_CMD_GET_SMAC,
+	UBURMA_CMD_GET_DMAC,
+	UBURMA_CMD_ALLOC_JFC,
+	UBURMA_CMD_FREE_JFC,
+	UBURMA_CMD_SET_JFC_OPT,
+	UBURMA_CMD_GET_JFC_OPT,
+	UBURMA_CMD_ACTIVE_JFC,
+	UBURMA_CMD_DEACTIVE_JFC,
+	UBURMA_CMD_ALLOC_JFR,
+	UBURMA_CMD_FREE_JFR,
+	UBURMA_CMD_SET_JFR_OPT,
+	UBURMA_CMD_GET_JFR_OPT,
+	UBURMA_CMD_ACTIVE_JFR,
+	UBURMA_CMD_DEACTIVE_JFR,
+	UBURMA_CMD_ALLOC_JFS,
+	UBURMA_CMD_FREE_JFS,
+	UBURMA_CMD_SET_JFS_OPT,
+	UBURMA_CMD_GET_JFS_OPT,
+	UBURMA_CMD_ACTIVE_JFS,
+	UBURMA_CMD_DEACTIVE_JFS,
+	UBURMA_CMD_ALLOC_JETTY,
+	UBURMA_CMD_FREE_JETTY,
+	UBURMA_CMD_SET_JETTY_OPT,
+	UBURMA_CMD_GET_JETTY_OPT,
+	UBURMA_CMD_ACTIVE_JETTY,
+	UBURMA_CMD_DEACTIVE_JETTY,
 	UBURMA_CMD_MAX
 };
 
@@ -104,8 +141,8 @@ struct uburma_cmd_udrv_priv {
 
 union uburma_cmd_token_id_flag {
 	struct {
-		uint32_t multi_seg : 1;
-		uint32_t reserved : 31;
+		uint32_t multi_seg  : 1;
+		uint32_t reserved   : 31;
 	} bs;
 	uint32_t value;
 };
@@ -251,6 +288,185 @@ struct uburma_cmd_delete_jfr_batch {
 	} in;
 };
 
+struct uburma_cmd_alloc_jfr {
+	struct {
+		uint32_t depth;
+		uint32_t flag;
+		uint32_t trans_mode;
+		uint8_t max_sge;
+		uint8_t min_rnr_timer;
+		uint32_t jfc_id;
+		uint64_t jfc_handle;
+		uint32_t token;
+		uint32_t id;
+		uint64_t urma_jfr; /* urma jfr pointer */
+	} in;
+	struct {
+		uint32_t id;
+		uint32_t depth;
+		uint64_t handle; /* handle of the allocated jfr obj in kernel */
+		uint8_t max_sge;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_free_jfr {
+	struct {
+		uint64_t handle; /* handle of jfc, used to find jfc obj in kernel */
+	} in;
+	struct {
+		uint32_t async_events_reported;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_set_jfr_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_get_jfr_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct {
+		uint64_t buf;
+		uint32_t len;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_active_jfr {
+	struct {
+		uint64_t handle;          /* handle of jfr, used to find jfr obj in kernel */
+		uint32_t depth;
+		uint32_t flag;
+		uint32_t trans_mode;
+		uint8_t max_sge;
+		uint8_t min_rnr_timer;
+		uint32_t jfc_id;
+		uint64_t jfc_handle;
+		uint32_t token_value;
+		uint64_t urma_jfr_opt;
+	} in;
+	struct {
+		uint32_t id;
+		uint32_t depth;
+		uint64_t handle; /* handle of the allocated jfr obj in kernel */
+		uint8_t max_sge;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_deactive_jfr {
+	struct {
+	uint64_t handle;          /* handle of jfr, used to find jfr obj in kernel */
+	} in;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_alloc_jfs {
+	struct {
+		uint32_t depth;
+		uint32_t flag;
+		uint32_t trans_mode;
+		uint8_t priority;
+		uint8_t max_sge;
+		uint8_t max_rsge;
+		uint32_t max_inline_data;
+		uint8_t rnr_retry;
+		uint8_t err_timeout;
+		uint32_t jfc_id;
+		uint64_t jfc_handle;
+		uint64_t urma_jfs; /* urma jfs pointer */
+	} in;
+	struct {
+		uint32_t id;
+		uint32_t depth;
+		uint8_t max_sge;
+		uint8_t max_rsge;
+		uint32_t max_inline_data;
+		uint64_t handle; /* handle of the allocated jfs obj in kernel */
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_free_jfs {
+	struct {
+		uint64_t handle; /* handle of jfc, used to find jfc obj in kernel */
+	} in;
+	struct {
+		uint32_t async_events_reported;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_set_jfs_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_get_jfs_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct {
+		uint64_t buf;
+		uint32_t len;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_active_jfs {
+	struct {
+		uint64_t handle;          /* handle of jfs, used to find jfs obj in kernel */
+		uint32_t depth;
+		uint32_t flag;
+		uint32_t trans_mode;
+		uint32_t priority;
+		uint8_t max_sge;
+		uint8_t max_rsge;
+		uint32_t max_inline_data;
+		uint8_t rnr_retry;
+		uint8_t err_timeout;
+		uint32_t jfc_id;
+		uint64_t jfc_handle;
+		uint64_t jfs_opt;
+	} in;
+		struct {
+		uint32_t id;
+		uint32_t depth;
+		uint8_t max_sge;
+		uint8_t max_rsge;
+		uint32_t max_inline_data;
+		uint64_t handle; /* handle of the allocated jfs obj in kernel */
+		} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_deactive_jfs {
+	struct {
+	uint64_t handle;          /* handle of jfr, used to find jfr obj in kernel */
+	} in;
+	struct uburma_cmd_udrv_priv udata;
+};
+
 struct uburma_cmd_create_jfs {
 	struct {
 		uint32_t depth;
@@ -280,8 +496,8 @@ struct uburma_cmd_create_jfs {
 
 struct uburma_cmd_modify_jfs {
 	struct {
-		uint64_t handle; /* handle of jfs, used to find jfs obj in kernel */
-		uint32_t mask; /* see urma_jfs_attr_mask_t */
+		uint64_t handle;          /* handle of jfs, used to find jfs obj in kernel */
+		uint32_t mask;            /* see urma_jfs_attr_mask_t */
 		uint32_t state;
 	} in;
 	struct uburma_cmd_udrv_priv udata;
@@ -333,7 +549,7 @@ struct uburma_cmd_create_jfc {
 		uint32_t flag;
 		int jfce_fd;
 		uint64_t urma_jfc; /* urma jfc pointer */
-		uint32_t ceqn; /* [Optional] event queue id */
+		uint32_t ceqn;     /* [Optional] event queue id */
 	} in;
 	struct {
 		uint32_t id;
@@ -373,6 +589,80 @@ struct uburma_cmd_delete_jfc_batch {
 		uint32_t jfc_num;
 		uint64_t jfc_ptr;
 	} in;
+};
+
+struct uburma_cmd_alloc_jfc {
+	struct {
+		uint32_t depth;
+		uint32_t flag;
+		int jfce_fd;
+		uint64_t urma_jfc; /* urma jfc pointer */
+		uint32_t ceqn;     /* [Optional] event queue id */
+	} in;
+	struct {
+		uint32_t id;
+		uint32_t depth;
+		uint64_t handle; /* handle of the allocated jfc obj in kernel */
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_free_jfc {
+	struct {
+		uint64_t handle; /* handle of jfc, used to find jfc obj in kernel */
+	} in;
+	struct {
+		uint32_t comp_events_reported;
+		uint32_t async_events_reported;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_set_jfc_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_get_jfc_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct {
+		uint64_t buf;
+		uint32_t len;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_active_jfc {
+	struct {
+		uint64_t handle; /* handle of jfc, used to find jfc obj in kernel */
+		uint32_t depth;
+		uint32_t flag;
+		uint32_t ceqn;
+		uint64_t urma_jfc_opt;
+	} in;
+		struct {
+		uint32_t id;
+		uint32_t depth;
+		uint64_t handle; /* handle of the allocated jfc obj in kernel */
+		} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_deactive_jfc {
+	struct {
+		uint64_t handle; /* handle of jfc, used to find jfc obj in kernel */
+	} in;
+	struct uburma_cmd_udrv_priv udata;
 };
 
 struct uburma_cmd_create_jfce {
@@ -665,6 +955,66 @@ struct uburma_cmd_delete_jetty_grp {
 	} out;
 };
 
+struct uburma_cmd_alloc_jetty {
+	struct uburma_cmd_create_jetty create_jetty;
+};
+
+struct uburma_cmd_free_jetty {
+	struct {
+		uint64_t handle; /* handle of jetty, used to find jetty obj in kernel */
+	} in;
+	struct {
+		uint32_t async_events_reported;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_set_jetty_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_get_jetty_opt {
+	struct {
+		uint64_t handle;
+		uint64_t opt;
+		uint64_t buf;
+		uint32_t len;
+	} in;
+	struct {
+		uint64_t buf;
+		uint32_t len;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_active_jetty {
+	struct {
+		uint32_t flag;
+		uint64_t handle;
+		uint64_t send_jfc_handle; /* handle of the related send jfc */
+		uint64_t recv_jfc_handle; /* handle of the related recv jfc */
+		uint64_t urma_jetty; /* urma jetty pointer */
+		uint64_t jetty_opt;
+	} in;
+	struct {
+		uint32_t jetty_id;
+	} out;
+	struct uburma_cmd_udrv_priv udata;
+};
+
+struct uburma_cmd_deactive_jetty {
+	struct {
+		uint64_t handle;          /* handle of jetty, used to find jetty obj in kernel */
+	} in;
+	struct uburma_cmd_udrv_priv udata;
+};
+
 struct uburma_cmd_get_eid_list {
 	struct {
 		uint32_t max_eid_cnt;
@@ -696,7 +1046,7 @@ struct uburma_cmd_user_ctl {
 
 union uburma_cmd_tp_cfg_flag {
 	struct {
-		uint32_t target : 1; /* 0: initiator, 1: target */
+		uint32_t target : 1;          /* 0: initiator, 1: target */
 		uint32_t loopback : 1;
 		uint32_t dca_enable : 1;
 		/* for the bonding case, the hardware selects the port
@@ -711,17 +1061,17 @@ union uburma_cmd_tp_cfg_flag {
 };
 
 struct uburma_cmd_user_tp_cfg {
-	union uburma_cmd_tp_cfg_flag flag; /* flag of initial tp */
-	enum ubcore_transport_mode trans_mode; /* tranport layer attributes */
+	union uburma_cmd_tp_cfg_flag flag;          /* flag of initial tp */
+	enum ubcore_transport_mode trans_mode;      /* tranport layer attributes */
 	uint8_t retry_num;
-	uint8_t retry_factor; /* for calculate the time slot to retry */
+	uint8_t retry_factor;                       /* for calculate the time slot to retry */
 	uint8_t ack_timeout;
-	uint8_t dscp; /* priority */
-	uint32_t oor_cnt; /* OOR window size: by packet */
+	uint8_t dscp;                               /* priority */
+	uint32_t oor_cnt;                           /* OOR window size: by packet */
 };
 
 struct uburma_cmd_net_addr {
-	sa_family_t sin_family; /* AF_INET/AF_INET6 */
+	sa_family_t sin_family;     /* AF_INET/AF_INET6 */
 	union {
 		struct in_addr in4;
 		struct in6_addr in6;
@@ -732,14 +1082,14 @@ struct uburma_cmd_net_addr {
 };
 
 struct uburma_cmd_tp_attr {
-	union ubcore_tp_mod_flag flag; /* consistend with urma_tp_mod_flag */
+	union ubcore_tp_mod_flag flag;  /* consistend with urma_tp_mod_flag */
 	uint32_t peer_tpn;
 	enum ubcore_tp_state state;
 	uint32_t tx_psn;
 	uint32_t rx_psn;
 	enum ubcore_mtu mtu;
 	uint8_t cc_pattern_idx;
-	uint32_t oos_cnt; /* out of standing packet cnt */
+	uint32_t oos_cnt;               /* out of standing packet cnt */
 	uint32_t local_net_addr_idx;
 	struct uburma_cmd_net_addr peer_net_addr;
 	uint16_t data_udp_start;
@@ -748,7 +1098,7 @@ struct uburma_cmd_tp_attr {
 	uint8_t hop_limit;
 	uint32_t flow_label;
 	uint8_t port_id;
-	uint8_t mn; /* 0~15, a packet contains only one msg if mn is set as 0 */
+	uint8_t mn;                     /* 0~15, a packet contains only one msg if mn is set as 0 */
 	enum ubcore_transport_type peer_trans_type;
 };
 
@@ -788,7 +1138,7 @@ struct uburma_cmd_get_net_addr_list {
 	} in;
 	struct {
 		uint32_t netaddr_cnt;
-		uint64_t addr; /* containing array of struct uburma_cmd_net_addr_info */
+		uint64_t addr;    /* containing array of struct uburma_cmd_net_addr_info */
 		uint64_t len;
 	} out;
 };
@@ -849,10 +1199,9 @@ struct uburma_cmd_port_attr {
 }; /* this struct should be consistent [struct urma_port_attr] */
 
 struct uburma_cmd_device_attr {
-	struct ubcore_guid guid; /* [Public] */
-	struct uburma_cmd_device_cap
-		dev_cap; /* [Public] capabilities of device. */
-	uint8_t port_cnt; /* [Public] port number of device. */
+	struct ubcore_guid guid;              /* [Public] */
+	struct uburma_cmd_device_cap dev_cap; /* [Public] capabilities of device. */
+	uint8_t port_cnt;                     /* [Public] port number of device. */
 	struct uburma_cmd_port_attr port_attr[UBURMA_CMD_MAX_PORT_CNT];
 	uint32_t reserved_jetty_id_min;
 	uint32_t reserved_jetty_id_max;
@@ -978,6 +1327,39 @@ struct uburma_cmd_exchange_tp_info {
 	} out;
 }; /* this struct should be consistent [urma_cmd_exchange_tp_info_t] */
 
+struct uburma_cmd_get_eid_by_ip {
+	struct {
+		struct uburma_cmd_net_addr net_addr;
+	} in;
+	struct {
+		union ubcore_eid eid;
+	} out;
+};
+
+struct uburma_cmd_get_ip_by_eid {
+	struct {
+		union ubcore_eid eid;
+	} in;
+	struct {
+		struct uburma_cmd_net_addr net_addr;
+	} out;
+};
+
+struct uburma_cmd_get_smac {
+	struct {
+		uint8_t mac[UBCORE_MAC_BYTES];
+	} out;
+};
+
+struct uburma_cmd_get_dmac {
+	struct {
+		struct uburma_cmd_net_addr net_addr;
+	} in;
+	struct {
+		uint8_t mac[UBCORE_MAC_BYTES];
+	} out;
+};
+
 /* only for event ioctl */
 #define MAX_JFCE_EVENT_CNT 16
 #define MAX_NOTIFY_CNT 16
@@ -985,15 +1367,12 @@ struct uburma_cmd_exchange_tp_info {
 #define JFCE_CMD_WAIT_EVENT 0
 #define JFAE_CMD_GET_ASYNC_EVENT 0
 #define NOTIFY_CMD_WAIT_NOTIFY 0
-#define UBURMA_CMD_WAIT_JFC                                \
-	_IOWR(UBURMA_EVENT_CMD_MAGIC, JFCE_CMD_WAIT_EVENT, \
-	      struct uburma_cmd_hdr)
-#define UBURMA_CMD_GET_ASYNC_EVENT                              \
-	_IOWR(UBURMA_EVENT_CMD_MAGIC, JFAE_CMD_GET_ASYNC_EVENT, \
-	      struct uburma_cmd_hdr)
-#define UBURMA_CMD_WAIT_NOTIFY                                \
-	_IOWR(UBURMA_EVENT_CMD_MAGIC, NOTIFY_CMD_WAIT_NOTIFY, \
-	      struct uburma_cmd_hdr)
+#define UBURMA_CMD_WAIT_JFC	\
+	_IOWR(UBURMA_EVENT_CMD_MAGIC, JFCE_CMD_WAIT_EVENT, struct uburma_cmd_hdr)
+#define UBURMA_CMD_GET_ASYNC_EVENT	\
+	_IOWR(UBURMA_EVENT_CMD_MAGIC, JFAE_CMD_GET_ASYNC_EVENT, struct uburma_cmd_hdr)
+#define UBURMA_CMD_WAIT_NOTIFY	\
+	_IOWR(UBURMA_EVENT_CMD_MAGIC, NOTIFY_CMD_WAIT_NOTIFY, struct uburma_cmd_hdr)
 struct uburma_cmd_jfce_wait {
 	struct {
 		uint32_t max_event_cnt;
@@ -1043,7 +1422,7 @@ struct uburma_cmd_wait_notify {
 
 /* copy from user_space addr to kernel args */
 static inline int uburma_copy_from_user(void *args, const void *args_addr,
-					unsigned long args_size)
+	unsigned long args_size)
 {
 	int ret;
 
@@ -1057,7 +1436,7 @@ static inline int uburma_copy_from_user(void *args, const void *args_addr,
 
 /* copy kernel args to user_space addr */
 static inline int uburma_copy_to_user(void *args_addr, const void *args,
-				      unsigned long args_size)
+	unsigned long args_size)
 {
 	int ret;
 
@@ -1069,10 +1448,8 @@ static inline int uburma_copy_to_user(void *args_addr, const void *args,
 	return 0;
 }
 
-int uburma_unimport_jetty(struct uburma_file *file, bool async,
-			  int tjetty_handle);
-int uburma_unbind_jetty(struct uburma_file *file, bool async, int jetty_handle,
-			int tjetty_handle);
+int uburma_unimport_jetty(struct uburma_file *file, bool async, int tjetty_handle);
+int uburma_unbind_jetty(struct uburma_file *file, bool async, int jetty_handle, int tjetty_handle);
 
 void uburma_cmd_inc(struct uburma_device *ubu_dev);
 void uburma_cmd_dec(struct uburma_device *ubu_dev);
