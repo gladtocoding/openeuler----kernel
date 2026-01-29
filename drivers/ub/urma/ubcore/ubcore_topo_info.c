@@ -338,7 +338,6 @@ int ubcore_get_primary_eid(union ubcore_eid *eid, union ubcore_eid *primary_eid)
 				(char *)eid->raw,
 				primary_eid) == 0)
 				return 0;
-
 		}
 	}
 
@@ -428,7 +427,6 @@ static int ubcore_get_route_port_eid(union ubcore_eid *src_v_eid,
 	}
 
 	route_list->route_num = num;
-	ubcore_log_err("get topo port eid, route_num: %u.\n", num);
 
 	return ret;
 }
@@ -495,7 +493,6 @@ static int ubcore_get_route_primary_eid(union ubcore_eid *src_v_eid,
 	}
 
 	route_list->route_num += IODIE_NUM;
-	ubcore_log_err("get topo primary eid, route_num: %u.\n", num);
 
 	return 0;
 }
