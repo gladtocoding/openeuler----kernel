@@ -43,7 +43,7 @@ static int vfio_hisi05a1_init_dev(struct vfio_device *core_vdev)
     vdev->flags = VFIO_DEVICE_FLAGS_PLATFORM;
     vdev->get_resource = get_platform_resource;
     vdev->get_irq = get_platform_irq;
-    vdev->reset_required = reset_required;
+    vdev->reset_required = false;
 
     return vfio_platform_init_common(vdev);
 }
@@ -57,7 +57,7 @@ static void vfio_hisi05a1_release_dev(struct vfio_device *core_vdev)
 }
 
 static const struct vfio_device_ops vfio_hisi05a1_ops;
-static int vfio_platform_probe(struct platform_device *pdev)
+static int vfio_hisi05a1_probe(struct platform_device *pdev)
 {
     struct vfio_platform_device *vdev;
     int ret;
