@@ -37,7 +37,6 @@ config VFIO_HISI05A1
 
         If you don't know what to do here, say N.
 
-
 menu "VFIO platform reset drivers"
 	depends on VFIO_PLATFORM_BASE
 
