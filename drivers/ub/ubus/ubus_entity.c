@@ -920,26 +920,6 @@ int ub_disable_ue(struct ub_entity *pue, int entity_idx)
 }
 EXPORT_SYMBOL_GPL(ub_disable_ue);
 
-bool ub_get_entity_flex_en(void)
-{
-	return entity_flex_en;
-}
-EXPORT_SYMBOL_GPL(ub_get_entity_flex_en);
-
-int ub_enable_entities(struct ub_entity *uent, int nums)
-{
-	if (!uent)
-		return -EINVAL;
-
-	if (!uent->is_mue) {
-		ub_err(uent, "It's not mue.\n");
-		return -EINVAL;
-	}
-
-	return ub_enable_ues(uent, nums);
-}
-EXPORT_SYMBOL_GPL(ub_enable_entities);
-
 void ub_disable_entities(struct ub_entity *uent)
 {
 	if (!uent)
