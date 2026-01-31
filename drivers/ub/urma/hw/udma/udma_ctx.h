@@ -18,6 +18,7 @@ struct udma_context {
 	uint32_t tid;
 	struct mutex hugepage_lock;
 	struct list_head hugepage_list;
+	struct mm_struct *mm;
 };
 
 static inline struct udma_context *to_udma_context(struct ubcore_ucontext *uctx)
