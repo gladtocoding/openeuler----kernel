@@ -27,14 +27,14 @@ extern "C" {
 #define ZXDH_ZF_MPF_IRQ_NUM_TOTAL 16
 
 struct dh_mpf_irq_table {
-    struct dh_irq_pool *mpf_comp_pool;
-    struct dh_irq_pool *mpf_async_pool;
-    struct dh_irq_pool *mpf_gdma_pool;
+	struct dh_irq_pool *mpf_comp_pool;
+	struct dh_irq_pool *mpf_async_pool;
+	struct dh_irq_pool *mpf_gdma_pool;
 };
 
 struct dh_irq_range {
-    int32_t start;
-    int32_t size;
+	int32_t start;
+	int32_t size;
 };
 
 struct dh_irq *dh_mpf_async_irq_request(struct dh_core_dev *dev);

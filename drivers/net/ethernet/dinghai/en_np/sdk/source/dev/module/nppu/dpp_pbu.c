@@ -30,7 +30,6 @@
  *                       END: 头文件                       *
  *****************************************************************************/
 
-
 /******************************************************************************
  *                       START: 常量定义                       *
  *****************************************************************************/
@@ -45,7 +44,6 @@
 #define PKT_BUFF_NUM (128)
 #define PKT_BUF_SIZE (32)
 
-
 /***********************************************************/
 /** 配置端口的阈值
 * @param   dev_id   设备编号
@@ -57,39 +55,46 @@
 * @see
 * @author  djf      @date  2014/07/09
 ************************************************************/
-DPP_STATUS dpp_pbu_port_th_set(DPP_DEV_T *dev,
-                               ZXIC_UINT32 port_id,
-                               DPP_PBU_PORT_TH_PARA_T *p_para)
+DPP_STATUS dpp_pbu_port_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+			       DPP_PBU_PORT_TH_PARA_T *p_para)
 {
-    DPP_STATUS  rc = 0;
-    ZXIC_UINT32 *p_data = NULL;
+	DPP_STATUS rc = 0;
+	ZXIC_UINT32 *p_data = NULL;
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0, DPP_PBU_PORT_NUM - 1);
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->lif_th, 0, DPP_PBU_PORT_TH_MAX);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->lif_prv, 0, DPP_PBU_PORT_TH_MAX);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_prv, 0, DPP_PBU_PORT_TH_MAX);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos7, 0, DPP_PBU_PORT_TH_MAX);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos6, 0, p_para->idma_th_cos7);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos5, 0, p_para->idma_th_cos6);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos4, 0, p_para->idma_th_cos5);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos3, 0, p_para->idma_th_cos4);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos2, 0, p_para->idma_th_cos3);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos1, 0, p_para->idma_th_cos2);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos0, 0, p_para->idma_th_cos1);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0,
+				  DPP_PBU_PORT_NUM - 1);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->lif_th, 0,
+				  DPP_PBU_PORT_TH_MAX);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->lif_prv, 0,
+				  DPP_PBU_PORT_TH_MAX);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_prv, 0,
+				  DPP_PBU_PORT_TH_MAX);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos7, 0,
+				  DPP_PBU_PORT_TH_MAX);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos6, 0,
+				  p_para->idma_th_cos7);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos5, 0,
+				  p_para->idma_th_cos6);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos4, 0,
+				  p_para->idma_th_cos5);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos3, 0,
+				  p_para->idma_th_cos4);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos2, 0,
+				  p_para->idma_th_cos3);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos1, 0,
+				  p_para->idma_th_cos2);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->idma_th_cos0, 0,
+				  p_para->idma_th_cos1);
 
+	p_data = (ZXIC_UINT32 *)p_para;
 
-    p_data = (ZXIC_UINT32*)p_para;
+	rc = dpp_reg_write(dev, NPPU_PBU_CFG_MEMID_0_PBU_FC_IDMATH_RAMr, 0,
+			   port_id, p_data);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
 
-    rc = dpp_reg_write(dev,
-                       NPPU_PBU_CFG_MEMID_0_PBU_FC_IDMATH_RAMr,
-                       0,
-                       port_id,
-                       p_data);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
-
-    return DPP_OK;
+	return DPP_OK;
 }
 
 /***********************************************************/
@@ -103,21 +108,21 @@ DPP_STATUS dpp_pbu_port_th_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/07/09
 ************************************************************/
-DPP_STATUS dpp_pbu_port_th_get(DPP_DEV_T *dev,
-                               ZXIC_UINT32 port_id,
-                               DPP_PBU_PORT_TH_PARA_T *p_para)
+DPP_STATUS dpp_pbu_port_th_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+			       DPP_PBU_PORT_TH_PARA_T *p_para)
 {
-    DPP_STATUS  rc = 0;
+	DPP_STATUS rc = 0;
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0, DPP_PBU_PORT_NUM - 1);
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0,
+				  DPP_PBU_PORT_NUM - 1);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
 
-    rc = dpp_reg_read(dev, NPPU_PBU_CFG_MEMID_0_PBU_FC_IDMATH_RAMr, 0, port_id, (ZXIC_UINT32*)p_para);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
+	rc = dpp_reg_read(dev, NPPU_PBU_CFG_MEMID_0_PBU_FC_IDMATH_RAMr, 0,
+			  port_id, (ZXIC_UINT32 *)p_para);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
 
-
-    return DPP_OK;
+	return DPP_OK;
 }
 
 /***********************************************************/
@@ -131,55 +136,54 @@ DPP_STATUS dpp_pbu_port_th_get(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/07/09
 ************************************************************/
-DPP_STATUS dpp_pbu_port_cos_th_set(DPP_DEV_T *dev,
-                                   ZXIC_UINT32 port_id,
-                                   DPP_PBU_PORT_COS_TH_PARA_T *p_para)
+DPP_STATUS dpp_pbu_port_cos_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+				   DPP_PBU_PORT_COS_TH_PARA_T *p_para)
 {
-    DPP_STATUS  rc = 0;
-    ZXIC_UINT32 i = 0;
-    ZXIC_UINT32 tmp_index = 0;
-    ZXIC_UINT32 *p_data = NULL;
+	DPP_STATUS rc = 0;
+	ZXIC_UINT32 i = 0;
+	ZXIC_UINT32 tmp_index = 0;
+	ZXIC_UINT32 *p_data = NULL;
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0, DPP_PBU_PORT_NUM - 1);
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0,
+				  DPP_PBU_PORT_NUM - 1);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
 
-    if (port_id < DPP_PBU_LIF1_PORT_NUM)
-    {
-        tmp_index = port_id;
+	if (port_id < DPP_PBU_LIF1_PORT_NUM) {
+		tmp_index = port_id;
 
-    }
-    else if (port_id == DPP_PBU_TM_LOOP_PORT_NUM)
-    {
-        tmp_index = 56;
+	} else if (port_id == DPP_PBU_TM_LOOP_PORT_NUM) {
+		tmp_index = 56;
 
-    }
-    else
-    {
-        ZXIC_COMM_TRACE_DEV_ERROR(DEV_ID(dev), "dpp_pbu_port_cos_th_set: please check input port:%d !!!!!!\n", port_id);
-        return DPP_OK;
-    }
+	} else {
+		ZXIC_COMM_TRACE_DEV_ERROR(
+			DEV_ID(dev),
+			"dpp_pbu_port_cos_th_set: please check input port:%d !!!!!!\n",
+			port_id);
+		return DPP_OK;
+	}
 
-    for (i = 0; i < DPP_PBU_COS_NUM; i++)
-    {
-        if (0 == i)
-        {
-            ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->cos_th[i], 0, DPP_PBU_PORT_COS_MAX_TH );
-        }
-        else
-        {
-            ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), p_para->cos_th[i], p_para->cos_th[i - 1], DPP_PBU_PORT_COS_MAX_TH);
-        }
-    }
+	for (i = 0; i < DPP_PBU_COS_NUM; i++) {
+		if (0 == i) {
+			ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev),
+						  p_para->cos_th[i], 0,
+						  DPP_PBU_PORT_COS_MAX_TH);
+		} else {
+			ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev),
+						  p_para->cos_th[i],
+						  p_para->cos_th[i - 1],
+						  DPP_PBU_PORT_COS_MAX_TH);
+		}
+	}
 
-    p_data = (ZXIC_UINT32*)p_para;
+	p_data = (ZXIC_UINT32 *)p_para;
 
-    rc = dpp_reg_write(dev, NPPU_PBU_CFG_MEMID_1_PBU_FC_MACTH_RAMr, 0, tmp_index, p_data );
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
+	rc = dpp_reg_write(dev, NPPU_PBU_CFG_MEMID_1_PBU_FC_MACTH_RAMr, 0,
+			   tmp_index, p_data);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
 
-    return DPP_OK;
+	return DPP_OK;
 }
-
 
 /***********************************************************/
 /** 读取指定端口中各cos的优先级流控指针阈值，仅对lif0的48个通道有效
@@ -192,36 +196,32 @@ DPP_STATUS dpp_pbu_port_cos_th_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/07/09
 ************************************************************/
-DPP_STATUS dpp_pbu_port_cos_th_get(DPP_DEV_T *dev,
-                                   ZXIC_UINT32 port_id,
-                                   DPP_PBU_PORT_COS_TH_PARA_T *p_para)
+DPP_STATUS dpp_pbu_port_cos_th_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+				   DPP_PBU_PORT_COS_TH_PARA_T *p_para)
 {
-    DPP_STATUS  rc = 0;
-    ZXIC_UINT32 tmp_index = 0;
+	DPP_STATUS rc = 0;
+	ZXIC_UINT32 tmp_index = 0;
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0, DPP_PBU_PORT_NUM - 1);
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), port_id, 0,
+				  DPP_PBU_PORT_NUM - 1);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_para);
 
-    if (port_id < DPP_PBU_LIF1_PORT_NUM)
-    {
-        tmp_index = port_id;
+	if (port_id < DPP_PBU_LIF1_PORT_NUM) {
+		tmp_index = port_id;
 
-    }
-    else if (port_id == DPP_PBU_TM_LOOP_PORT_NUM)
-    {
-        tmp_index = 56;
+	} else if (port_id == DPP_PBU_TM_LOOP_PORT_NUM) {
+		tmp_index = 56;
 
-    }
-    else
-    {
-        return DPP_OK;
-    }
+	} else {
+		return DPP_OK;
+	}
 
-    rc = dpp_reg_read(dev, NPPU_PBU_CFG_MEMID_1_PBU_FC_MACTH_RAMr, 0, tmp_index, (ZXIC_UINT32*)p_para);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
+	rc = dpp_reg_read(dev, NPPU_PBU_CFG_MEMID_1_PBU_FC_MACTH_RAMr, 0,
+			  tmp_index, (ZXIC_UINT32 *)p_para);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
 
-    return DPP_OK;
+	return DPP_OK;
 }
 
 /***********************************************************/
@@ -236,30 +236,25 @@ DPP_STATUS dpp_pbu_port_cos_th_get(DPP_DEV_T *dev,
 ************************************************************/
 DPP_STATUS dpp_pbu_pfc_delay_time_set(DPP_DEV_T *dev, ZXIC_UINT64 delayTime)
 {
-    DPP_STATUS  rc = DPP_OK;
-    DPP_NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIME_T  pbuDelayHighTime = {0};
-    DPP_NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIME_T   pbuDelayLowTime  = {0};
+	DPP_STATUS rc = DPP_OK;
+	DPP_NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIME_T pbuDelayHighTime = { 0 };
+	DPP_NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIME_T pbuDelayLowTime = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(dev);
 
-    pbuDelayHighTime.cfg_pfc_rdy_high_time = (ZXIC_UINT32)(delayTime >> 32);
-    pbuDelayLowTime.cfg_pfc_rdy_low_time   = (ZXIC_UINT32)(delayTime & 0x00000000FFFFFFFF);
+	pbuDelayHighTime.cfg_pfc_rdy_high_time = (ZXIC_UINT32)(delayTime >> 32);
+	pbuDelayLowTime.cfg_pfc_rdy_low_time =
+		(ZXIC_UINT32)(delayTime & 0x00000000FFFFFFFF);
 
-    rc  = dpp_reg_write(dev,
-                       NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIMEr,
-                       0,
-                       0,
-                       &pbuDelayHighTime);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
+	rc = dpp_reg_write(dev, NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIMEr, 0, 0,
+			   &pbuDelayHighTime);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
 
-    rc  = dpp_reg_write(dev,
-                       NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIMEr,
-                       0,
-                       0,
-                       &pbuDelayLowTime);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
+	rc = dpp_reg_write(dev, NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIMEr, 0, 0,
+			   &pbuDelayLowTime);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
 
-    return DPP_OK;
+	return DPP_OK;
 }
 
 /***********************************************************/
@@ -274,28 +269,24 @@ DPP_STATUS dpp_pbu_pfc_delay_time_set(DPP_DEV_T *dev, ZXIC_UINT64 delayTime)
 ************************************************************/
 DPP_STATUS dpp_pbu_pfc_delay_time_get(DPP_DEV_T *dev, ZXIC_UINT64 *delayTime)
 {
-    DPP_STATUS  rc = DPP_OK;
-    DPP_NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIME_T  pbuDelayHighTime = {0};
-    DPP_NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIME_T   pbuDelayLowTime  = {0};
+	DPP_STATUS rc = DPP_OK;
+	DPP_NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIME_T pbuDelayHighTime = { 0 };
+	DPP_NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIME_T pbuDelayLowTime = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(delayTime);
-    ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(delayTime);
+	ZXIC_COMM_CHECK_POINT(dev);
 
-    rc  = dpp_reg_read(dev,
-                       NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIMEr,
-                       0,
-                       0,
-                       &pbuDelayHighTime);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
+	rc = dpp_reg_read(dev, NPPU_PBU_CFG_CFG_PFC_RDY_HIGH_TIMEr, 0, 0,
+			  &pbuDelayHighTime);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
 
-    rc  = dpp_reg_read(dev,
-                       NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIMEr,
-                       0,
-                       0,
-                       &pbuDelayLowTime);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
+	rc = dpp_reg_read(dev, NPPU_PBU_CFG_CFG_PFC_RDY_LOW_TIMEr, 0, 0,
+			  &pbuDelayLowTime);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
 
-    *delayTime = (((ZXIC_UINT64)pbuDelayHighTime.cfg_pfc_rdy_high_time) << 32) | (ZXIC_UINT64)pbuDelayLowTime.cfg_pfc_rdy_low_time;
+	*delayTime =
+		(((ZXIC_UINT64)pbuDelayHighTime.cfg_pfc_rdy_high_time) << 32) |
+		(ZXIC_UINT64)pbuDelayLowTime.cfg_pfc_rdy_low_time;
 
-    return DPP_OK;
+	return DPP_OK;
 }

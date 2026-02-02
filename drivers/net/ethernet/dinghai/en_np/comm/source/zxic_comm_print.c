@@ -21,11 +21,11 @@
 #include "log.h"
 
 #if ZXIC_REAL("全局变量定义")
-ZXIC_UINT32  g_zxic_print_level        = ZXIC_TRACE_ERROR_PRINT;    /*打印级别,默认为INFO*/
-ZXIC_UINT32  g_zxic_print_en           = 1;                         /*界面打印控制开关*/
+ZXIC_UINT32 g_zxic_print_level = ZXIC_TRACE_ERROR_PRINT; /*打印级别,默认为INFO*/
+ZXIC_UINT32 g_zxic_print_en = 1; /*界面打印控制开关*/
 #endif
 
-#define ZXIC_COMM_TRACE_BUFFER_SIZE    (512)
+#define ZXIC_COMM_TRACE_BUFFER_SIZE (512)
 
 #if ZXIC_REAL("开关")
 /***********************************************************/
@@ -39,12 +39,12 @@ ZXIC_UINT32  g_zxic_print_en           = 1;                         /*界面打�
 ************************************************************/
 ZXIC_VOID zxic_comm_set_print_en(ZXIC_UINT32 enable)
 {
-    g_zxic_print_en = enable;
+	g_zxic_print_en = enable;
 }
 
 ZXIC_RTN32 zxic_comm_get_print_en(ZXIC_VOID)
 {
-    return g_zxic_print_en;
+	return g_zxic_print_en;
 }
 
 /***********************************************************/
@@ -58,7 +58,7 @@ ZXIC_RTN32 zxic_comm_get_print_en(ZXIC_VOID)
 ************************************************************/
 ZXIC_VOID zxic_comm_set_print_level(ZXIC_UINT32 debug_level)
 {
-    g_zxic_print_level = debug_level;
+	g_zxic_print_level = debug_level;
 }
 
 /***********************************************************/
@@ -72,7 +72,7 @@ ZXIC_VOID zxic_comm_set_print_level(ZXIC_UINT32 debug_level)
 ************************************************************/
 ZXIC_RTN32 zxic_comm_get_print_level(ZXIC_VOID)
 {
-    return g_zxic_print_level;
+	return g_zxic_print_level;
 }
 
 #endif
@@ -80,20 +80,20 @@ ZXIC_RTN32 zxic_comm_get_print_level(ZXIC_VOID)
 #if ZXIC_REAL("打印函数")
 ZXIC_VOID ZXIC_COMM_PRINT(ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    va_start(ap, format);
-    {
-        ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-        if (g_zxic_print_en)
-        {
-            DH_LOG_INFO(MODULE_NP, "%s", szBuffer);
-        }
-    }
-    va_end(ap);
+	va_start(ap, format);
+	{
+		ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+				      ZXIC_SIZEOF(szBuffer), format, ap);
+		if (g_zxic_print_en) {
+			DH_LOG_INFO(MODULE_NP, "%s", szBuffer);
+		}
+	}
+	va_end(ap);
 }
 
 /***********************************************************/
@@ -107,25 +107,25 @@ ZXIC_VOID ZXIC_COMM_PRINT(ZXIC_CONST ZXIC_CHAR *format, ...)
 ************************************************************/
 ZXIC_VOID ZXIC_COMM_TRACE_ERROR(ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    va_start(ap, format);
-    {
-        ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-        if (zxic_comm_get_print_en())
-        {
-            DH_LOG_ERR(MODULE_NP, "%s", szBuffer);
-        }
-    }
-    va_end(ap);
+	va_start(ap, format);
+	{
+		ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+				      ZXIC_SIZEOF(szBuffer), format, ap);
+		if (zxic_comm_get_print_en()) {
+			DH_LOG_ERR(MODULE_NP, "%s", szBuffer);
+		}
+	}
+	va_end(ap);
 }
 
 /***********************************************************/
@@ -139,28 +139,28 @@ ZXIC_VOID ZXIC_COMM_TRACE_ERROR(ZXIC_CONST ZXIC_CHAR *format, ...)
 ************************************************************/
 ZXIC_VOID ZXIC_COMM_TRACE_NOTICE(ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_NOTICE_PRINT)
-    {
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_INFO(MODULE_NP, "%s", szBuffer);
-            }
-        }
-        va_end(ap);
-    }
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_NOTICE_PRINT) {
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_INFO(MODULE_NP, "%s", szBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -174,28 +174,28 @@ ZXIC_VOID ZXIC_COMM_TRACE_NOTICE(ZXIC_CONST ZXIC_CHAR *format, ...)
 ************************************************************/
 ZXIC_VOID ZXIC_COMM_TRACE_INFO(ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_INFO_PRINT)
-    {
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_INFO(MODULE_NP, "%s", szBuffer);
-            }
-        }
-        va_end(ap);
-    }
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_INFO_PRINT) {
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_INFO(MODULE_NP, "%s", szBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -209,28 +209,28 @@ ZXIC_VOID ZXIC_COMM_TRACE_INFO(ZXIC_CONST ZXIC_CHAR *format, ...)
 ************************************************************/
 ZXIC_VOID ZXIC_COMM_TRACE_DEBUG(ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_DEBUG_PRINT)
-    {
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_DEBUG(MODULE_NP, "%s", szBuffer);
-            }
-        }
-        va_end(ap);
-    }
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_DEBUG_PRINT) {
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_DEBUG(MODULE_NP, "%s", szBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -244,28 +244,28 @@ ZXIC_VOID ZXIC_COMM_TRACE_DEBUG(ZXIC_CONST ZXIC_CHAR *format, ...)
 ************************************************************/
 ZXIC_VOID ZXIC_COMM_TRACE_ALL(ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE];
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_ALL_PRINT)
-    {
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_DEBUG(MODULE_NP, "%s", szBuffer);
-            }
-        }
-        va_end(ap);
-    }
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_ALL_PRINT) {
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_DEBUG(MODULE_NP, "%s", szBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -279,35 +279,41 @@ ZXIC_VOID ZXIC_COMM_TRACE_ALL(ZXIC_CONST ZXIC_CHAR *format, ...)
 * @see
 * @author  xcx                  @date  2020/07/20
 ************************************************************/
-ZXIC_VOID ZXIC_COMM_TRACE_DEV_ERROR(ZXIC_UINT32 dev_id, ZXIC_CONST ZXIC_CHAR *format, ...)
+ZXIC_VOID ZXIC_COMM_TRACE_DEV_ERROR(ZXIC_UINT32 dev_id,
+				    ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = {0};
-    ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE]     = {0};
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = { 0 };
+	ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE] = { 0 };
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_ERROR_PRINT)
-    {
-        ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer), ZXIC_SIZEOF(devBuffer), "Dev_id[%u]_ERROR: ", dev_id);
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_ERROR_PRINT) {
+		ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer),
+				     ZXIC_SIZEOF(devBuffer),
+				     "Dev_id[%u]_ERROR: ", dev_id);
 
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            ZXIC_COMM_STRNCAT_S(devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer, ZXIC_COMM_STRNLEN_S(szBuffer, ZXIC_SIZEOF(szBuffer)));
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			ZXIC_COMM_STRNCAT_S(
+				devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer,
+				ZXIC_COMM_STRNLEN_S(szBuffer,
+						    ZXIC_SIZEOF(szBuffer)));
 
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_ERR(MODULE_NP, "%s", devBuffer);
-            }
-        }
-        va_end(ap);
-    }
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_ERR(MODULE_NP, "%s", devBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -321,35 +327,41 @@ ZXIC_VOID ZXIC_COMM_TRACE_DEV_ERROR(ZXIC_UINT32 dev_id, ZXIC_CONST ZXIC_CHAR *fo
 * @see
 * @author  wcl                  @date  2018/09/08
 ************************************************************/
-ZXIC_VOID ZXIC_COMM_TRACE_DEV_NOTICE(ZXIC_UINT32 dev_id, ZXIC_CONST ZXIC_CHAR *format, ...)
+ZXIC_VOID ZXIC_COMM_TRACE_DEV_NOTICE(ZXIC_UINT32 dev_id,
+				     ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = {0};
-    ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE]     = {0};
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = { 0 };
+	ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE] = { 0 };
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_NOTICE_PRINT)
-    {
-        ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer), ZXIC_SIZEOF(devBuffer), "Dev_id[%u]_NOTICE: ", dev_id);
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_NOTICE_PRINT) {
+		ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer),
+				     ZXIC_SIZEOF(devBuffer),
+				     "Dev_id[%u]_NOTICE: ", dev_id);
 
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            ZXIC_COMM_STRNCAT_S(devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer, ZXIC_COMM_STRNLEN_S(szBuffer, ZXIC_SIZEOF(szBuffer)));
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			ZXIC_COMM_STRNCAT_S(
+				devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer,
+				ZXIC_COMM_STRNLEN_S(szBuffer,
+						    ZXIC_SIZEOF(szBuffer)));
 
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_INFO(MODULE_NP, "%s", devBuffer);
-            }
-        }
-        va_end(ap);
-    }
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_INFO(MODULE_NP, "%s", devBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -363,35 +375,41 @@ ZXIC_VOID ZXIC_COMM_TRACE_DEV_NOTICE(ZXIC_UINT32 dev_id, ZXIC_CONST ZXIC_CHAR *f
 * @see
 * @author  wcl                  @date  2018/09/08
 ************************************************************/
-ZXIC_VOID ZXIC_COMM_TRACE_DEV_INFO(ZXIC_UINT32 dev_id, ZXIC_CONST ZXIC_CHAR *format, ...)
+ZXIC_VOID ZXIC_COMM_TRACE_DEV_INFO(ZXIC_UINT32 dev_id,
+				   ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = {0};
-    ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE]     = {0};
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = { 0 };
+	ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE] = { 0 };
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_INFO_PRINT)
-    {
-        ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer), ZXIC_SIZEOF(devBuffer), "Dev_id[%u]_INFO: ", dev_id);
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_INFO_PRINT) {
+		ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer),
+				     ZXIC_SIZEOF(devBuffer),
+				     "Dev_id[%u]_INFO: ", dev_id);
 
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            ZXIC_COMM_STRNCAT_S(devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer, ZXIC_COMM_STRNLEN_S(szBuffer, ZXIC_SIZEOF(szBuffer)));
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			ZXIC_COMM_STRNCAT_S(
+				devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer,
+				ZXIC_COMM_STRNLEN_S(szBuffer,
+						    ZXIC_SIZEOF(szBuffer)));
 
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_INFO(MODULE_NP, "%s", devBuffer);
-            }
-        }
-        va_end(ap);
-    }
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_INFO(MODULE_NP, "%s", devBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -404,35 +422,41 @@ ZXIC_VOID ZXIC_COMM_TRACE_DEV_INFO(ZXIC_UINT32 dev_id, ZXIC_CONST ZXIC_CHAR *for
 * @see
 * @author  wcl                  @date  2018/09/08
 ************************************************************/
-ZXIC_VOID ZXIC_COMM_TRACE_DEV_DEBUG(ZXIC_UINT32 dev_id,ZXIC_CONST ZXIC_CHAR *format, ...)
+ZXIC_VOID ZXIC_COMM_TRACE_DEV_DEBUG(ZXIC_UINT32 dev_id,
+				    ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = {0};
-    ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE]     = {0};
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = { 0 };
+	ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE] = { 0 };
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_DEBUG_PRINT)
-    {
-        ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer), ZXIC_SIZEOF(devBuffer), "Dev_id[%u]_DEBUG: ", dev_id);
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_DEBUG_PRINT) {
+		ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer),
+				     ZXIC_SIZEOF(devBuffer),
+				     "Dev_id[%u]_DEBUG: ", dev_id);
 
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            ZXIC_COMM_STRNCAT_S(devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer, ZXIC_COMM_STRNLEN_S(szBuffer, ZXIC_SIZEOF(szBuffer)));
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			ZXIC_COMM_STRNCAT_S(
+				devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer,
+				ZXIC_COMM_STRNLEN_S(szBuffer,
+						    ZXIC_SIZEOF(szBuffer)));
 
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_DEBUG(MODULE_NP, "%s", devBuffer);
-            }
-        }
-        va_end(ap);
-    }
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_DEBUG(MODULE_NP, "%s", devBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 
 /***********************************************************/
@@ -445,81 +469,86 @@ ZXIC_VOID ZXIC_COMM_TRACE_DEV_DEBUG(ZXIC_UINT32 dev_id,ZXIC_CONST ZXIC_CHAR *for
 * @see
 * @author  wcl                  @date  2018/09/08
 ************************************************************/
-ZXIC_VOID ZXIC_COMM_TRACE_DEV_ALL(ZXIC_UINT32 dev_id, ZXIC_CONST ZXIC_CHAR *format, ...)
+ZXIC_VOID ZXIC_COMM_TRACE_DEV_ALL(ZXIC_UINT32 dev_id,
+				  ZXIC_CONST ZXIC_CHAR *format, ...)
 {
-    va_list   ap;
-    ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = {0};
-    ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE]     = {0};
+	va_list ap;
+	ZXIC_CHAR szBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE - 32] = { 0 };
+	ZXIC_CHAR devBuffer[ZXIC_COMM_TRACE_BUFFER_SIZE] = { 0 };
 
-    ZXIC_COMM_ASSERT(format);
+	ZXIC_COMM_ASSERT(format);
 
-    if (zxic_comm_get_print_level() == 0 || zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT)
-    {
-        return;
-    }
+	if (zxic_comm_get_print_level() == 0 ||
+	    zxic_comm_get_print_level() >= ZXIC_TRACE_INVALID_PRINT) {
+		return;
+	}
 
-    if (zxic_comm_get_print_level() >= ZXIC_TRACE_ALL_PRINT)
-    {
-        ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer), ZXIC_SIZEOF(devBuffer), "Dev_id[%u]_ALL:", dev_id);
+	if (zxic_comm_get_print_level() >= ZXIC_TRACE_ALL_PRINT) {
+		ZXIC_COMM_SNPRINTF_S(devBuffer, ZXIC_SIZEOF(devBuffer),
+				     ZXIC_SIZEOF(devBuffer),
+				     "Dev_id[%u]_ALL:", dev_id);
 
-        va_start(ap, format);
-        {
-            ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer), ZXIC_SIZEOF(szBuffer), format, ap);
-            ZXIC_COMM_STRNCAT_S(devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer, ZXIC_COMM_STRNLEN_S(szBuffer, ZXIC_SIZEOF(szBuffer)));
+		va_start(ap, format);
+		{
+			ZXIC_COMM_VSNPRINTF_S(szBuffer, ZXIC_SIZEOF(szBuffer),
+					      ZXIC_SIZEOF(szBuffer), format,
+					      ap);
+			ZXIC_COMM_STRNCAT_S(
+				devBuffer, ZXIC_SIZEOF(devBuffer), szBuffer,
+				ZXIC_COMM_STRNLEN_S(szBuffer,
+						    ZXIC_SIZEOF(szBuffer)));
 
-            if (zxic_comm_get_print_en())
-            {
-                DH_LOG_DEBUG(MODULE_NP, "%s", devBuffer);
-            }
-        }
-        va_end(ap);
-    }
+			if (zxic_comm_get_print_en()) {
+				DH_LOG_DEBUG(MODULE_NP, "%s", devBuffer);
+			}
+		}
+		va_end(ap);
+	}
 }
 #endif
 
 #if ZXIC_REAL("")
 
-ZXIC_VOID ZXIC_COMM_DBGCNT64_PRINT(ZXIC_CONST ZXIC_CHAR * name, ZXIC_UINT64 value)
+ZXIC_VOID ZXIC_COMM_DBGCNT64_PRINT(ZXIC_CONST ZXIC_CHAR *name,
+				   ZXIC_UINT64 value)
 {
-    ZXIC_CHAR temp_buff[50] = {0};
+	ZXIC_CHAR temp_buff[50] = { 0 };
 
-    if (-1 == ZXIC_COMM_SNPRINTF_S(temp_buff, 50, 50, "0x%016llx", value))
-    {
-        return;
-    }
+	if (-1 == ZXIC_COMM_SNPRINTF_S(temp_buff, 50, 50, "0x%016llx", value)) {
+		return;
+	}
 
-    ZXIC_COMM_PRINT("%-50s  : %18s\n", name, temp_buff);
+	ZXIC_COMM_PRINT("%-50s  : %18s\n", name, temp_buff);
 }
 
-ZXIC_VOID ZXIC_COMM_DBGCNT32_PRINT(ZXIC_CONST ZXIC_CHAR * name, ZXIC_UINT32 value)
+ZXIC_VOID ZXIC_COMM_DBGCNT32_PRINT(ZXIC_CONST ZXIC_CHAR *name,
+				   ZXIC_UINT32 value)
 {
-    ZXIC_CHAR temp_buff[50] = {0};
+	ZXIC_CHAR temp_buff[50] = { 0 };
 
-    if (-1 == ZXIC_COMM_SNPRINTF_S(temp_buff, 50, 50, "0x%08x", value))
-    {
-        return;
-    }
+	if (-1 == ZXIC_COMM_SNPRINTF_S(temp_buff, 50, 50, "0x%08x", value)) {
+		return;
+	}
 
-    ZXIC_COMM_PRINT("%-50s  : %18s\n", name, temp_buff);
+	ZXIC_COMM_PRINT("%-50s  : %18s\n", name, temp_buff);
 }
 
 /** 双参数打印 */
-ZXIC_VOID ZXIC_COMM_DBGCNT32_PAR_PRINT(ZXIC_CONST ZXIC_CHAR * name, ZXIC_UINT32 parm, ZXIC_UINT32 value)
+ZXIC_VOID ZXIC_COMM_DBGCNT32_PAR_PRINT(ZXIC_CONST ZXIC_CHAR *name,
+				       ZXIC_UINT32 parm, ZXIC_UINT32 value)
 {
-    ZXIC_CHAR temp_buff[50] = {0};
-    ZXIC_CHAR vlaue_buff[18] = {0};
+	ZXIC_CHAR temp_buff[50] = { 0 };
+	ZXIC_CHAR vlaue_buff[18] = { 0 };
 
-    if (-1 == ZXIC_COMM_SNPRINTF_S(temp_buff, 50, 50, name, parm))
-    {
-        return;
-    }
+	if (-1 == ZXIC_COMM_SNPRINTF_S(temp_buff, 50, 50, name, parm)) {
+		return;
+	}
 
-    if (-1 == ZXIC_COMM_SNPRINTF_S(vlaue_buff, 18, 18, "0x%08x", value))
-    {
-        return;
-    }
+	if (-1 == ZXIC_COMM_SNPRINTF_S(vlaue_buff, 18, 18, "0x%08x", value)) {
+		return;
+	}
 
-    ZXIC_COMM_PRINT("%-50s  : %18s\n", temp_buff, vlaue_buff);
+	ZXIC_COMM_PRINT("%-50s  : %18s\n", temp_buff, vlaue_buff);
 }
 
 #endif

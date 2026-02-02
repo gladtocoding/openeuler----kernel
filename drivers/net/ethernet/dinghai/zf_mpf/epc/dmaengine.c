@@ -37,8 +37,8 @@ static struct dentry *rootdir;
 
 static void zxdh_dmaengine_debug_register(struct dma_device *dma_dev)
 {
-	dma_dev->dbg_dev_root = debugfs_create_dir(dev_name(dma_dev->dev),
-						   rootdir);
+	dma_dev->dbg_dev_root =
+		debugfs_create_dir(dev_name(dma_dev->dev), rootdir);
 	if (IS_ERR(dma_dev->dbg_dev_root))
 		dma_dev->dbg_dev_root = NULL;
 }
@@ -50,7 +50,7 @@ static void zxdh_dmaengine_debug_unregister(struct dma_device *dma_dev)
 }
 
 static void zxdh_dmaengine_dbg_summary_show(struct seq_file *s,
-				       struct dma_device *dma_dev)
+					    struct dma_device *dma_dev)
 {
 	struct dma_chan *chan;
 
@@ -61,7 +61,7 @@ static void zxdh_dmaengine_dbg_summary_show(struct seq_file *s,
 
 			if (chan->router)
 				seq_printf(s, " (via router: %s)\n",
-					dev_name(chan->router->dev));
+					   dev_name(chan->router->dev));
 			else
 				seq_puts(s, "\n");
 		}
@@ -101,18 +101,22 @@ static void __init zxdh_dmaengine_debugfs_init(void)
 			    &dmaengine_summary_fops);
 }
 #else
-static inline void zxdh_dmaengine_debugfs_init(void) { }
+static inline void zxdh_dmaengine_debugfs_init(void)
+{
+}
 static inline int zxdh_dmaengine_debug_register(struct dma_device *dma_dev)
 {
 	return 0;
 }
 
-static inline void zxdh_dmaengine_debug_unregister(struct dma_device *dma_dev) { }
-#endif	/* DEBUG_FS */
+static inline void zxdh_dmaengine_debug_unregister(struct dma_device *dma_dev)
+{
+}
+#endif /* DEBUG_FS */
 
 /* --- sysfs implementation --- */
 
-#define DMA_SLAVE_NAME	"slave"
+#define DMA_SLAVE_NAME "slave"
 
 /**
  * zxdh_dev_to_dma_chan - convert a device pointer to its sysfs container object
@@ -129,7 +133,7 @@ static struct dma_chan *zxdh_dev_to_dma_chan(struct device *dev)
 }
 
 static ssize_t zxdh_memcpy_count_show(struct device *dev,
-				 struct device_attribute *attr, char *buf)
+				      struct device_attribute *attr, char *buf)
 {
 	struct dma_chan *chan;
 	unsigned long count = 0;
@@ -151,7 +155,8 @@ static ssize_t zxdh_memcpy_count_show(struct device *dev,
 static DEVICE_ATTR_RO(memcpy_count);
 
 static ssize_t zxdh_bytes_transferred_show(struct device *dev,
-				      struct device_attribute *attr, char *buf)
+					   struct device_attribute *attr,
+					   char *buf)
 {
 	struct dma_chan *chan;
 	unsigned long count = 0;
@@ -172,8 +177,8 @@ static ssize_t zxdh_bytes_transferred_show(struct device *dev,
 }
 static DEVICE_ATTR_RO(bytes_transferred);
 
-static ssize_t zxdh_in_use_show(struct device *dev, struct device_attribute *attr,
-			   char *buf)
+static ssize_t zxdh_in_use_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
 {
 	struct dma_chan *chan;
 	int err;
@@ -207,9 +212,9 @@ static void zxdh_chan_dev_release(struct device *dev)
 }
 
 static struct class dma_devclass = {
-	.name		= "dma",
-	.dev_groups	= dma_dev_groups,
-	.dev_release	= zxdh_chan_dev_release,
+	.name = "dma",
+	.dev_groups = dma_dev_groups,
+	.dev_release = zxdh_chan_dev_release,
 };
 
 /* --- client and device registration --- */
@@ -252,7 +257,8 @@ static int __init zxdh_dma_channel_table_init(void)
 	}
 
 	if (err) {
-		pr_err("dmaengine zxdh_dma_channel_table_init failure: %d\n", err);
+		pr_err("dmaengine zxdh_dma_channel_table_init failure: %d\n",
+		       err);
 		for_each_dma_cap_mask(cap, dma_cap_mask_all)
 			free_percpu(channel_table[cap]);
 	}
@@ -272,7 +278,7 @@ static bool zxdh_dma_chan_is_local(struct dma_chan *chan, int cpu)
 {
 	int node = dev_to_node(chan->device->dev);
 	return node == NUMA_NO_NODE ||
-		cpumask_test_cpu(cpu, cpumask_of_node(node));
+	       cpumask_test_cpu(cpu, cpumask_of_node(node));
 }
 
 /**
@@ -359,12 +365,12 @@ static void zxdh_dma_channel_rebalance(void)
 }
 
 static int zxdh_dma_device_satisfies_mask(struct dma_device *device,
-				     const dma_cap_mask_t *want)
+					  const dma_cap_mask_t *want)
 {
 	dma_cap_mask_t has;
 
 	bitmap_and(has.bits, want->bits, device->cap_mask.bits,
-		DMA_TX_TYPE_END);
+		   DMA_TX_TYPE_END);
 	return bitmap_equal(want->bits, has.bits, DMA_TX_TYPE_END);
 }
 
@@ -488,7 +494,8 @@ static void zxdh_dma_chan_put(struct dma_chan *chan)
 enum dma_status zxdh_dma_sync_wait(struct dma_chan *chan, dma_cookie_t cookie)
 {
 	enum dma_status status;
-	unsigned long zxdh_dma_sync_wait_timeout = jiffies + msecs_to_jiffies(5000);
+	unsigned long zxdh_dma_sync_wait_timeout =
+		jiffies + msecs_to_jiffies(5000);
 
 	dma_async_issue_pending(chan);
 	do {
@@ -505,7 +512,6 @@ enum dma_status zxdh_dma_sync_wait(struct dma_chan *chan, dma_cookie_t cookie)
 	return status;
 }
 
-
 /**
  * zxdh_dma_find_channel - find a channel to carry out the operation
  * @tx_type:	transaction type
@@ -514,7 +520,6 @@ struct dma_chan *zxdh_dma_find_channel(enum dma_transaction_type tx_type)
 {
 	return this_cpu_read(channel_table[tx_type]->chan);
 }
-
 
 /**
  * zxdh_dma_issue_pending_all - flush all pending operations across all channels
@@ -534,7 +539,6 @@ void zxdh_dma_issue_pending_all(void)
 	}
 	rcu_read_unlock();
 }
-
 
 int zxdh_dma_get_slave_caps(struct dma_chan *chan, struct dma_slave_caps *caps)
 {
@@ -583,10 +587,9 @@ int zxdh_dma_get_slave_caps(struct dma_chan *chan, struct dma_slave_caps *caps)
 	return 0;
 }
 
-
 static struct dma_chan *zxdh_private_candidate(const dma_cap_mask_t *mask,
-					  struct dma_device *dev,
-					  dma_filter_fn fn, void *fn_param)
+					       struct dma_device *dev,
+					       dma_filter_fn fn, void *fn_param)
 {
 	struct dma_chan *chan;
 
@@ -606,13 +609,13 @@ static struct dma_chan *zxdh_private_candidate(const dma_cap_mask_t *mask,
 
 	list_for_each_entry(chan, &dev->channels, device_node) {
 		if (chan->client_count) {
-			dev_dbg(dev->dev, "%s: %s busy\n",
-				 __func__, dma_chan_name(chan));
+			dev_dbg(dev->dev, "%s: %s busy\n", __func__,
+				dma_chan_name(chan));
 			continue;
 		}
 		if (fn && !fn(chan, fn_param)) {
 			dev_dbg(dev->dev, "%s: %s filter said false\n",
-				 __func__, dma_chan_name(chan));
+				__func__, dma_chan_name(chan));
 			continue;
 		}
 		return chan;
@@ -622,10 +625,11 @@ static struct dma_chan *zxdh_private_candidate(const dma_cap_mask_t *mask,
 }
 
 static struct dma_chan *zxdh_find_candidate(struct dma_device *device,
-				       const dma_cap_mask_t *mask,
-				       dma_filter_fn fn, void *fn_param)
+					    const dma_cap_mask_t *mask,
+					    dma_filter_fn fn, void *fn_param)
 {
-	struct dma_chan *chan = zxdh_private_candidate(mask, device, fn, fn_param);
+	struct dma_chan *chan =
+		zxdh_private_candidate(mask, device, fn, fn_param);
 	int err;
 
 	if (chan) {
@@ -646,7 +650,7 @@ static struct dma_chan *zxdh_find_candidate(struct dma_device *device,
 			} else
 				dev_dbg(device->dev,
 					"%s: failed to get %s: (%d)\n",
-					 __func__, dma_chan_name(chan), err);
+					__func__, dma_chan_name(chan), err);
 
 			if (--device->privatecnt == 0)
 				dma_cap_clear(DMA_PRIVATE, device->cap_mask);
@@ -677,8 +681,8 @@ struct dma_chan *zxdh_dma_get_slave_channel(struct dma_chan *chan)
 		err = zxdh_dma_chan_get(chan);
 		if (err) {
 			dev_dbg(chan->device->dev,
-				"%s: failed to get %s: (%d)\n",
-				__func__, dma_chan_name(chan), err);
+				"%s: failed to get %s: (%d)\n", __func__,
+				dma_chan_name(chan), err);
 			chan = NULL;
 			if (--device->privatecnt == 0)
 				dma_cap_clear(DMA_PRIVATE, device->cap_mask);
@@ -688,10 +692,8 @@ struct dma_chan *zxdh_dma_get_slave_channel(struct dma_chan *chan)
 
 	mutex_unlock(&dma_list_mutex);
 
-
 	return chan;
 }
-
 
 struct dma_chan *zxdh_dma_get_any_slave_channel(struct dma_device *device)
 {
@@ -711,7 +713,6 @@ struct dma_chan *zxdh_dma_get_any_slave_channel(struct dma_device *device)
 	return IS_ERR(chan) ? NULL : chan;
 }
 
-
 /**
  * __zxdh__zxdh_dma_request_channel - try to allocate an exclusive channel
  * @mask:	capabilities that the channel must satisfy
@@ -722,8 +723,9 @@ struct dma_chan *zxdh_dma_get_any_slave_channel(struct dma_device *device)
  * Returns pointer to appropriate DMA channel on success or NULL.
  */
 struct dma_chan *__zxdh__zxdh_dma_request_channel(const dma_cap_mask_t *mask,
-				       dma_filter_fn fn, void *fn_param,
-				       struct device_node *np)
+						  dma_filter_fn fn,
+						  void *fn_param,
+						  struct device_node *np)
 {
 	struct dma_device *device, *_d;
 	struct dma_chan *chan = NULL;
@@ -743,18 +745,15 @@ struct dma_chan *__zxdh__zxdh_dma_request_channel(const dma_cap_mask_t *mask,
 	}
 	mutex_unlock(&dma_list_mutex);
 
-	pr_debug("%s: %s (%s)\n",
-		 __func__,
-		 chan ? "success" : "fail",
+	pr_debug("%s: %s (%s)\n", __func__, chan ? "success" : "fail",
 		 chan ? dma_chan_name(chan) : NULL);
 
 	return chan;
 }
 
-
-static const struct dma_slave_map *zxdh_dma_filter_match(struct dma_device *device,
-						    const char *name,
-						    struct device *dev)
+static const struct dma_slave_map *
+zxdh_dma_filter_match(struct dma_device *device, const char *name,
+		      struct device *dev)
 {
 	int i;
 
@@ -802,7 +801,8 @@ struct dma_chan *zxdh_dma_request_chan(struct device *dev, const char *name)
 	mutex_lock(&dma_list_mutex);
 	list_for_each_entry_safe(d, _d, &dma_device_list, global_node) {
 		dma_cap_mask_t mask;
-		const struct dma_slave_map *map = zxdh_dma_filter_match(d, name, dev);
+		const struct dma_slave_map *map =
+			zxdh_dma_filter_match(d, name, dev);
 
 		if (!map)
 			continue;
@@ -823,8 +823,8 @@ struct dma_chan *zxdh_dma_request_chan(struct device *dev, const char *name)
 
 found:
 #ifdef CONFIG_DEBUG_FS
-	chan->dbg_client_name = kasprintf(GFP_KERNEL, "%s:%s", dev_name(dev),
-					  name);
+	chan->dbg_client_name =
+		kasprintf(GFP_KERNEL, "%s:%s", dev_name(dev), name);
 #endif
 
 	chan->name = kasprintf(GFP_KERNEL, "dma:%s", name);
@@ -840,7 +840,6 @@ found:
 
 	return chan;
 }
-
 
 /**
  * zxdh_dma_request_chan_by_mask - allocate a channel satisfying certain capabilities
@@ -868,12 +867,11 @@ struct dma_chan *zxdh_dma_request_chan_by_mask(const dma_cap_mask_t *mask)
 	return chan;
 }
 
-
 void zxdh_dma_release_channel(struct dma_chan *chan)
 {
 	mutex_lock(&dma_list_mutex);
-	WARN_ONCE(chan->client_count != 1,
-		  "chan reference count %d != 1\n", chan->client_count);
+	WARN_ONCE(chan->client_count != 1, "chan reference count %d != 1\n",
+		  chan->client_count);
 	zxdh_dma_chan_put(chan);
 	/* drop PRIVATE cap enabled by __zxdh__zxdh_dma_request_channel() */
 	if (--chan->device->privatecnt == 0)
@@ -893,7 +891,6 @@ void zxdh_dma_release_channel(struct dma_chan *chan)
 #endif
 	mutex_unlock(&dma_list_mutex);
 }
-
 
 /**
  * zxdh_dmaengine_get - register interest in dma_channels
@@ -933,7 +930,6 @@ void zxdh_dmaengine_get(void)
 	mutex_unlock(&dma_list_mutex);
 }
 
-
 /**
  * zxdh_dmaengine_put - let DMA drivers be removed when ref_count == 0
  */
@@ -955,42 +951,41 @@ void zxdh_dmaengine_put(void)
 	mutex_unlock(&dma_list_mutex);
 }
 
-
 static bool zxdh_device_has_all_tx_types(struct dma_device *device)
 {
-	/* A device that satisfies this test has channels that will never cause
+/* A device that satisfies this test has channels that will never cause
 	 * an async_tx channel switch event as all possible operation types can
 	 * be handled.
 	 */
-	#ifdef CONFIG_ASYNC_TX_DMA
+#ifdef CONFIG_ASYNC_TX_DMA
 	if (!dma_has_cap(DMA_INTERRUPT, device->cap_mask))
 		return false;
-	#endif
+#endif
 
-	#if IS_ENABLED(CONFIG_ASYNC_MEMCPY)
+#if IS_ENABLED(CONFIG_ASYNC_MEMCPY)
 	if (!dma_has_cap(DMA_MEMCPY, device->cap_mask))
 		return false;
-	#endif
+#endif
 
-	#if IS_ENABLED(CONFIG_ASYNC_XOR)
+#if IS_ENABLED(CONFIG_ASYNC_XOR)
 	if (!dma_has_cap(DMA_XOR, device->cap_mask))
 		return false;
 
-	#ifndef CONFIG_ASYNC_TX_DISABLE_XOR_VAL_DMA
+#ifndef CONFIG_ASYNC_TX_DISABLE_XOR_VAL_DMA
 	if (!dma_has_cap(DMA_XOR_VAL, device->cap_mask))
 		return false;
-	#endif
-	#endif
+#endif
+#endif
 
-	#if IS_ENABLED(CONFIG_ASYNC_PQ)
+#if IS_ENABLED(CONFIG_ASYNC_PQ)
 	if (!dma_has_cap(DMA_PQ, device->cap_mask))
 		return false;
 
-	#ifndef CONFIG_ASYNC_TX_DISABLE_PQ_VAL_DMA
+#ifndef CONFIG_ASYNC_TX_DISABLE_PQ_VAL_DMA
 	if (!dma_has_cap(DMA_PQ_VAL, device->cap_mask))
 		return false;
-	#endif
-	#endif
+#endif
+#endif
 
 	return true;
 }
@@ -1006,7 +1001,7 @@ static int zxdh_get_dma_id(struct dma_device *device)
 }
 
 static int __zxdh_dma_async_device_channel_register(struct dma_device *device,
-					       struct dma_chan *chan)
+						    struct dma_chan *chan)
 {
 	int rc;
 
@@ -1027,8 +1022,8 @@ static int __zxdh_dma_async_device_channel_register(struct dma_device *device,
 	chan->chan_id = ida_alloc(&device->chan_ida, GFP_KERNEL);
 	mutex_unlock(&device->chan_mutex);
 	if (chan->chan_id < 0) {
-		pr_err("%s: unable to alloc ida for chan: %d\n",
-		       __func__, chan->chan_id);
+		pr_err("%s: unable to alloc ida for chan: %d\n", __func__,
+		       chan->chan_id);
 		rc = chan->chan_id;
 		goto err_free_dev;
 	}
@@ -1037,8 +1032,8 @@ static int __zxdh_dma_async_device_channel_register(struct dma_device *device,
 	chan->dev->device.parent = device->dev;
 	chan->dev->chan = chan;
 	chan->dev->dev_id = device->dev_id;
-	dev_set_name(&chan->dev->device, "dma%dchan%d",
-		     device->dev_id, chan->chan_id);
+	dev_set_name(&chan->dev->device, "dma%dchan%d", device->dev_id,
+		     chan->chan_id);
 	rc = device_register(&chan->dev->device);
 	if (rc)
 		goto err_out_ida;
@@ -1047,20 +1042,20 @@ static int __zxdh_dma_async_device_channel_register(struct dma_device *device,
 
 	return 0;
 
- err_out_ida:
+err_out_ida:
 	mutex_lock(&device->chan_mutex);
 	ida_free(&device->chan_ida, chan->chan_id);
 	mutex_unlock(&device->chan_mutex);
- err_free_dev:
+err_free_dev:
 	kfree(chan->dev);
- err_free_local:
+err_free_local:
 	free_percpu(chan->local);
 	chan->local = NULL;
 	return rc;
 }
 
 int zxdh_dma_async_device_channel_register(struct dma_device *device,
-				      struct dma_chan *chan)
+					   struct dma_chan *chan)
 {
 	int rc;
 
@@ -1072,13 +1067,13 @@ int zxdh_dma_async_device_channel_register(struct dma_device *device,
 	return 0;
 }
 
-
-static void __zxdh__dma_async_device_channel_unregister(struct dma_device *device,
-						  struct dma_chan *chan)
+static void
+__zxdh__dma_async_device_channel_unregister(struct dma_device *device,
+					    struct dma_chan *chan)
 {
 	WARN_ONCE(!device->device_release && chan->client_count,
-		  "%s called while %d clients hold a reference\n",
-		  __func__, chan->client_count);
+		  "%s called while %d clients hold a reference\n", __func__,
+		  chan->client_count);
 	mutex_lock(&dma_list_mutex);
 	device->chancnt--;
 	chan->dev->chan = NULL;
@@ -1091,12 +1086,11 @@ static void __zxdh__dma_async_device_channel_unregister(struct dma_device *devic
 }
 
 void zxdh_dma_async_device_channel_unregister(struct dma_device *device,
-					 struct dma_chan *chan)
+					      struct dma_chan *chan)
 {
 	__zxdh__dma_async_device_channel_unregister(device, chan);
 	zxdh_dma_channel_rebalance();
 }
-
 
 /**
  * dma_async_device_register - registers DMA devices found
@@ -1109,7 +1103,7 @@ void zxdh_dma_async_device_channel_unregister(struct dma_device *device,
 int zxdh_dma_async_device_register(struct dma_device *device)
 {
 	int rc = 0;
-	struct dma_chan* chan = NULL;
+	struct dma_chan *chan = NULL;
 
 	DH_LOG_INFO(MODULE_MPF, "enter\n");
 
@@ -1124,82 +1118,90 @@ int zxdh_dma_async_device_register(struct dma_device *device)
 
 	device->owner = device->dev->driver->owner;
 
-	if (dma_has_cap(DMA_MEMCPY, device->cap_mask) && !device->device_prep_dma_memcpy) {
+	if (dma_has_cap(DMA_MEMCPY, device->cap_mask) &&
+	    !device->device_prep_dma_memcpy) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_MEMCPY");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_MEMCPY_SG, device->cap_mask) && !device->device_prep_dma_memcpy_sg) {
+	if (dma_has_cap(DMA_MEMCPY_SG, device->cap_mask) &&
+	    !device->device_prep_dma_memcpy_sg) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_MEMCPY_SG");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_XOR, device->cap_mask) && !device->device_prep_dma_xor) {
+	if (dma_has_cap(DMA_XOR, device->cap_mask) &&
+	    !device->device_prep_dma_xor) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_XOR");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_XOR_VAL, device->cap_mask) && !device->device_prep_dma_xor_val) {
+	if (dma_has_cap(DMA_XOR_VAL, device->cap_mask) &&
+	    !device->device_prep_dma_xor_val) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_XOR_VAL");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_PQ, device->cap_mask) && !device->device_prep_dma_pq) {
+	if (dma_has_cap(DMA_PQ, device->cap_mask) &&
+	    !device->device_prep_dma_pq) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_PQ");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_PQ_VAL, device->cap_mask) && !device->device_prep_dma_pq_val) {
+	if (dma_has_cap(DMA_PQ_VAL, device->cap_mask) &&
+	    !device->device_prep_dma_pq_val) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_PQ_VAL");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_MEMSET, device->cap_mask) && !device->device_prep_dma_memset) {
+	if (dma_has_cap(DMA_MEMSET, device->cap_mask) &&
+	    !device->device_prep_dma_memset) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_MEMSET");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_INTERRUPT, device->cap_mask) && !device->device_prep_dma_interrupt) {
+	if (dma_has_cap(DMA_INTERRUPT, device->cap_mask) &&
+	    !device->device_prep_dma_interrupt) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_INTERRUPT");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_CYCLIC, device->cap_mask) && !device->device_prep_dma_cyclic) {
+	if (dma_has_cap(DMA_CYCLIC, device->cap_mask) &&
+	    !device->device_prep_dma_cyclic) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_CYCLIC");
 		return -EIO;
 	}
 
-	if (dma_has_cap(DMA_INTERLEAVE, device->cap_mask) && !device->device_prep_interleaved_dma) {
+	if (dma_has_cap(DMA_INTERLEAVE, device->cap_mask) &&
+	    !device->device_prep_interleaved_dma) {
 		dev_err(device->dev,
 			"Device claims capability %s, but op is not defined\n",
 			"DMA_INTERLEAVE");
 		return -EIO;
 	}
 
-
 	if (!device->device_tx_status) {
 		dev_err(device->dev, "Device tx_status is not defined\n");
 		return -EIO;
 	}
-
 
 	if (!device->device_issue_pending) {
 		dev_err(device->dev, "Device issue_pending is not defined\n");
@@ -1208,7 +1210,7 @@ int zxdh_dma_async_device_register(struct dma_device *device)
 
 	if (!device->device_release)
 		dev_dbg(device->dev,
-			 "WARN: Device release is not defined so it is not safe to unbind this driver while in use\n");
+			"WARN: Device release is not defined so it is not safe to unbind this driver while in use\n");
 
 	kref_init(&device->ref);
 
@@ -1251,7 +1253,7 @@ int zxdh_dma_async_device_register(struct dma_device *device)
 		}
 	list_add_tail_rcu(&device->global_node, &dma_device_list);
 	if (dma_has_cap(DMA_PRIVATE, device->cap_mask))
-		device->privatecnt++;	/* Always private */
+		device->privatecnt++; /* Always private */
 	zxdh_dma_channel_rebalance();
 	mutex_unlock(&dma_list_mutex);
 
@@ -1277,7 +1279,6 @@ err_out:
 	}
 	return rc;
 }
-
 
 /**
  * zxdh_dma_async_device_unregister - unregister a DMA device
@@ -1306,7 +1307,6 @@ void zxdh_dma_async_device_unregister(struct dma_device *device)
 	zxdh_dma_device_put(device);
 	mutex_unlock(&dma_list_mutex);
 }
-
 
 static void zxdh_dmam_device_release(struct device *dev, void *res)
 {
@@ -1342,7 +1342,6 @@ int zxdh_dmaenginem_async_device_register(struct dma_device *device)
 	return ret;
 }
 
-
 struct zxdh_dmaengine_unmap_pool {
 	struct kmem_cache *cache;
 	const char *name;
@@ -1350,14 +1349,17 @@ struct zxdh_dmaengine_unmap_pool {
 	size_t size;
 };
 
-#define __UNMAP_POOL(x) { .size = x, .name = "dmaengine-unmap-" __stringify(x) }
+#define __UNMAP_POOL(x)                                              \
+	{                                                            \
+		.size = x, .name = "dmaengine-unmap-" __stringify(x) \
+	}
 static struct zxdh_dmaengine_unmap_pool unmap_pool[] = {
 	__UNMAP_POOL(2),
-	#if IS_ENABLED(CONFIG_DMA_ENGINE_RAID)
+#if IS_ENABLED(CONFIG_DMA_ENGINE_RAID)
 	__UNMAP_POOL(16),
 	__UNMAP_POOL(128),
 	__UNMAP_POOL(256),
-	#endif
+#endif
 };
 
 static struct zxdh_dmaengine_unmap_pool *__zxdh_get_unmap_pool(int nr)
@@ -1383,14 +1385,14 @@ static struct zxdh_dmaengine_unmap_pool *__zxdh_get_unmap_pool(int nr)
 
 static void zxdh_dmaengine_unmap(struct kref *kref)
 {
-	struct dmaengine_unmap_data *unmap = container_of(kref, typeof(*unmap), kref);
+	struct dmaengine_unmap_data *unmap =
+		container_of(kref, typeof(*unmap), kref);
 	struct device *dev = unmap->dev;
 	int cnt, i;
 
 	cnt = unmap->to_cnt;
 	for (i = 0; i < cnt; i++)
-		dma_unmap_page(dev, unmap->addr[i], unmap->len,
-			       DMA_TO_DEVICE);
+		dma_unmap_page(dev, unmap->addr[i], unmap->len, DMA_TO_DEVICE);
 	cnt += unmap->from_cnt;
 	for (; i < cnt; i++)
 		dma_unmap_page(dev, unmap->addr[i], unmap->len,
@@ -1411,7 +1413,6 @@ void zxdh_dmaengine_unmap_put(struct dmaengine_unmap_data *unmap)
 	if (unmap)
 		kref_put(&unmap->kref, zxdh_dmaengine_unmap);
 }
-
 
 static void zxdh_dmaengine_destroy_unmap_pool(void)
 {
@@ -1454,8 +1455,8 @@ static int __init zxdh_dmaengine_init_unmap_pool(void)
 	return -ENOMEM;
 }
 
-struct dmaengine_unmap_data *
-zxdh_dmaengine_get_unmap_data(struct device *dev, int nr, gfp_t flags)
+struct dmaengine_unmap_data *zxdh_dmaengine_get_unmap_data(struct device *dev,
+							   int nr, gfp_t flags)
 {
 	struct dmaengine_unmap_data *unmap;
 
@@ -1471,18 +1472,18 @@ zxdh_dmaengine_get_unmap_data(struct device *dev, int nr, gfp_t flags)
 	return unmap;
 }
 
-
 void zxdh_dma_async_tx_descriptor_init(struct dma_async_tx_descriptor *tx,
-	struct dma_chan *chan)
+				       struct dma_chan *chan)
 {
 	tx->chan = chan;
-	#ifdef CONFIG_ASYNC_TX_ENABLE_CHANNEL_SWITCH
+#ifdef CONFIG_ASYNC_TX_ENABLE_CHANNEL_SWITCH
 	spin_lock_init(&tx->lock);
-	#endif
+#endif
 }
 
-static inline int zxdh_desc_check_and_set_metadata_mode(
-	struct dma_async_tx_descriptor *desc, enum dma_desc_metadata_mode mode)
+static inline int
+zxdh_desc_check_and_set_metadata_mode(struct dma_async_tx_descriptor *desc,
+				      enum dma_desc_metadata_mode mode)
 {
 	/* Make sure that the metadata mode is not mixed */
 	if (!desc->desc_metadata_mode) {
@@ -1498,7 +1499,7 @@ static inline int zxdh_desc_check_and_set_metadata_mode(
 }
 
 int zxdh_dmaengine_desc_attach_metadata(struct dma_async_tx_descriptor *desc,
-				   void *data, size_t len)
+					void *data, size_t len)
 {
 	int ret;
 
@@ -1515,9 +1516,8 @@ int zxdh_dmaengine_desc_attach_metadata(struct dma_async_tx_descriptor *desc,
 	return desc->metadata_ops->attach(desc, data, len);
 }
 
-
 void *zxdh_dmaengine_desc_get_metadata_ptr(struct dma_async_tx_descriptor *desc,
-				      size_t *payload_len, size_t *max_len)
+					   size_t *payload_len, size_t *max_len)
 {
 	int ret;
 
@@ -1534,9 +1534,8 @@ void *zxdh_dmaengine_desc_get_metadata_ptr(struct dma_async_tx_descriptor *desc,
 	return desc->metadata_ops->get_ptr(desc, payload_len, max_len);
 }
 
-
 int zxdh_dmaengine_desc_set_metadata_len(struct dma_async_tx_descriptor *desc,
-				    size_t payload_len)
+					 size_t payload_len)
 {
 	int ret;
 
@@ -1553,15 +1552,14 @@ int zxdh_dmaengine_desc_set_metadata_len(struct dma_async_tx_descriptor *desc,
 	return desc->metadata_ops->set_len(desc, payload_len);
 }
 
-
 /**
  * zxdh_dma_wait_for_async_tx - spin wait for a transaction to complete
  * @tx:		in-flight transaction to wait on
  */
-enum dma_status
-zxdh_dma_wait_for_async_tx(struct dma_async_tx_descriptor *tx)
+enum dma_status zxdh_dma_wait_for_async_tx(struct dma_async_tx_descriptor *tx)
 {
-	unsigned long zxdh_dma_sync_wait_timeout = jiffies + msecs_to_jiffies(5000);
+	unsigned long zxdh_dma_sync_wait_timeout =
+		jiffies + msecs_to_jiffies(5000);
 
 	if (!tx)
 		return DMA_COMPLETE;
@@ -1577,7 +1575,6 @@ zxdh_dma_wait_for_async_tx(struct dma_async_tx_descriptor *tx)
 	}
 	return zxdh_dma_sync_wait(tx->chan, tx->cookie);
 }
-
 
 /**
  * zxdh_dma_run_dependencies - process dependent operations on the target channel
@@ -1618,7 +1615,6 @@ void zxdh_dma_run_dependencies(struct dma_async_tx_descriptor *tx)
 
 	chan->device->device_issue_pending(chan);
 }
-
 
 static int __init zxdh_dma_bus_init(void)
 {

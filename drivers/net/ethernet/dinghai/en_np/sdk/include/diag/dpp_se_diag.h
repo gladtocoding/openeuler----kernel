@@ -23,11 +23,10 @@
 extern "C" {
 #endif
 
-typedef enum diag_dpp_etcam_no_as_rsp_mode_e
-{
-    DPP_ETCAM_NO_AS_RSP_MODE_32  = 0,
-    DPP_ETCAM_NO_AS_RSP_MODE_64  = 1,
-    DPP_ETCAM_NO_AS_RSP_MODE_128 = 2,
+typedef enum diag_dpp_etcam_no_as_rsp_mode_e {
+	DPP_ETCAM_NO_AS_RSP_MODE_32 = 0,
+	DPP_ETCAM_NO_AS_RSP_MODE_64 = 1,
+	DPP_ETCAM_NO_AS_RSP_MODE_128 = 2,
 } DPP_DIAG_ETCAM_NO_AS_RSP_MODE_E;
 
 #ifdef __cplusplus

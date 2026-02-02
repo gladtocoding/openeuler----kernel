@@ -1,20 +1,20 @@
 /**************************************************************
 * 版权所有 (C)2013-2015, 深圳市中兴通讯股份有限公司
 * 文件名称 : dpp_reg.h
-* 文件标识 : 
-* 内容摘要 : 
-* 其它说明 : 
-* 当前版本 : 
+* 文件标识 :
+* 内容摘要 :
+* 其它说明 :
+* 当前版本 :
 * 作    者 : 王春雷
 * 完成日期 : 2014/03/18
-* DEPARTMENT: ASIC_FPGA_R&D_Dept 
-* MANUAL_PERCENT: 100%   
- 
-* 修改记录1: 
-* 修改日期:  
-* 版 本 号:  
-* 修 改 人:  
-* 修改内容:  
+* DEPARTMENT: ASIC_FPGA_R&D_Dept
+* MANUAL_PERCENT: 100%
+
+* 修改记录1:
+* 修改日期:
+* 版 本 号:
+* 修 改 人:
+* 修改内容:
 ***************************************************************/
 
 #ifndef _DPP_REG_H_
@@ -28,7 +28,6 @@ extern "C" {
 #include "dpp_reg_info.h"
 #include "dpp_reg_api.h"
 #include "dpp_module.h"
-
 
 #include "dpp_cfg_reg.h"
 #include "dpp_etm_reg.h"
@@ -44,19 +43,11 @@ extern "C" {
 #include "dpp_tsn_reg.h"
 #include "dpp_ptptm_reg.h"
 
-
 #include "zxic_comm_socket.h"
 #include "zxic_comm_thread.h"
-
-
 
 #ifdef __cplusplus
 }
 #endif
 
 #endif
-
-
-
-
-

@@ -34,7 +34,7 @@
 #include <time.h>
 #include <direct.h>
 #include <io.h>
-#pragma warning (disable:4996)
+#pragma warning(disable : 4996)
 #else
 //#include <unistd.h>
 #include <linux/types.h>
@@ -44,7 +44,7 @@
 #include <linux/wait.h>
 #include <linux/kthread.h>
 #include <linux/fcntl.h>
-#endif 
+#endif
 
 #if ZXIC_REAL("参数检查函数定义")
 /***********************************************************/
@@ -58,31 +58,24 @@
 * @see
 * @author  XXX      @date  2019/07/13
 ************************************************************/
-ZXIC_RTN32 zxic_comm_index_check(ZXIC_UINT32 val, ZXIC_UINT32 min, ZXIC_UINT32 max)
+ZXIC_RTN32 zxic_comm_index_check(ZXIC_UINT32 val, ZXIC_UINT32 min,
+				 ZXIC_UINT32 max)
 {
-    if (min <= max)
-    {
-        if (0 == min)
-        {
-            if ((val) > (max))
-            {
-                return ZXIC_PAR_CHK_INVALID_INDEX;
-            }
-        }
-        else
-        {
-            if ((val) < (min) || (val) > (max))
-            {
-                return ZXIC_PAR_CHK_INVALID_INDEX;
-            }
-        }
-    }
-    else
-    {
-        return ZXIC_PAR_CHK_INVALID_RANGE;
-    }
+	if (min <= max) {
+		if (0 == min) {
+			if ((val) > (max)) {
+				return ZXIC_PAR_CHK_INVALID_INDEX;
+			}
+		} else {
+			if ((val) < (min) || (val) > (max)) {
+				return ZXIC_PAR_CHK_INVALID_INDEX;
+			}
+		}
+	} else {
+		return ZXIC_PAR_CHK_INVALID_RANGE;
+	}
 
-    return ZXIC_OK;
+	return ZXIC_OK;
 }
 
 /***********************************************************/
@@ -97,37 +90,38 @@ ZXIC_RTN32 zxic_comm_index_check(ZXIC_UINT32 val, ZXIC_UINT32 min, ZXIC_UINT32 m
 * @see
 * @author  PJ      @date  2019/07/13
 ************************************************************/
-ZXIC_RTN32 zxic_comm_dev_index_check(ZXIC_UINT32 dev_id, 
-                                     ZXIC_UINT32 val, 
-                                     ZXIC_UINT32 min, 
-                                     ZXIC_UINT32 max)
+ZXIC_RTN32 zxic_comm_dev_index_check(ZXIC_UINT32 dev_id, ZXIC_UINT32 val,
+				     ZXIC_UINT32 min, ZXIC_UINT32 max)
 {
-    if (min <= max)
-    {
-        if (0 == min)
-        {
-            if ((val) > (max))
-            {
-                ZXIC_COMM_TRACE_DEV_ERROR(dev_id, "ZXIC %s:%d[Error:VALUE[0x%x] INVALID] [min=0x%x,max=0x%x] ! FUNCTION :%s !\n", __FILE__, __LINE__, val, min, max, __FUNCTION__);
-                return ZXIC_PAR_CHK_INVALID_INDEX;
-            }
-        }
-        else
-        {
-            if ((val) < (min) || (val) > (max))
-            {
-                ZXIC_COMM_TRACE_DEV_ERROR(dev_id, "ZXIC %s:%d[Error:VALUE[0x%x] INVALID] [min=0x%x,max=0x%x] ! FUNCTION :%s !\n", __FILE__, __LINE__, val, min, max, __FUNCTION__);
-                return ZXIC_PAR_CHK_INVALID_INDEX;
-            }
-        }
-    }
-    else
-    {
-        ZXIC_COMM_TRACE_DEV_ERROR(dev_id, "ZXIC %s:%d[Error:RANGE INVALID] [val=0x%x,min=0x%x,max=0x%x] ! FUNCTION :%s !\n", __FILE__, __LINE__, val, min, max, __FUNCTION__);
-        return ZXIC_PAR_CHK_INVALID_RANGE;
-    }
+	if (min <= max) {
+		if (0 == min) {
+			if ((val) > (max)) {
+				ZXIC_COMM_TRACE_DEV_ERROR(
+					dev_id,
+					"ZXIC %s:%d[Error:VALUE[0x%x] INVALID] [min=0x%x,max=0x%x] ! FUNCTION :%s !\n",
+					__FILE__, __LINE__, val, min, max,
+					__FUNCTION__);
+				return ZXIC_PAR_CHK_INVALID_INDEX;
+			}
+		} else {
+			if ((val) < (min) || (val) > (max)) {
+				ZXIC_COMM_TRACE_DEV_ERROR(
+					dev_id,
+					"ZXIC %s:%d[Error:VALUE[0x%x] INVALID] [min=0x%x,max=0x%x] ! FUNCTION :%s !\n",
+					__FILE__, __LINE__, val, min, max,
+					__FUNCTION__);
+				return ZXIC_PAR_CHK_INVALID_INDEX;
+			}
+		}
+	} else {
+		ZXIC_COMM_TRACE_DEV_ERROR(
+			dev_id,
+			"ZXIC %s:%d[Error:RANGE INVALID] [val=0x%x,min=0x%x,max=0x%x] ! FUNCTION :%s !\n",
+			__FILE__, __LINE__, val, min, max, __FUNCTION__);
+		return ZXIC_PAR_CHK_INVALID_RANGE;
+	}
 
-    return ZXIC_OK;
+	return ZXIC_OK;
 }
 
 /***********************************************************/
@@ -141,28 +135,12 @@ ZXIC_RTN32 zxic_comm_dev_index_check(ZXIC_UINT32 dev_id,
 ************************************************************/
 ZXIC_RTN32 zxic_comm_errcode_check(ZXIC_UINT32 error_code)
 {
-    if((error_code==ZXIC_PAR_CHK_BAR_ABNORMAL) || (error_code==ZXIC_PAR_CHK_DEV_STATUS_OFF))
-    {
-        return ZXIC_OK;
-    }
+	if ((error_code == ZXIC_PAR_CHK_BAR_ABNORMAL) ||
+	    (error_code == ZXIC_PAR_CHK_DEV_STATUS_OFF)) {
+		return ZXIC_OK;
+	}
 
-    return ZXIC_PAR_CHK_INVALID_INDEX;
-
+	return ZXIC_PAR_CHK_INVALID_INDEX;
 }
 
 #endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

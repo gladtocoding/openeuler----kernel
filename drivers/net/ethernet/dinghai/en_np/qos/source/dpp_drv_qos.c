@@ -26,49 +26,55 @@
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_cosq_gsch_id_add(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 pp_port, ZXIC_UINT32 numq, ZXIC_UINT32 level,
-                                ZXIC_UINT32 flags, ZXIC_UINT64 *p_gsch_id)
+DPP_STATUS dpp_cosq_gsch_id_add(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 pp_port,
+				ZXIC_UINT32 numq, ZXIC_UINT32 level,
+				ZXIC_UINT32 flags, ZXIC_UINT64 *p_gsch_id)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
-    ZXIC_UINT32 num        = 0;
-    ZXIC_UINT32 *gsch_id = ZXIC_NULL;
-    ZXIC_UINT32 gsch_id_h = 0;
-    ZXIC_UINT32 gsch_id_l = 0;
-    ZXIC_UINT64 temp_id    = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 num = 0;
+	ZXIC_UINT32 *gsch_id = ZXIC_NULL;
+	ZXIC_UINT32 gsch_id_h = 0;
+	ZXIC_UINT32 gsch_id_l = 0;
+	ZXIC_UINT64 temp_id = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    gsch_id = (ZXIC_UINT32 *)ZXIC_COMM_MALLOC(G_SCH_ID_LEN);
-    ZXIC_COMM_CHECK_POINT(gsch_id);
+	gsch_id = (ZXIC_UINT32 *)ZXIC_COMM_MALLOC(G_SCH_ID_LEN);
+	ZXIC_COMM_CHECK_POINT(gsch_id);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_dev_get", gsch_id);
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_dev_get", gsch_id);
 
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX, gsch_id);
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1, gsch_id);
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(level, 0, DPP_CRDT_LEVEL_MAX, gsch_id);
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(flags, 0, DPP_SCHE_TYPE_MAX, gsch_id);
-    num = ((flags == FLOW_SCHE) ? numq : 1);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pf_info->vport, 0,
+						    DPP_VPORT_NUM_MAX, gsch_id);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pp_port, 0,
+						    DPP_TM_PP_NUM - 1, gsch_id);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(
+		level, 0, DPP_CRDT_LEVEL_MAX, gsch_id);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(flags, 0, DPP_SCHE_TYPE_MAX,
+						    gsch_id);
+	num = ((flags == FLOW_SCHE) ? numq : 1);
 
-    ret = dpp_agent_channel_tm_seid_request(&dev, pp_port, pf_info->vport, level, flags, num, gsch_id);
-    ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_agent_channel_tm_seid_request", gsch_id);
+	ret = dpp_agent_channel_tm_seid_request(&dev, pp_port, pf_info->vport,
+						level, flags, num, gsch_id);
+	ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_agent_channel_tm_seid_request",
+				       gsch_id);
 
-    gsch_id_h = *(gsch_id + 1);
-    gsch_id_l = *gsch_id;
+	gsch_id_h = *(gsch_id + 1);
+	gsch_id_l = *gsch_id;
 
-    temp_id = ((ZXIC_UINT64)gsch_id_h) << 32 | ((ZXIC_UINT64)gsch_id_l);
+	temp_id = ((ZXIC_UINT64)gsch_id_h) << 32 | ((ZXIC_UINT64)gsch_id_l);
 
-    if (DPP_OK != (ZXIC_UINT32)(temp_id >> 56))
-    {
-        ZXIC_COMM_FREE(gsch_id);
-        return DPP_ERR;
-    }
+	if (DPP_OK != (ZXIC_UINT32)(temp_id >> 56)) {
+		ZXIC_COMM_FREE(gsch_id);
+		return DPP_ERR;
+	}
 
-    *p_gsch_id = temp_id;
-    ZXIC_COMM_FREE(gsch_id);
+	*p_gsch_id = temp_id;
+	ZXIC_COMM_FREE(gsch_id);
 
-    return DPP_OK;
+	return DPP_OK;
 }
 EXPORT_SYMBOL(dpp_cosq_gsch_id_add);
 
@@ -82,36 +88,39 @@ EXPORT_SYMBOL(dpp_cosq_gsch_id_add);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_cosq_gsch_id_delete(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 pp_port, ZXIC_UINT64 gsch_id)
+DPP_STATUS dpp_cosq_gsch_id_delete(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 pp_port,
+				   ZXIC_UINT64 gsch_id)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
-    ZXIC_UINT32 sche_level = 0;
-    ZXIC_UINT32 sche_type  = 0;
-    ZXIC_UINT32 num        = 1;
-    ZXIC_UINT32 se_id      = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 sche_level = 0;
+	ZXIC_UINT32 sche_type = 0;
+	ZXIC_UINT32 num = 1;
+	ZXIC_UINT32 se_id = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1);
 
-    DPP_TM_CRDT_LEVEL_GET(gsch_id, sche_level);
-    DPP_TM_CRDT_TYPE_GET(gsch_id, sche_type);
-    DPP_TM_CRDT_SE_ID_GET(gsch_id, se_id);
+	DPP_TM_CRDT_LEVEL_GET(gsch_id, sche_level);
+	DPP_TM_CRDT_TYPE_GET(gsch_id, sche_type);
+	DPP_TM_CRDT_SE_ID_GET(gsch_id, se_id);
 
-    ret = dpp_agent_channel_tm_seid_release(&dev, pp_port, pf_info->vport, sche_level, sche_type, num, se_id);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_seid_release");
+	ret = dpp_agent_channel_tm_seid_release(&dev, pp_port, pf_info->vport,
+						sche_level, sche_type, num,
+						se_id);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_seid_release");
 
-    // if (DPP_OK != ret)
-    // {
-    //     return DPP_ERR;
-    // }
+	// if (DPP_OK != ret)
+	// {
+	//     return DPP_ERR;
+	// }
 
-    return DPP_OK;
+	return DPP_OK;
 }
 EXPORT_SYMBOL(dpp_cosq_gsch_id_delete);
 
@@ -125,43 +134,47 @@ EXPORT_SYMBOL(dpp_cosq_gsch_id_delete);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_sch_base_node_get(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 pp_port, ZXIC_UINT64 *p_gsch_id)
+DPP_STATUS dpp_sch_base_node_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 pp_port,
+				 ZXIC_UINT64 *p_gsch_id)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
-    ZXIC_UINT32 *gsch_id = ZXIC_NULL;
-    ZXIC_UINT32 gsch_id_h = 0;
-    ZXIC_UINT32 gsch_id_l = 0;
-    ZXIC_UINT64 temp_id    = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 *gsch_id = ZXIC_NULL;
+	ZXIC_UINT32 gsch_id_h = 0;
+	ZXIC_UINT32 gsch_id_l = 0;
+	ZXIC_UINT64 temp_id = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    gsch_id = (ZXIC_UINT32 *)ZXIC_COMM_MALLOC(G_SCH_ID_LEN);
-    ZXIC_COMM_CHECK_POINT(gsch_id);
+	gsch_id = (ZXIC_UINT32 *)ZXIC_COMM_MALLOC(G_SCH_ID_LEN);
+	ZXIC_COMM_CHECK_POINT(gsch_id);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_dev_get", gsch_id);
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_dev_get", gsch_id);
 
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX, gsch_id);
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1, gsch_id);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pf_info->vport, 0,
+						    DPP_VPORT_NUM_MAX, gsch_id);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pp_port, 0,
+						    DPP_TM_PP_NUM - 1, gsch_id);
 
-    ret = dpp_agent_channel_tm_base_node_get(&dev, pp_port, pf_info->vport, gsch_id);
-    ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_agent_channel_tm_base_node_get", gsch_id);
+	ret = dpp_agent_channel_tm_base_node_get(&dev, pp_port, pf_info->vport,
+						 gsch_id);
+	ZXIC_COMM_CHECK_RC_MEMORY_FREE(
+		ret, "dpp_agent_channel_tm_base_node_get", gsch_id);
 
-    gsch_id_h = *(gsch_id + 1);
-    gsch_id_l = *gsch_id;
+	gsch_id_h = *(gsch_id + 1);
+	gsch_id_l = *gsch_id;
 
-    temp_id = ((ZXIC_UINT64)gsch_id_h) << 32 | ((ZXIC_UINT64)gsch_id_l);
-    if (DPP_OK != (ZXIC_UINT32)(temp_id >> 56))
-    {
-        ZXIC_COMM_FREE(gsch_id);
-        return DPP_ERR;
-    }
+	temp_id = ((ZXIC_UINT64)gsch_id_h) << 32 | ((ZXIC_UINT64)gsch_id_l);
+	if (DPP_OK != (ZXIC_UINT32)(temp_id >> 56)) {
+		ZXIC_COMM_FREE(gsch_id);
+		return DPP_ERR;
+	}
 
-    *p_gsch_id = temp_id;
-    ZXIC_COMM_FREE(gsch_id);
+	*p_gsch_id = temp_id;
+	ZXIC_COMM_FREE(gsch_id);
 
-    return DPP_OK;
+	return DPP_OK;
 }
 EXPORT_SYMBOL(dpp_sch_base_node_get);
 
@@ -177,27 +190,30 @@ EXPORT_SYMBOL(dpp_sch_base_node_get);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_crdt_se_pp_link_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 se_id, ZXIC_UINT32 pp_id, ZXIC_UINT32 weight,
-                                   ZXIC_UINT32 sp_mapping)
+DPP_STATUS dpp_crdt_se_pp_link_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 se_id,
+				   ZXIC_UINT32 pp_id, ZXIC_UINT32 weight,
+				   ZXIC_UINT32 sp_mapping)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_id, 0, DPP_ETM_FQSPWFQ_NUM - 1);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_id, 0, DPP_TM_PP_NUM - 1);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(weight, 0, DPP_TM_SCH_WEIGHT_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(sp_mapping, DPP_TM_SCH_SP_0, DPP_TM_SCH_SP_8);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_id, 0, DPP_ETM_FQSPWFQ_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_id, 0, DPP_TM_PP_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(weight, 0, DPP_TM_SCH_WEIGHT_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(sp_mapping, DPP_TM_SCH_SP_0,
+					DPP_TM_SCH_SP_8);
 
-    ret = dpp_tm_crdt_se_pp_link_set(&dev, se_id, pp_id, weight, sp_mapping);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_se_pp_link_set");
+	ret = dpp_tm_crdt_se_pp_link_set(&dev, se_id, pp_id, weight,
+					 sp_mapping);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_se_pp_link_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_crdt_se_pp_link_set);
 
@@ -213,27 +229,29 @@ EXPORT_SYMBOL(dpp_crdt_se_pp_link_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_crdt_se_link_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 se_id, ZXIC_UINT32 se_linkid, ZXIC_UINT32 se_weight,
-                                ZXIC_UINT32 se_sp)
+DPP_STATUS dpp_crdt_se_link_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 se_id,
+				ZXIC_UINT32 se_linkid, ZXIC_UINT32 se_weight,
+				ZXIC_UINT32 se_sp)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_id, 0, DPP_ETM_FQSPWFQ_NUM - 1);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_linkid, 0, DPP_ETM_FQSPWFQ_NUM - 1);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_weight, 0, DPP_TM_SCH_WEIGHT_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_sp, DPP_TM_SCH_SP_0, DPP_TM_SCH_SP_8);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_id, 0, DPP_ETM_FQSPWFQ_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_linkid, 0, DPP_ETM_FQSPWFQ_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_weight, 0, DPP_TM_SCH_WEIGHT_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(se_sp, DPP_TM_SCH_SP_0,
+					DPP_TM_SCH_SP_8);
 
-    ret = dpp_tm_crdt_se_link_set(&dev, se_id, se_linkid, se_weight, se_sp);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_se_link_set");
+	ret = dpp_tm_crdt_se_link_set(&dev, se_id, se_linkid, se_weight, se_sp);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_se_link_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_crdt_se_link_set);
 
@@ -253,24 +271,27 @@ EXPORT_SYMBOL(dpp_crdt_se_link_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_crdt_flow_link_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 flow_id, ZXIC_UINT32 c_linkid, ZXIC_UINT32 c_weight,
-                                  ZXIC_UINT32 c_sp, ZXIC_UINT32 mode, ZXIC_UINT32 e_linkid, ZXIC_UINT32 e_weight,
-                                  ZXIC_UINT32 e_sp)
+DPP_STATUS dpp_crdt_flow_link_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flow_id,
+				  ZXIC_UINT32 c_linkid, ZXIC_UINT32 c_weight,
+				  ZXIC_UINT32 c_sp, ZXIC_UINT32 mode,
+				  ZXIC_UINT32 e_linkid, ZXIC_UINT32 e_weight,
+				  ZXIC_UINT32 e_sp)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_tm_crdt_flow_link_set(&dev, flow_id, c_linkid, c_weight, c_sp, mode, e_linkid, e_weight, e_sp);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_flow_link_set");
+	ret = dpp_tm_crdt_flow_link_set(&dev, flow_id, c_linkid, c_weight, c_sp,
+					mode, e_linkid, e_weight, e_sp);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_flow_link_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_crdt_flow_link_set);
 
@@ -284,24 +305,25 @@ EXPORT_SYMBOL(dpp_crdt_flow_link_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_crdt_del_flow_link_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 id_s, ZXIC_UINT32 id_e)
+DPP_STATUS dpp_crdt_del_flow_link_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 id_s,
+				      ZXIC_UINT32 id_e)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_s, 0, DPP_ETM_CRDT_NUM);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_e, 0, DPP_ETM_CRDT_NUM);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_s, 0, DPP_ETM_CRDT_NUM);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_e, 0, DPP_ETM_CRDT_NUM);
 
-    ret = dpp_tm_crdt_del_flow_link_set(&dev, id_s, id_e);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_del_flow_link_set");
+	ret = dpp_tm_crdt_del_flow_link_set(&dev, id_s, id_e);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_del_flow_link_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_crdt_del_flow_link_set);
 
@@ -315,24 +337,25 @@ EXPORT_SYMBOL(dpp_crdt_del_flow_link_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_crdt_del_se_link_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 id_s, ZXIC_UINT32 id_e)
+DPP_STATUS dpp_crdt_del_se_link_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 id_s,
+				    ZXIC_UINT32 id_e)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_s, 0, DPP_ETM_FQSPWFQ_NUM);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_e, 0, DPP_ETM_FQSPWFQ_NUM);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_s, 0, DPP_ETM_FQSPWFQ_NUM);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(id_e, 0, DPP_ETM_FQSPWFQ_NUM);
 
-    ret = dpp_tm_crdt_del_se_link_set(&dev, id_s, id_e);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_del_se_link_set");
+	ret = dpp_tm_crdt_del_se_link_set(&dev, id_s, id_e);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_crdt_del_se_link_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_crdt_del_se_link_set);
 
@@ -348,28 +371,29 @@ EXPORT_SYMBOL(dpp_crdt_del_se_link_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_port_shape_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 pp_port, ZXIC_UINT32 cir, ZXIC_UINT32 cbs,
-                              ZXIC_UINT32 c_en)
+DPP_STATUS dpp_port_shape_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 pp_port,
+			      ZXIC_UINT32 cir, ZXIC_UINT32 cbs,
+			      ZXIC_UINT32 c_en)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(c_en, 0, 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(c_en, 0, 1);
 
-    // ret = dpp_tm_shape_pp_para_wr(&dev, pp_port, cir, cbs, c_en);
-    // ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_pp_para_wr");
+	// ret = dpp_tm_shape_pp_para_wr(&dev, pp_port, cir, cbs, c_en);
+	// ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_pp_para_wr");
 
-    ret = dpp_agent_channel_tm_port_shape(&dev, pp_port, cir, cbs, c_en);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_port_shape");
+	ret = dpp_agent_channel_tm_port_shape(&dev, pp_port, cir, cbs, c_en);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_port_shape");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_port_shape_set);
 
@@ -383,28 +407,29 @@ EXPORT_SYMBOL(dpp_port_shape_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_port_shape_get(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 pp_port, DPP_TM_SHAPE_PP_PARA_T *p_para)
+DPP_STATUS dpp_port_shape_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 pp_port,
+			      DPP_TM_SHAPE_PP_PARA_T *p_para)
 {
-    DPP_STATUS ret                      = DPP_OK;
-    DPP_DEV_T dev                       = {0};
-    DPP_TM_SHAPE_PP_PARA_T pp_shap_para = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	DPP_TM_SHAPE_PP_PARA_T pp_shap_para = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pp_port, 0, DPP_TM_PP_NUM - 1);
 
-    ret = dpp_tm_shape_pp_para_get(&dev, pp_port, &pp_shap_para);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_pp_para_get");
+	ret = dpp_tm_shape_pp_para_get(&dev, pp_port, &pp_shap_para);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_pp_para_get");
 
-    p_para->c_en = pp_shap_para.c_en;
-    p_para->cir  = pp_shap_para.cir;
-    p_para->cbs  = pp_shap_para.cbs;
+	p_para->c_en = pp_shap_para.c_en;
+	p_para->cir = pp_shap_para.cir;
+	p_para->cbs = pp_shap_para.cbs;
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_port_shape_get);
 
@@ -423,26 +448,28 @@ EXPORT_SYMBOL(dpp_port_shape_get);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_se_shape_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 se_id, ZXIC_UINT32 pir, ZXIC_UINT32 pbs,
-                            ZXIC_UINT32 db_en, ZXIC_UINT32 cir, ZXIC_UINT32 cbs)
+DPP_STATUS dpp_se_shape_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 se_id,
+			    ZXIC_UINT32 pir, ZXIC_UINT32 pbs, ZXIC_UINT32 db_en,
+			    ZXIC_UINT32 cir, ZXIC_UINT32 cbs)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    // ret = dpp_tm_shape_se_para_set(&dev, se_id, pir, pbs, db_en, cir, cbs);
-    // ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_se_para_set");
+	// ret = dpp_tm_shape_se_para_set(&dev, se_id, pir, pbs, db_en, cir, cbs);
+	// ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_se_para_set");
 
-    ret = dpp_agent_channel_tm_se_shape(&dev, se_id, pir, pbs, db_en, cir, cbs);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_se_shape");    
+	ret = dpp_agent_channel_tm_se_shape(&dev, se_id, pir, pbs, db_en, cir,
+					    cbs);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_se_shape");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_se_shape_set);
 
@@ -461,26 +488,29 @@ EXPORT_SYMBOL(dpp_se_shape_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_flow_shape_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 flow_id, ZXIC_UINT32 cir, ZXIC_UINT32 cbs,
-                              ZXIC_UINT32 db_en, ZXIC_UINT32 eir, ZXIC_UINT32 ebs)
+DPP_STATUS dpp_flow_shape_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flow_id,
+			      ZXIC_UINT32 cir, ZXIC_UINT32 cbs,
+			      ZXIC_UINT32 db_en, ZXIC_UINT32 eir,
+			      ZXIC_UINT32 ebs)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    // ret = dpp_tm_shape_flow_para_set(&dev, flow_id, cir, cbs, db_en, eir, ebs);
-    // ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_flow_para_set");
+	// ret = dpp_tm_shape_flow_para_set(&dev, flow_id, cir, cbs, db_en, eir, ebs);
+	// ZXIC_COMM_CHECK_RC(ret, "dpp_tm_shape_flow_para_set");
 
-    ret = dpp_agent_channel_tm_flow_shape(&dev, flow_id, cir, cbs, db_en, eir, ebs);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_flow_shape");
+	ret = dpp_agent_channel_tm_flow_shape(&dev, flow_id, cir, cbs, db_en,
+					      eir, ebs);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_flow_shape");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_flow_shape_set);
 
@@ -494,22 +524,23 @@ EXPORT_SYMBOL(dpp_flow_shape_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_flow_map_port_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 flow_id, ZXIC_UINT32 port)
+DPP_STATUS dpp_flow_map_port_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flow_id,
+				 ZXIC_UINT32 port)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_tm_cgavd_q_map_pp_set(&dev, flow_id, port);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_q_map_pp_set");
+	ret = dpp_tm_cgavd_q_map_pp_set(&dev, flow_id, port);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_q_map_pp_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_flow_map_port_set);
 
@@ -523,25 +554,26 @@ EXPORT_SYMBOL(dpp_flow_map_port_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_flow_map_port_get(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 flow_id, ZXIC_UINT32 *p_port)
+DPP_STATUS dpp_flow_map_port_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flow_id,
+				 ZXIC_UINT32 *p_port)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
-    ZXIC_UINT32 pp_id  = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 pp_id = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_tm_cgavd_q_map_pp_get(&dev, flow_id, &pp_id);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_q_map_pp_get");
+	ret = dpp_tm_cgavd_q_map_pp_get(&dev, flow_id, &pp_id);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_q_map_pp_get");
 
-    *p_port = pp_id;
+	*p_port = pp_id;
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_flow_map_port_get);
 
@@ -555,25 +587,26 @@ EXPORT_SYMBOL(dpp_flow_map_port_get);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_flow_td_th_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 flow_id, ZXIC_UINT32 td_th)
+DPP_STATUS dpp_flow_td_th_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flow_id,
+			      ZXIC_UINT32 td_th)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    // ret = dpp_tm_cgavd_td_th_set(&dev, QUEUE_LEVEL, flow_id, td_th);
-    // ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_td_th_set");
+	// ret = dpp_tm_cgavd_td_th_set(&dev, QUEUE_LEVEL, flow_id, td_th);
+	// ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_td_th_set");
 
-    ret = dpp_agent_channel_tm_td_set(&dev, QUEUE_LEVEL, flow_id, td_th);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_td_set");
+	ret = dpp_agent_channel_tm_td_set(&dev, QUEUE_LEVEL, flow_id, td_th);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_tm_td_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_flow_td_th_set);
 
@@ -587,52 +620,53 @@ EXPORT_SYMBOL(dpp_flow_td_th_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_flow_td_th_get(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 flow_id, ZXIC_UINT32 *p_td_th)
+DPP_STATUS dpp_flow_td_th_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flow_id,
+			      ZXIC_UINT32 *p_td_th)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
-    ZXIC_UINT32 td_th  = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 td_th = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_tm_cgavd_td_th_get(&dev, QUEUE_LEVEL, flow_id, &td_th);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_td_th_get");
+	ret = dpp_tm_cgavd_td_th_get(&dev, QUEUE_LEVEL, flow_id, &td_th);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_cgavd_td_th_get");
 
-    *p_td_th = td_th;
+	*p_td_th = td_th;
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_flow_td_th_get);
 
 /***********************************************************/
 /**对外接口  设置block值
 * @param   vport_id  vport号
-* @param   size   配置block值      
+* @param   size   配置block值
 * @return
 * @remark  无
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_blk_size_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 size)
+DPP_STATUS dpp_blk_size_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 size)
 {
-    DPP_STATUS ret  = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ret = dpp_tm_cfgmt_blk_size_set(&dev, size);
-    ZXIC_COMM_CHECK_RC_NO_ASSERT(ret, "dpp_tm_cfgmt_blk_size_set");
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ret = dpp_tm_cfgmt_blk_size_set(&dev, size);
+	ZXIC_COMM_CHECK_RC_NO_ASSERT(ret, "dpp_tm_cfgmt_blk_size_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_blk_size_set);
 
@@ -645,23 +679,23 @@ EXPORT_SYMBOL(dpp_blk_size_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_qmu_pfc_en_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 pfc_en)
+DPP_STATUS dpp_qmu_pfc_en_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 pfc_en)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pfc_en, 0, 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pfc_en, 0, 1);
 
-    ret = dpp_tm_qmu_pfc_en_set(&dev, pfc_en);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_pfc_en_set");
+	ret = dpp_tm_qmu_pfc_en_set(&dev, pfc_en);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_pfc_en_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_qmu_pfc_en_set);
 
@@ -674,26 +708,26 @@ EXPORT_SYMBOL(dpp_qmu_pfc_en_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_qmu_pfc_en_get(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 *p_pfc_en)
+DPP_STATUS dpp_qmu_pfc_en_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 *p_pfc_en)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
-    ZXIC_UINT32 pfc_en = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 pfc_en = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pfc_en, 0, 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pfc_en, 0, 1);
 
-    ret = dpp_tm_qmu_pfc_en_get(&dev, &pfc_en);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_pfc_en_set");
+	ret = dpp_tm_qmu_pfc_en_get(&dev, &pfc_en);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_pfc_en_set");
 
-    *p_pfc_en = pfc_en;
+	*p_pfc_en = pfc_en;
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_qmu_pfc_en_get);
 
@@ -707,24 +741,25 @@ EXPORT_SYMBOL(dpp_qmu_pfc_en_get);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_qmu_port_pfc_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port_id, ZXIC_UINT32 port_en)
+DPP_STATUS dpp_qmu_port_pfc_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 port_id,
+				ZXIC_UINT32 port_en)
 {
-    DPP_STATUS ret     = DPP_OK;
-    DPP_DEV_T dev      = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(port_id, 0, DPP_TM_PP_NUM - 1);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(port_en, 0, 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(port_id, 0, DPP_TM_PP_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(port_en, 0, 1);
 
-    ret = dpp_tm_qmu_port_pfc_make_set(&dev, port_id, port_en);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_port_pfc_make_set");
+	ret = dpp_tm_qmu_port_pfc_make_set(&dev, port_id, port_en);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_port_pfc_make_set");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_qmu_port_pfc_set);
 
@@ -738,80 +773,83 @@ EXPORT_SYMBOL(dpp_qmu_port_pfc_set);
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_qmu_port_pfc_get(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port_id, ZXIC_UINT32 *p_port_en)
+DPP_STATUS dpp_qmu_port_pfc_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 port_id,
+				ZXIC_UINT32 *p_port_en)
 {
-    DPP_STATUS ret      = DPP_OK;
-    DPP_DEV_T dev       = {0};
-    ZXIC_UINT32 port_en = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 port_en = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(port_id, 0, DPP_TM_PP_NUM - 1);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(port_id, 0, DPP_TM_PP_NUM - 1);
 
-    ret = dpp_tm_qmu_port_pfc_make_get(&dev, port_id, &port_en);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_port_pfc_make_get");
+	ret = dpp_tm_qmu_port_pfc_make_get(&dev, port_id, &port_en);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_tm_qmu_port_pfc_make_get");
 
-    *p_port_en = port_en;
+	*p_port_en = port_en;
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_qmu_port_pfc_get);
-
 
 /***********************************************************/
 /**对外接口  申请profile_id资源
 * @param   vport_id    vport号
 * @param   flags       car类型
-* @param   p_profile_id  限速模版号   
+* @param   p_profile_id  限速模版号
 * @return
 * @remark  无
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_car_profile_id_add(DPP_PF_INFO_T* pf_info,
-                                  ZXIC_UINT32 flags,
-                                  ZXIC_UINT64 *p_profile_id)
+DPP_STATUS dpp_car_profile_id_add(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flags,
+				  ZXIC_UINT64 *p_profile_id)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
-    ZXIC_UINT32 *profile_id = ZXIC_NULL;
-    ZXIC_UINT32 profile_id_h = 0;
-    ZXIC_UINT32 profile_id_l = 0;
-    ZXIC_UINT64 temp_profile_id    = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 *profile_id = ZXIC_NULL;
+	ZXIC_UINT32 profile_id_h = 0;
+	ZXIC_UINT32 profile_id_l = 0;
+	ZXIC_UINT64 temp_profile_id = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    profile_id = (ZXIC_UINT32 *)ZXIC_COMM_MALLOC(G_PROFILE_ID_LEN);
-    ZXIC_COMM_CHECK_POINT(profile_id);
+	profile_id = (ZXIC_UINT32 *)ZXIC_COMM_MALLOC(G_PROFILE_ID_LEN);
+	ZXIC_COMM_CHECK_POINT(profile_id);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_dev_get", profile_id);
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_dev_get", profile_id);
 
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX, profile_id);
-    ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(flags, 0, CAR_TYPE_MAX, profile_id);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(
+		pf_info->vport, 0, DPP_VPORT_NUM_MAX, profile_id);
+	ZXIC_COMM_CHECK_INDEX_MEMORY_FREE_NO_ASSERT(flags, 0, CAR_TYPE_MAX,
+						    profile_id);
 
-    ret = dpp_agent_channel_plcr_profileid_request(&dev, pf_info->vport, flags, profile_id);
-    ZXIC_COMM_CHECK_RC_MEMORY_FREE(ret, "dpp_agent_channel_plcr_profileid_request", profile_id);
+	ret = dpp_agent_channel_plcr_profileid_request(&dev, pf_info->vport,
+						       flags, profile_id);
+	ZXIC_COMM_CHECK_RC_MEMORY_FREE(
+		ret, "dpp_agent_channel_plcr_profileid_request", profile_id);
 
-    profile_id_h = *(profile_id + 1);
-    profile_id_l = *profile_id;
+	profile_id_h = *(profile_id + 1);
+	profile_id_l = *profile_id;
 
-    temp_profile_id = ((ZXIC_UINT64)profile_id_l) << 32 | ((ZXIC_UINT64)profile_id_h);
+	temp_profile_id = ((ZXIC_UINT64)profile_id_l) << 32 |
+			  ((ZXIC_UINT64)profile_id_h);
 
-    if (DPP_OK != (ZXIC_UINT32)(temp_profile_id >> 56))
-    {
-        ZXIC_COMM_FREE(profile_id);
-        return DPP_ERR;
-    }
+	if (DPP_OK != (ZXIC_UINT32)(temp_profile_id >> 56)) {
+		ZXIC_COMM_FREE(profile_id);
+		return DPP_ERR;
+	}
 
-    *p_profile_id = temp_profile_id;
-    ZXIC_COMM_FREE(profile_id);
+	*p_profile_id = temp_profile_id;
+	ZXIC_COMM_FREE(profile_id);
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_car_profile_id_add);
 
@@ -819,37 +857,39 @@ EXPORT_SYMBOL(dpp_car_profile_id_add);
 /**对外接口  释放profile_id资源
 * @param   vport_id    vport号
 * @param   flags       car类型
-* @param   profile_id  限速模版号  
+* @param   profile_id  限速模版号
  * @return
  * @remark  无
  * @see
  * @author  sun      @date  2023/11/17
  ************************************************************/
-DPP_STATUS dpp_car_profile_id_delete(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 flags, ZXIC_UINT64 profile_id)
+DPP_STATUS dpp_car_profile_id_delete(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 flags,
+				     ZXIC_UINT64 profile_id)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
-    ZXIC_UINT32 profileid     = 0;
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
+	ZXIC_UINT32 profileid = 0;
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    DPP_CAR_PROFILE_ID_GET(profile_id, profileid);
+	DPP_CAR_PROFILE_ID_GET(profile_id, profileid);
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(flags, 0, CAR_TYPE_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(flags, 0, CAR_TYPE_MAX);
 
-    ret = dpp_agent_channel_plcr_profileid_release(&dev, pf_info->vport, flags, profileid);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_plcr_profileid_release");
+	ret = dpp_agent_channel_plcr_profileid_release(&dev, pf_info->vport,
+						       flags, profileid);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_plcr_profileid_release");
 
-    // if (DPP_OK != ret)
-    // {
-    //     return DPP_ERR;
-    // }
+	// if (DPP_OK != ret)
+	// {
+	//     return DPP_ERR;
+	// }
 
-    return DPP_OK;
+	return DPP_OK;
 }
 EXPORT_SYMBOL(dpp_car_profile_id_delete);
 
@@ -867,28 +907,25 @@ EXPORT_SYMBOL(dpp_car_profile_id_delete);
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_car_queue_cfg_set(DPP_PF_INFO_T* pf_info,
-                                 ZXIC_UINT32 car_type,
-                                 ZXIC_UINT32 flow_id,
-                                 ZXIC_UINT32 drop_flag,
-                                 ZXIC_UINT32 plcr_en,
-                                 ZXIC_UINT32 profile_id)
+DPP_STATUS dpp_car_queue_cfg_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 car_type,
+				 ZXIC_UINT32 flow_id, ZXIC_UINT32 drop_flag,
+				 ZXIC_UINT32 plcr_en, ZXIC_UINT32 profile_id)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_stat_car_queue_cfg_set(&dev, car_type, flow_id, drop_flag, plcr_en, profile_id);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_cfg_set");
+	ret = dpp_stat_car_queue_cfg_set(&dev, car_type, flow_id, drop_flag,
+					 plcr_en, profile_id);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_cfg_set");
 
-    return ret;
-
+	return ret;
 }
 EXPORT_SYMBOL(dpp_car_queue_cfg_set);
 
@@ -906,77 +943,75 @@ EXPORT_SYMBOL(dpp_car_queue_cfg_set);
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_car_queue_cfg_get(DPP_PF_INFO_T* pf_info,
-                                 ZXIC_UINT32 car_type,
-                                 ZXIC_UINT32 flow_id,
-                                 ZXIC_UINT32 *p_drop_flag,
-                                 ZXIC_UINT32 *p_plcr_en,
-                                 ZXIC_UINT32 *p_profile_id)
+DPP_STATUS dpp_car_queue_cfg_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 car_type,
+				 ZXIC_UINT32 flow_id, ZXIC_UINT32 *p_drop_flag,
+				 ZXIC_UINT32 *p_plcr_en,
+				 ZXIC_UINT32 *p_profile_id)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ZXIC_COMM_CHECK_DEV_POINT(0, p_drop_flag);
-    ZXIC_COMM_CHECK_DEV_POINT(0, p_plcr_en);
-    ZXIC_COMM_CHECK_DEV_POINT(0, p_profile_id);
+	ZXIC_COMM_CHECK_DEV_POINT(0, p_drop_flag);
+	ZXIC_COMM_CHECK_DEV_POINT(0, p_plcr_en);
+	ZXIC_COMM_CHECK_DEV_POINT(0, p_profile_id);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_stat_car_queue_cfg_get(&dev, car_type, flow_id, p_drop_flag, p_plcr_en, p_profile_id);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_cfg_get");
+	ret = dpp_stat_car_queue_cfg_get(&dev, car_type, flow_id, p_drop_flag,
+					 p_plcr_en, p_profile_id);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_cfg_get");
 
-    return ret;
+	return ret;
 }
 EXPORT_SYMBOL(dpp_car_queue_cfg_get);
 
 /***********************************************************/
 /**对外接口 配置profile_id限速模版
-* @param   dev_id      
-* @param   car_type   
-* @param   pkt_sign   
-* @param   profile_id   
-* @param   p_car_profile_cfg   
+* @param   dev_id
+* @param   car_type
+* @param   pkt_sign
+* @param   profile_id
+* @param   p_car_profile_cfg
 *
 * @return
 * @remark  无
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_car_profile_cfg_set(DPP_PF_INFO_T* pf_info,
-                                   ZXIC_UINT32 car_type,
-                                   ZXIC_UINT32 pkt_sign,
-                                   ZXIC_UINT32 profile_id,
-                                   ZXIC_VOID* p_car_profile_cfg)
+DPP_STATUS dpp_car_profile_cfg_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 car_type,
+				   ZXIC_UINT32 pkt_sign, ZXIC_UINT32 profile_id,
+				   ZXIC_VOID *p_car_profile_cfg)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_POINT(p_car_profile_cfg);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_POINT(p_car_profile_cfg);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    // ret = dpp_stat_car_profile_cfg_set(&dev, car_type, pkt_sign, profile_id, p_car_profile_cfg);
-    // ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_cfg_set");
+	// ret = dpp_stat_car_profile_cfg_set(&dev, car_type, pkt_sign, profile_id, p_car_profile_cfg);
+	// ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_cfg_set");
 
-    ret = dpp_agent_channel_plcr_car_rate(&dev, car_type, pkt_sign, profile_id, p_car_profile_cfg);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_plcr_car_rate");
+	ret = dpp_agent_channel_plcr_car_rate(&dev, car_type, pkt_sign,
+					      profile_id, p_car_profile_cfg);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_agent_channel_plcr_car_rate");
 
-    return ret;   
+	return ret;
 }
 EXPORT_SYMBOL(dpp_car_profile_cfg_set);
 
 /***********************************************************/
 /**对外接口 查询profile_id限速模版参数
-* @param   vport_id     vport号      
+* @param   vport_id     vport号
 * @param   car_type     car模式
 * @param   pkt_sign     限速模式0-字节;1-包
 * @param   profile_id   模板编号
@@ -987,27 +1022,26 @@ EXPORT_SYMBOL(dpp_car_profile_cfg_set);
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_car_profile_cfg_get(DPP_PF_INFO_T* pf_info,
-                                   ZXIC_UINT32 car_type,
-                                   ZXIC_UINT32 pkt_sign,
-                                   ZXIC_UINT32 profile_id,
-                                   ZXIC_VOID* p_car_profile_cfg)
+DPP_STATUS dpp_car_profile_cfg_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 car_type,
+				   ZXIC_UINT32 pkt_sign, ZXIC_UINT32 profile_id,
+				   ZXIC_VOID *p_car_profile_cfg)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_POINT(p_car_profile_cfg);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_POINT(p_car_profile_cfg);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_stat_car_profile_cfg_get(&dev, car_type, pkt_sign, profile_id, p_car_profile_cfg);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_profile_cfg_get");
+	ret = dpp_stat_car_profile_cfg_get(&dev, car_type, pkt_sign, profile_id,
+					   p_car_profile_cfg);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_profile_cfg_get");
 
-    return ret;      
+	return ret;
 }
 EXPORT_SYMBOL(dpp_car_profile_cfg_get);
 
@@ -1024,26 +1058,25 @@ EXPORT_SYMBOL(dpp_car_profile_cfg_get);
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_car_queue_map_set(DPP_PF_INFO_T* pf_info,
-                                 ZXIC_UINT32 car_type,
-                                 ZXIC_UINT32 flow_id,
-                                 ZXIC_UINT32 map_flow_id,
-                                 ZXIC_UINT32 map_sp)
+DPP_STATUS dpp_car_queue_map_set(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 car_type,
+				 ZXIC_UINT32 flow_id, ZXIC_UINT32 map_flow_id,
+				 ZXIC_UINT32 map_sp)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_stat_car_queue_map_set(&dev, car_type, flow_id, map_flow_id, map_sp);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_map_set");
+	ret = dpp_stat_car_queue_map_set(&dev, car_type, flow_id, map_flow_id,
+					 map_sp);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_map_set");
 
-    return ret;  
+	return ret;
 }
 EXPORT_SYMBOL(dpp_car_queue_map_set);
 
@@ -1060,27 +1093,27 @@ EXPORT_SYMBOL(dpp_car_queue_map_set);
 * @see
 * @author  sun      @date  2023/11/17
 ************************************************************/
-DPP_STATUS dpp_car_queue_map_get(DPP_PF_INFO_T* pf_info,
-                                 ZXIC_UINT32 car_type,
-                                 ZXIC_UINT32 flow_id,
-                                 ZXIC_UINT32 *p_map_flow_id,
-                                 ZXIC_UINT32 *p_map_sp)
+DPP_STATUS dpp_car_queue_map_get(DPP_PF_INFO_T *pf_info, ZXIC_UINT32 car_type,
+				 ZXIC_UINT32 flow_id,
+				 ZXIC_UINT32 *p_map_flow_id,
+				 ZXIC_UINT32 *p_map_sp)
 {
-    DPP_STATUS ret         = DPP_OK;
-    DPP_DEV_T dev          = {0};
+	DPP_STATUS ret = DPP_OK;
+	DPP_DEV_T dev = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(pf_info);
+	ZXIC_COMM_CHECK_POINT(pf_info);
 
-    ret = dpp_dev_get(pf_info, &dev);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
+	ret = dpp_dev_get(pf_info, &dev);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_dev_get");
 
-    ZXIC_COMM_CHECK_POINT(p_map_flow_id);
-    ZXIC_COMM_CHECK_POINT(p_map_sp);
-    ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
+	ZXIC_COMM_CHECK_POINT(p_map_flow_id);
+	ZXIC_COMM_CHECK_POINT(p_map_sp);
+	ZXIC_COMM_CHECK_INDEX_NO_ASSERT(pf_info->vport, 0, DPP_VPORT_NUM_MAX);
 
-    ret = dpp_stat_car_queue_map_get(&dev, car_type, flow_id, p_map_flow_id, p_map_sp);
-    ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_map_get");
+	ret = dpp_stat_car_queue_map_get(&dev, car_type, flow_id, p_map_flow_id,
+					 p_map_sp);
+	ZXIC_COMM_CHECK_RC(ret, "dpp_stat_car_queue_map_get");
 
-    return ret;  
+	return ret;
 }
 EXPORT_SYMBOL(dpp_car_queue_map_get);

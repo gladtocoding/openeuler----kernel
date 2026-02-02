@@ -24,7 +24,10 @@
 #include "dpp_type_api.h"
 #include "dpp_dev.h"
 
-ZXIC_UINT32 dpp_add_rdma_trans_item(DPP_PF_INFO_T* pf_info, ZXIC_CONST ZXIC_VOID *mac, ZXIC_CONST ZXIC_UINT16 vhcaId);
-ZXIC_UINT32 dpp_del_rdma_trans_item(DPP_PF_INFO_T* pf_info, ZXIC_CONST ZXIC_VOID *mac);
+ZXIC_UINT32 dpp_add_rdma_trans_item(DPP_PF_INFO_T *pf_info,
+				    ZXIC_CONST ZXIC_VOID *mac,
+				    ZXIC_CONST ZXIC_UINT16 vhcaId);
+ZXIC_UINT32 dpp_del_rdma_trans_item(DPP_PF_INFO_T *pf_info,
+				    ZXIC_CONST ZXIC_VOID *mac);
 
 #endif

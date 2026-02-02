@@ -16,9 +16,8 @@
 * 修 改 人:
 * 修改内容:
 ***************************************************************/
-#ifndef  _DPP_ETM_H_
-#define  _DPP_ETM_H_
-
+#ifndef _DPP_ETM_H_
+#define _DPP_ETM_H_
 
 #include "dpp_tm_api.h"
 #include "dpp_etm_reg.h"
@@ -27,22 +26,24 @@
  *                               START: 宏定义                                *
  *****************************************************************************/
 #define ETM_WRITE_CHECK (1)
-#define DPP_TM_CGAVD_KILO_UL   (1024)/* Kbyte和byte换算 */
-#define DPP_TM_CGAVD_TD_MAX (16*512)
+#define DPP_TM_CGAVD_KILO_UL (1024) /* Kbyte和byte换算 */
+#define DPP_TM_CGAVD_TD_MAX (16 * 512)
 /* CIR颗粒度: bps */
-#define DPP_TM_SHAPE_CIR_STEP  ((ZXIC_DOUBLE) 400 * 1000 * 1000 * 1000 / 0x3FFFFFE)
+#define DPP_TM_SHAPE_CIR_STEP \
+	((ZXIC_DOUBLE)400 * 1000 * 1000 * 1000 / 0x3FFFFFE)
 //#define DPP_TM_SHAPE_CIR_STEP  (160069565217 / 0x3FFFFFE)
 /* EIR颗粒度: bps */
 //define DPP_TM_SHAPE_EIR_STEP  ((ZXIC_FLOAT) 160 * 1000 * 1000 * 1000 / 0x3FFFFFE)
-#define DPP_TM_SHAPE_EIR_STEP  (160 * 1000 * 1000 * 1000 / 0x3FFFFFE)
-#define DPP_TM_SHAPE_DEFAULT_CBS   (20)/*寄存器写入CBS的最小值，小于该值时，整形不准*/
-#define DPP_TM_KILO_UL   (1024)
-#define DPP_TM_KILO_ULL   (1000)
+#define DPP_TM_SHAPE_EIR_STEP (160 * 1000 * 1000 * 1000 / 0x3FFFFFE)
+#define DPP_TM_SHAPE_DEFAULT_CBS \
+	(20) /*寄存器写入CBS的最小值，小于该值时，整形不准*/
+#define DPP_TM_KILO_UL (1024)
+#define DPP_TM_KILO_ULL (1000)
 #define DPP_TM_QMU_PORT_SHAP_MAG (1.03)
-#define DPP_ETM_SA_EGRS_MAX_PORTID   (66)
+#define DPP_ETM_SA_EGRS_MAX_PORTID (66)
 /*cfgmt_byte_mode:0:block mode 1:byte mode*/
-#define DPP_TM_CGAVD_BLOCK_MODE   (0)
-#define DPP_TM_CGAVD_ZXIC_UINT8_MODE   (1)
+#define DPP_TM_CGAVD_BLOCK_MODE (0)
+#define DPP_TM_CGAVD_ZXIC_UINT8_MODE (1)
 
 /*shap整形模板最大值:每2K流或调度器一一映射一块令牌桶资源,每块资源拥有0-127个模板*/
 /*ETM 0xABFF/2K = 21 */
@@ -56,182 +57,161 @@
  *****************************************************************************/
 #endif /* ETM_MACRO */
 
-
-
 #if ZXIC_REAL("ETM_STRUCT")
 /******************************************************************************
  *                              START: 类型定义                               *
  *****************************************************************************/
 /* block长度模式 */
-typedef enum dpp_tm_blk_size_e
-{
-    DPP_ETM_BLK_SIZE_128_B = 0,
-    DPP_ETM_BLK_SIZE_256_B,
-    DPP_ETM_BLK_SIZE_512_B,
-    DPP_ETM_BLK_SIZE_1024_B,
-    DPP_ETM_BLK_SIZE_INVALID
+typedef enum dpp_tm_blk_size_e {
+	DPP_ETM_BLK_SIZE_128_B = 0,
+	DPP_ETM_BLK_SIZE_256_B,
+	DPP_ETM_BLK_SIZE_512_B,
+	DPP_ETM_BLK_SIZE_1024_B,
+	DPP_ETM_BLK_SIZE_INVALID
 } DPP_ETM_BLK_SIZE_E;
 
 /* 动态门限放大因子参数 */
-typedef struct dpp_tm_amplify_gene_para_t
-{
-    ZXIC_UINT32 amplify_gene[16];
+typedef struct dpp_tm_amplify_gene_para_t {
+	ZXIC_UINT32 amplify_gene[16];
 } DPP_ETM_AMPLIFY_GENE_PARA_T;
 
 /* 等价包长阈值 */
-typedef struct dpp_tm_equal_pkt_len_th_para_t
-{
-    ZXIC_UINT32 equal_pkt_len_th[7];
+typedef struct dpp_tm_equal_pkt_len_th_para_t {
+	ZXIC_UINT32 equal_pkt_len_th[7];
 } DPP_ETM_EQUAL_PKT_LEN_TH_PARA_T;
 
 /* 等价包长*/
-typedef struct dpp_tm_equal_pkt_len_para_t
-{
-    ZXIC_UINT32 equal_pkt_len[8];
+typedef struct dpp_tm_equal_pkt_len_para_t {
+	ZXIC_UINT32 equal_pkt_len[8];
 } DPP_ETM_EQUAL_PKT_LEN_PARA_T;
 
 /*ETM_STRUCT_STAT */
-typedef enum dpp_tm_cgavd_stat_qnum_e
-{
-    DPP_ETM_CGAVD_STAT_QNUM1 = 0,
-    DPP_ETM_CGAVD_STAT_QNUM2 = 1,
-    DPP_ETM_CGAVD_STAT_QNUM_INVALID
+typedef enum dpp_tm_cgavd_stat_qnum_e {
+	DPP_ETM_CGAVD_STAT_QNUM1 = 0,
+	DPP_ETM_CGAVD_STAT_QNUM2 = 1,
+	DPP_ETM_CGAVD_STAT_QNUM_INVALID
 } DPP_ETM_CGAVD_STAT_QNUM_E;
 
-typedef enum dpp_tm_cgavd_stat_mode_e
-{
-    DPP_ETM_CGAVD_STAT_ALL_QUEUE = 0,
-    DPP_ETM_CGAVD_STAT_ONE_QUEUE = 1,
-    DPP_ETM_CGAVD_STAT_MODE_INVALID
+typedef enum dpp_tm_cgavd_stat_mode_e {
+	DPP_ETM_CGAVD_STAT_ALL_QUEUE = 0,
+	DPP_ETM_CGAVD_STAT_ONE_QUEUE = 1,
+	DPP_ETM_CGAVD_STAT_MODE_INVALID
 } DPP_ETM_CGAVD_STAT_MODE_E;
 
-
-typedef struct dpp_tm_cgavd_stat_para_t
-{
-    DPP_ETM_CGAVD_STAT_MODE_E mode;
-    ZXIC_UINT32 q_id;
+typedef struct dpp_tm_cgavd_stat_para_t {
+	DPP_ETM_CGAVD_STAT_MODE_E mode;
+	ZXIC_UINT32 q_id;
 } DPP_ETM_CGAVD_STAT_PARA_T;
 
-typedef struct dpp_tm_cgavd_stat_info_t
-{
-    DPP_ETM_CGAVD_STAT_MODE_E mode;
-    ZXIC_UINT32 q_id;
-    ZXIC_UINT32 lif_in_pkt_num;
-    ZXIC_UINT32 enqueue_pkt_num;
-    ZXIC_UINT32 dequeue_pkt_num;
-    ZXIC_UINT32 td_drop_pkt_num;
-    ZXIC_UINT32 wred_drop_pkt_num;
-    ZXIC_UINT32 wred_dpi_pkt_num[8];
-    ZXIC_UINT32 gred_drop_pkt_num;
-    ZXIC_UINT32 gred_dpi_pkt_num[8];
+typedef struct dpp_tm_cgavd_stat_info_t {
+	DPP_ETM_CGAVD_STAT_MODE_E mode;
+	ZXIC_UINT32 q_id;
+	ZXIC_UINT32 lif_in_pkt_num;
+	ZXIC_UINT32 enqueue_pkt_num;
+	ZXIC_UINT32 dequeue_pkt_num;
+	ZXIC_UINT32 td_drop_pkt_num;
+	ZXIC_UINT32 wred_drop_pkt_num;
+	ZXIC_UINT32 wred_dpi_pkt_num[8];
+	ZXIC_UINT32 gred_drop_pkt_num;
+	ZXIC_UINT32 gred_dpi_pkt_num[8];
 } DPP_ETM_CGAVD_STAT_INFO_T;
 
-typedef struct dpp_tm_qmu_stat_info_t
-{
-    ZXIC_UINT32 fc_cnt_mode;
-    ZXIC_UINT32 mmu_qmu_wr_fc_cnt;
-    ZXIC_UINT32 mmu_qmu_rd_fc_cnt;
-    ZXIC_UINT32 qmu_cgavd_fc_cnt;
-    ZXIC_UINT32 cgavd_qmu_pkt_cnt;
-    ZXIC_UINT32 cgavd_qmu_pktlen_all;
-    ZXIC_UINT32 cgavd_qmu_drop_tap;
-    ZXIC_UINT32 last_drop_qnum;
-    ZXIC_UINT32 crdt_qmu_credit_cnt;
-    ZXIC_UINT32 qmu_to_qsch_report_cnt;
-    ZXIC_UINT32 qmu_to_cgavd_report_cnt;
-    ZXIC_UINT32 qmu_crdt_crs_normal_cnt;
-    ZXIC_UINT32 qmu_crdt_crs_off_cnt;
-    ZXIC_UINT32 qsch_qlist_shedule_cnt;
-    ZXIC_UINT32 qsch_qlist_sch_ept_cnt;
-    ZXIC_UINT32 qmu_to_mmu_blk_wr_cnt;
-    ZXIC_UINT32 qmu_to_csw_blk_rd_cnt;
-    ZXIC_UINT32 qmu_to_mmu_sop_wr_cnt;
-    ZXIC_UINT32 qmu_to_mmu_eop_wr_cnt;
-    ZXIC_UINT32 qmu_to_mmu_drop_wr_cnt;
-    ZXIC_UINT32 qmu_to_csw_sop_rd_cnt;
-    ZXIC_UINT32 qmu_to_csw_eop_rd_cnt;
-    ZXIC_UINT32 qmu_to_csw_drop_rd_cnt;
-    ZXIC_UINT32 mmu_to_qmu_wr_release_cnt;
-    ZXIC_UINT32 mmu_to_qmu_rd_release_cnt;
+typedef struct dpp_tm_qmu_stat_info_t {
+	ZXIC_UINT32 fc_cnt_mode;
+	ZXIC_UINT32 mmu_qmu_wr_fc_cnt;
+	ZXIC_UINT32 mmu_qmu_rd_fc_cnt;
+	ZXIC_UINT32 qmu_cgavd_fc_cnt;
+	ZXIC_UINT32 cgavd_qmu_pkt_cnt;
+	ZXIC_UINT32 cgavd_qmu_pktlen_all;
+	ZXIC_UINT32 cgavd_qmu_drop_tap;
+	ZXIC_UINT32 last_drop_qnum;
+	ZXIC_UINT32 crdt_qmu_credit_cnt;
+	ZXIC_UINT32 qmu_to_qsch_report_cnt;
+	ZXIC_UINT32 qmu_to_cgavd_report_cnt;
+	ZXIC_UINT32 qmu_crdt_crs_normal_cnt;
+	ZXIC_UINT32 qmu_crdt_crs_off_cnt;
+	ZXIC_UINT32 qsch_qlist_shedule_cnt;
+	ZXIC_UINT32 qsch_qlist_sch_ept_cnt;
+	ZXIC_UINT32 qmu_to_mmu_blk_wr_cnt;
+	ZXIC_UINT32 qmu_to_csw_blk_rd_cnt;
+	ZXIC_UINT32 qmu_to_mmu_sop_wr_cnt;
+	ZXIC_UINT32 qmu_to_mmu_eop_wr_cnt;
+	ZXIC_UINT32 qmu_to_mmu_drop_wr_cnt;
+	ZXIC_UINT32 qmu_to_csw_sop_rd_cnt;
+	ZXIC_UINT32 qmu_to_csw_eop_rd_cnt;
+	ZXIC_UINT32 qmu_to_csw_drop_rd_cnt;
+	ZXIC_UINT32 mmu_to_qmu_wr_release_cnt;
+	ZXIC_UINT32 mmu_to_qmu_rd_release_cnt;
 } DPP_ETM_QMU_STAT_INFO_T;
 
-typedef struct dpp_tm_qmu_spec_q_stat_info_t
-{
-    ZXIC_UINT32 observe_portfc_spec;
-    ZXIC_UINT32 spec_lif_portfc_count;
-    ZXIC_UINT32 observe_qnum_set;
-    ZXIC_UINT32 spec_q_pkt_received;
-    ZXIC_UINT32 spec_q_pkt_dropped;
-    ZXIC_UINT32 spec_q_pkt_scheduled;
-    ZXIC_UINT32 spec_q_wr_cmd_sent;
-    ZXIC_UINT32 spec_q_rd_cmd_sent;
-    ZXIC_UINT32 spec_q_pkt_enq;
-    ZXIC_UINT32 spec_q_pkt_deq;
-    ZXIC_UINT32 spec_q_crdt_uncon_received;
-    ZXIC_UINT32 spec_q_crdt_cong_received;
-    ZXIC_UINT32 spec_q_crs_normal_cnt;
-    ZXIC_UINT32 spec_q_crs_off_cnt;
+typedef struct dpp_tm_qmu_spec_q_stat_info_t {
+	ZXIC_UINT32 observe_portfc_spec;
+	ZXIC_UINT32 spec_lif_portfc_count;
+	ZXIC_UINT32 observe_qnum_set;
+	ZXIC_UINT32 spec_q_pkt_received;
+	ZXIC_UINT32 spec_q_pkt_dropped;
+	ZXIC_UINT32 spec_q_pkt_scheduled;
+	ZXIC_UINT32 spec_q_wr_cmd_sent;
+	ZXIC_UINT32 spec_q_rd_cmd_sent;
+	ZXIC_UINT32 spec_q_pkt_enq;
+	ZXIC_UINT32 spec_q_pkt_deq;
+	ZXIC_UINT32 spec_q_crdt_uncon_received;
+	ZXIC_UINT32 spec_q_crdt_cong_received;
+	ZXIC_UINT32 spec_q_crs_normal_cnt;
+	ZXIC_UINT32 spec_q_crs_off_cnt;
 } DPP_ETM_QMU_SPEC_Q_STAT_INFO_T;
 
-typedef struct dpp_tm_qmu_spec_bat_stat_info_t
-{
-    ZXIC_UINT32 observe_batch_set;
-    ZXIC_UINT32 spec_bat_pkt_received;
-    ZXIC_UINT32 spec_bat_pkt_dropped;
-    ZXIC_UINT32 spec_bat_blk_scheduled;
-    ZXIC_UINT32 spec_bat_wr_cmd_sent;
-    ZXIC_UINT32 spec_bat_rd_cmd_sent;
-    ZXIC_UINT32 spec_bat_pkt_enq;
-    ZXIC_UINT32 spec_bat_pkt_deq;
-    ZXIC_UINT32 spec_bat_crdt_uncon_received;
-    ZXIC_UINT32 spec_bat_crdt_cong_received;
-    ZXIC_UINT32 spec_bat_crs_normal_cnt;
-    ZXIC_UINT32 spec_bat_crs_off_cnt;
+typedef struct dpp_tm_qmu_spec_bat_stat_info_t {
+	ZXIC_UINT32 observe_batch_set;
+	ZXIC_UINT32 spec_bat_pkt_received;
+	ZXIC_UINT32 spec_bat_pkt_dropped;
+	ZXIC_UINT32 spec_bat_blk_scheduled;
+	ZXIC_UINT32 spec_bat_wr_cmd_sent;
+	ZXIC_UINT32 spec_bat_rd_cmd_sent;
+	ZXIC_UINT32 spec_bat_pkt_enq;
+	ZXIC_UINT32 spec_bat_pkt_deq;
+	ZXIC_UINT32 spec_bat_crdt_uncon_received;
+	ZXIC_UINT32 spec_bat_crdt_cong_received;
+	ZXIC_UINT32 spec_bat_crs_normal_cnt;
+	ZXIC_UINT32 spec_bat_crs_off_cnt;
 } DPP_ETM_QMU_SPEC_BAT_STAT_INFO_T;
 
-typedef struct qmu_port_shape_para
-{
-    ZXIC_UINT32 shape_value_amplified;
-    ZXIC_UINT32 token_add_num;
-    ZXIC_UINT32 token_gap;
+typedef struct qmu_port_shape_para {
+	ZXIC_UINT32 shape_value_amplified;
+	ZXIC_UINT32 token_add_num;
+	ZXIC_UINT32 token_gap;
 } QMU_PORT_SHAPE_PARA;
 
 /*etm 实际使用的ddr_attach、bank_num、depth(mmu中看到的)*/
-typedef struct dpp_etm_qmu_init_para
-{
-    ZXIC_UINT32 etm_mmu_ddr_attach;
-    ZXIC_UINT32 etm_mmu_bank_num;
-    ZXIC_UINT32 etm_mmu_depth;
+typedef struct dpp_etm_qmu_init_para {
+	ZXIC_UINT32 etm_mmu_ddr_attach;
+	ZXIC_UINT32 etm_mmu_bank_num;
+	ZXIC_UINT32 etm_mmu_depth;
 } DPP_ETM_QMU_INIT_PARA;
 
 /*ftm 实际使用的ddr_attach、bank_num、depth(mmu中看到的)*/
-typedef struct dpp_ftm_qmu_init_para
-{
-    ZXIC_UINT32 ftm_mmu_ddr_attach;
-    ZXIC_UINT32 ftm_mmu_bank_num;
-    ZXIC_UINT32 ftm_mmu_depth;
+typedef struct dpp_ftm_qmu_init_para {
+	ZXIC_UINT32 ftm_mmu_ddr_attach;
+	ZXIC_UINT32 ftm_mmu_bank_num;
+	ZXIC_UINT32 ftm_mmu_depth;
 } DPP_FTM_QMU_INIT_PARA;
 
-typedef struct dpp_tm_crdt_spwfq_start_num_t
-{
-    ZXIC_UINT32 start_num_fq;
-    ZXIC_UINT32 start_num_fq2;
-    ZXIC_UINT32 start_num_fq4;
-    ZXIC_UINT32 start_num_fq8;
-    ZXIC_UINT32 start_num_sp;
-    ZXIC_UINT32 start_num_wfq;
-    ZXIC_UINT32 start_num_wfq2;
-    ZXIC_UINT32 start_num_wfq4;
-    ZXIC_UINT32 start_num_wfq8;
+typedef struct dpp_tm_crdt_spwfq_start_num_t {
+	ZXIC_UINT32 start_num_fq;
+	ZXIC_UINT32 start_num_fq2;
+	ZXIC_UINT32 start_num_fq4;
+	ZXIC_UINT32 start_num_fq8;
+	ZXIC_UINT32 start_num_sp;
+	ZXIC_UINT32 start_num_wfq;
+	ZXIC_UINT32 start_num_wfq2;
+	ZXIC_UINT32 start_num_wfq4;
+	ZXIC_UINT32 start_num_wfq8;
 } DPP_TM_CRDT_SPWFQ_START_NUM_T;
-
 
 /******************************************************************************
  *                               END: 类型定义                                *
  *****************************************************************************/
 #endif
-
-
 
 #if ZXIC_REAL("ETM_FUNCTION")
 /******************************************************************************
@@ -249,34 +229,25 @@ typedef struct dpp_tm_crdt_spwfq_start_num_t
 * @see
 * @author  xuhb      @date  2019/06/10
 ************************************************************/
-DPP_STATUS dpp_tm_shape_para_array_prt(ZXIC_UINT32 dev_id,
-                                       ZXIC_UINT32 para_x,
-                                       ZXIC_UINT32 para_y,
-                                       ZXIC_UINT32 clear_flag);
+DPP_STATUS dpp_tm_shape_para_array_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 para_x,
+				       ZXIC_UINT32 para_y,
+				       ZXIC_UINT32 clear_flag);
 
-DPP_STATUS dpp_tm_qmu_qlist_set(ZXIC_UINT32 dev_id,
-                                ZXIC_UINT32 ddr_num,
-                                ZXIC_UINT32 bank_num_para,
-                                ZXIC_UINT32 bank_vld,
-                                ZXIC_UINT32 gene_para);
+DPP_STATUS dpp_tm_qmu_qlist_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_num,
+				ZXIC_UINT32 bank_num_para, ZXIC_UINT32 bank_vld,
+				ZXIC_UINT32 gene_para);
 
-DPP_STATUS dpp_tm_cgavd_td_th_together_wr(DPP_DEV_T *dev,
-                                          ZXIC_UINT32 level,
-                                          ZXIC_UINT32 id,
-                                          ZXIC_UINT32 td_th,
-                                          ZXIC_UINT32 num);
+DPP_STATUS dpp_tm_cgavd_td_th_together_wr(DPP_DEV_T *dev, ZXIC_UINT32 level,
+					  ZXIC_UINT32 id, ZXIC_UINT32 td_th,
+					  ZXIC_UINT32 num);
 
-
-DPP_STATUS dpp_tm_cgavd_td_th_together_get(DPP_DEV_T *dev,
-                                           ZXIC_UINT32 level,
-                                           ZXIC_UINT32 id,
-                                           ZXIC_UINT32 num);
+DPP_STATUS dpp_tm_cgavd_td_th_together_get(DPP_DEV_T *dev, ZXIC_UINT32 level,
+					   ZXIC_UINT32 id, ZXIC_UINT32 num);
 
 DPP_STATUS dpp_tm_cgavd_dyn_th_en_set_more(DPP_DEV_T *dev,
-                                           DPP_TM_CGAVD_LEVEL_E level,
-                                           ZXIC_UINT32 id,
-                                           ZXIC_UINT32 en,
-                                           ZXIC_UINT32 num);
+					   DPP_TM_CGAVD_LEVEL_E level,
+					   ZXIC_UINT32 id, ZXIC_UINT32 en,
+					   ZXIC_UINT32 num);
 
 /***********************************************************/
 /**  配置基于优先级的QMU接收NPPU数据的fifo阈值
@@ -289,30 +260,20 @@ DPP_STATUS dpp_tm_cgavd_dyn_th_en_set_more(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2016/10/18
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_move_drop_sp_th_set(ZXIC_UINT32 dev_id,
-                                            ZXIC_UINT32 sp,
-                                            ZXIC_UINT32 th);
+DPP_STATUS dpp_tm_cgavd_move_drop_sp_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 sp,
+					    ZXIC_UINT32 th);
 
+DPP_STATUS dpp_tm_wred_dp_line_para_wr(ZXIC_UINT32 dev_id, ZXIC_UINT32 level,
+				       ZXIC_UINT32 wred_id, ZXIC_UINT32 dp,
+				       ZXIC_UINT32 max_th, ZXIC_UINT32 min_th,
+				       ZXIC_UINT32 max_p, ZXIC_UINT32 weight,
+				       ZXIC_UINT32 q_len_th);
 
-DPP_STATUS dpp_tm_wred_dp_line_para_wr(ZXIC_UINT32 dev_id,
-                                       ZXIC_UINT32 level,
-                                       ZXIC_UINT32 wred_id,
-                                       ZXIC_UINT32 dp,
-                                       ZXIC_UINT32 max_th,
-                                       ZXIC_UINT32 min_th,
-                                       ZXIC_UINT32 max_p,
-                                       ZXIC_UINT32 weight,
-                                       ZXIC_UINT32 q_len_th);
-
-
-DPP_STATUS dpp_tm_gred_dp_line_para_wr(ZXIC_UINT32 dev_id,
-                                       ZXIC_UINT32 dp,
-                                       ZXIC_UINT32 max_th,
-                                       ZXIC_UINT32 mid_th,
-                                       ZXIC_UINT32 min_th,
-                                       ZXIC_UINT32 max_p,
-                                       ZXIC_UINT32 weight,
-                                       ZXIC_UINT32 q_len_th);
+DPP_STATUS dpp_tm_gred_dp_line_para_wr(ZXIC_UINT32 dev_id, ZXIC_UINT32 dp,
+				       ZXIC_UINT32 max_th, ZXIC_UINT32 mid_th,
+				       ZXIC_UINT32 min_th, ZXIC_UINT32 max_p,
+				       ZXIC_UINT32 weight,
+				       ZXIC_UINT32 q_len_th);
 
 DPP_STATUS dpp_tm_crdt_idle_check(DPP_DEV_T *dev);
 
@@ -326,8 +287,9 @@ DPP_STATUS dpp_tm_crdt_idle_check(DPP_DEV_T *dev);
 * @see
 * @author  whuashan      @date  2019/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_wfqsp_get(DPP_DEV_T *dev,
-                                 DPP_TM_CRDT_SPWFQ_START_NUM_T *p_spwfq_start_num);
+DPP_STATUS
+dpp_tm_crdt_wfqsp_get(DPP_DEV_T *dev,
+		      DPP_TM_CRDT_SPWFQ_START_NUM_T *p_spwfq_start_num);
 
 /***********************************************************/
 /** 获取调度器挂接配置参数
@@ -340,9 +302,8 @@ DPP_STATUS dpp_tm_crdt_wfqsp_get(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_se_para_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id, DPP_ETM_CRDT_SE_PARA_TBL_T *p_se_para_tbl);
-
-
+DPP_STATUS dpp_tm_crdt_se_para_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id,
+				   DPP_ETM_CRDT_SE_PARA_TBL_T *p_se_para_tbl);
 
 /***********************************************************/
 /** 配置QMU工作模式，2M节点或4M节点
@@ -355,7 +316,8 @@ DPP_STATUS dpp_tm_crdt_se_para_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id, DPP_ETM_CR
 * @see
 * @author  djf      @date  2014/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_qmu_work_mode_set(DPP_DEV_T *dev, DPP_TM_QMU_WORK_MODE_E mode);
+DPP_STATUS dpp_tm_cfgmt_qmu_work_mode_set(DPP_DEV_T *dev,
+					  DPP_TM_QMU_WORK_MODE_E mode);
 
 /***********************************************************/
 /** 读取QMU工作模式，2M节点或4M节点
@@ -368,7 +330,8 @@ DPP_STATUS dpp_tm_cfgmt_qmu_work_mode_set(DPP_DEV_T *dev, DPP_TM_QMU_WORK_MODE_E
 * @see
 * @author  djf      @date  2014/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_qmu_work_mode_get(DPP_DEV_T *dev, DPP_TM_QMU_WORK_MODE_E *p_mode);
+DPP_STATUS dpp_tm_cfgmt_qmu_work_mode_get(DPP_DEV_T *dev,
+					  DPP_TM_QMU_WORK_MODE_E *p_mode);
 
 /***********************************************************/
 /** 配置本地sa_id，SA模式下需要配置
@@ -394,7 +357,8 @@ DPP_STATUS dpp_tm_cfgmt_local_sa_id_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 sa_id);
 * @see
 * @author  djf      @date  2014/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_local_sa_id_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_sa_id);
+DPP_STATUS dpp_tm_cfgmt_local_sa_id_get(ZXIC_UINT32 dev_id,
+					ZXIC_UINT32 *p_sa_id);
 
 /***********************************************************/
 /** CPU设置的各级队列深度配置
@@ -410,10 +374,9 @@ DPP_STATUS dpp_tm_cfgmt_local_sa_id_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_sa_id
 * @see
 * @author  yjd      @date  2015/06/19
 ************************************************************/
-DPP_STATUS dpp_tm_q_len_use_cpu_set(DPP_DEV_T *dev,
-                                    DPP_TM_CGAVD_LEVEL_E level,
-                                    ZXIC_UINT32 q_len_use_cpu_set_en,
-                                    ZXIC_UINT32 q_len_cpu_set);
+DPP_STATUS dpp_tm_q_len_use_cpu_set(DPP_DEV_T *dev, DPP_TM_CGAVD_LEVEL_E level,
+				    ZXIC_UINT32 q_len_use_cpu_set_en,
+				    ZXIC_UINT32 q_len_cpu_set);
 
 /***********************************************************/
 /** CPU设置的各级平均队列深度配置
@@ -430,9 +393,9 @@ DPP_STATUS dpp_tm_q_len_use_cpu_set(DPP_DEV_T *dev,
 * @author  yjd      @date  2015/06/19
 ************************************************************/
 DPP_STATUS dpp_tm_q_avg_len_use_cpu_set(DPP_DEV_T *dev,
-                                        DPP_TM_CGAVD_LEVEL_E level,
-                                        ZXIC_UINT32 q_avg_len_use_cpu_set_en,
-                                        ZXIC_UINT32 q_avg_len_cpu_set);
+					DPP_TM_CGAVD_LEVEL_E level,
+					ZXIC_UINT32 q_avg_len_use_cpu_set_en,
+					ZXIC_UINT32 q_avg_len_cpu_set);
 
 /***********************************************************/
 /** 配置QMU查询队列Qos开关
@@ -447,9 +410,8 @@ DPP_STATUS dpp_tm_q_avg_len_use_cpu_set(DPP_DEV_T *dev,
 * @see
 * @author  yjd      @date  2015/07/03
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qos_sign_set(DPP_DEV_T *dev,
-                                   ZXIC_UINT32 q_id,
-                                   ZXIC_UINT32 qos_sign);
+DPP_STATUS dpp_tm_qmu_qos_sign_set(DPP_DEV_T *dev, ZXIC_UINT32 q_id,
+				   ZXIC_UINT32 qos_sign);
 
 /***********************************************************/
 /** 配置授权分发使能或者关闭
@@ -488,7 +450,8 @@ DPP_STATUS dpp_tm_crdt_credit_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en);
 * @see
 * @author  taq      @date  2015/03/10
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_space_choose_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 crdt_space_choose);
+DPP_STATUS dpp_tm_crdt_space_choose_set(ZXIC_UINT32 dev_id,
+					ZXIC_UINT32 crdt_space_choose);
 
 /***********************************************************/
 /** 获得授权产生间隔
@@ -501,7 +464,8 @@ DPP_STATUS dpp_tm_crdt_space_choose_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 crdt_spa
 * @see
 * @author  taq      @date  2015/03/10
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_space_choose_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_crdt_space_choose);
+DPP_STATUS dpp_tm_crdt_space_choose_get(ZXIC_UINT32 dev_id,
+					ZXIC_UINT32 *p_crdt_space_choose);
 
 /***********************************************************/
 /** 配置端口拥塞令牌桶使能
@@ -515,9 +479,8 @@ DPP_STATUS dpp_tm_crdt_space_choose_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_crdt_
 * @see
 * @author  taq      @date  2015/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_port_congest_en_set(DPP_DEV_T *dev,
-                                           ZXIC_UINT32 port_id,
-                                           ZXIC_UINT32 port_en);
+DPP_STATUS dpp_tm_crdt_port_congest_en_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+					   ZXIC_UINT32 port_en);
 
 /***********************************************************/
 /** 获得端口拥塞令牌桶使能
@@ -531,9 +494,8 @@ DPP_STATUS dpp_tm_crdt_port_congest_en_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2015/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_port_congest_en_get(DPP_DEV_T *dev,
-                                           ZXIC_UINT32 port_id,
-                                           ZXIC_UINT32 *p_port_en);
+DPP_STATUS dpp_tm_crdt_port_congest_en_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+					   ZXIC_UINT32 *p_port_en);
 
 /***********************************************************/
 /** 流级中间级补充扫描机制使能配置
@@ -548,8 +510,8 @@ DPP_STATUS dpp_tm_crdt_port_congest_en_get(DPP_DEV_T *dev,
 * @author  yjd      @date  2015/07/03
 ************************************************************/
 DPP_STATUS dpp_tm_crdt_renew_scan_set(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 renew_scan_flow,
-                                      ZXIC_UINT32 renew_scan_mid);
+				      ZXIC_UINT32 renew_scan_flow,
+				      ZXIC_UINT32 renew_scan_mid);
 
 /***********************************************************/
 /** 获取流级中间级补充扫描机制使能
@@ -564,9 +526,8 @@ DPP_STATUS dpp_tm_crdt_renew_scan_set(ZXIC_UINT32 dev_id,
 * @author  yjd      @date  2015/07/03
 ************************************************************/
 DPP_STATUS dpp_tm_crdt_renew_scan_get(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 *renew_scan_flow,
-                                      ZXIC_UINT32 *renew_scan_mid);
-
+				      ZXIC_UINT32 *renew_scan_flow,
+				      ZXIC_UINT32 *renew_scan_mid);
 
 /***********************************************************/
 /**cpu配置flow_id的crs强制为normal或者off开关使能，用于检测SA模式下队列到授权流的多对一问题
@@ -580,8 +541,8 @@ DPP_STATUS dpp_tm_crdt_renew_scan_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  cuiy      @date  2016/04/25
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_crs_sheild_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 flow_id, ZXIC_UINT32 en, ZXIC_UINT32 crs_value);
-
+DPP_STATUS dpp_tm_crdt_crs_sheild_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 flow_id,
+				      ZXIC_UINT32 en, ZXIC_UINT32 crs_value);
 
 /***********************************************************/
 /**获取flow_id的crs强制为normal或者off开关使能，用于检测SA模式下队列到授权流的多对一问题
@@ -595,7 +556,9 @@ DPP_STATUS dpp_tm_crdt_crs_sheild_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 flow_id, Z
 * @see
 * @author  cuiy      @date  2016/04/25
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_crs_sheild_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flow_id, ZXIC_UINT32 *p_en, ZXIC_UINT32 *p_crs_value);
+DPP_STATUS dpp_tm_crdt_crs_sheild_get(ZXIC_UINT32 dev_id,
+				      ZXIC_UINT32 *p_flow_id, ZXIC_UINT32 *p_en,
+				      ZXIC_UINT32 *p_crs_value);
 
 /***********************************************************/
 /** 控制授权速率的门限
@@ -609,10 +572,11 @@ DPP_STATUS dpp_tm_crdt_crs_sheild_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flow_id
 * @see
 * @author  wush      @date  2017/10/17
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_rci_grade_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 index, ZXIC_UINT32 rci_grade_th_0_data);
+DPP_STATUS dpp_tm_crdt_rci_grade_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 index,
+					ZXIC_UINT32 rci_grade_th_0_data);
 
-DPP_STATUS dpp_tm_crdt_rci_grade_th_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 index, ZXIC_UINT32 *p_rci_grade_th_0_data);
-
+DPP_STATUS dpp_tm_crdt_rci_grade_th_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 index,
+					ZXIC_UINT32 *p_rci_grade_th_0_data);
 
 /***********************************************************/
 /** 控制授权间隔的门限，建议大于等于0XF，不可取0；
@@ -626,10 +590,11 @@ DPP_STATUS dpp_tm_crdt_rci_grade_th_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 index, Z
 * @see
 * @author  wush      @date  2017/10/17
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_asm_interval_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 index, ZXIC_UINT32 asm_interval_0_data);
+DPP_STATUS dpp_tm_crdt_asm_interval_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 index,
+					ZXIC_UINT32 asm_interval_0_data);
 
-DPP_STATUS dpp_tm_crdt_asm_interval_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 index, ZXIC_UINT32 *p_asm_interval_0_data);
-
+DPP_STATUS dpp_tm_crdt_asm_interval_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 index,
+					ZXIC_UINT32 *p_asm_interval_0_data);
 
 /***********************************************************/
 /** rci的级别
@@ -642,12 +607,14 @@ DPP_STATUS dpp_tm_crdt_asm_interval_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 index, Z
 * @see
 * @author  wush      @date  2017/10/17
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_rci_grade_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_rci_grade_data);
+DPP_STATUS dpp_tm_crdt_rci_grade_get(ZXIC_UINT32 dev_id,
+				     ZXIC_UINT32 *p_rci_grade_data);
 
-DPP_STATUS dpp_tm_crdt_rci_value_r_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_crdt_rci_value_r_data);
+DPP_STATUS dpp_tm_crdt_rci_value_r_get(ZXIC_UINT32 dev_id,
+				       ZXIC_UINT32 *p_crdt_rci_value_r_data);
 
-DPP_STATUS dpp_tm_crdt_interval_now_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_crdt_interval_now_data);
-
+DPP_STATUS dpp_tm_crdt_interval_now_get(ZXIC_UINT32 dev_id,
+					ZXIC_UINT32 *p_crdt_interval_now_data);
 
 /***********************************************************/
 /** 配置crdt interval使能，
@@ -660,7 +627,9 @@ DPP_STATUS dpp_tm_crdt_interval_now_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_crdt_
 * @see
 * @author  wush      @date  2017/03/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_interval_en_cfg_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 crdt_interval_en_cfg_data);
+DPP_STATUS
+dpp_tm_crdt_interval_en_cfg_set(ZXIC_UINT32 dev_id,
+				ZXIC_UINT32 crdt_interval_en_cfg_data);
 
 /***********************************************************/
 /**配置拥塞状态(有效链路数+UCN等级)到授权产生间隔的映射表
@@ -675,9 +644,9 @@ DPP_STATUS dpp_tm_crdt_interval_en_cfg_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 crdt_
 * @author  wush      @date  2017/03/28
 ************************************************************/
 DPP_STATUS dpp_tm_crdt_cfgmt_interval_set(ZXIC_UINT32 dev_id,
-                                          ZXIC_UINT32 valid_serdes_num,
-                                          ZXIC_UINT32 ucn_level,
-                                          ZXIC_UINT32 cr_clk);
+					  ZXIC_UINT32 valid_serdes_num,
+					  ZXIC_UINT32 ucn_level,
+					  ZXIC_UINT32 cr_clk);
 
 /***********************************************************/
 /** 读取crdt interval使能
@@ -690,8 +659,9 @@ DPP_STATUS dpp_tm_crdt_cfgmt_interval_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  wush      @date  2017/03/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_interval_en_cfg_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_crdt_interval_en_cfg_data);
-
+DPP_STATUS
+dpp_tm_crdt_interval_en_cfg_get(ZXIC_UINT32 dev_id,
+				ZXIC_UINT32 *p_crdt_interval_en_cfg_data);
 
 /***********************************************************/
 /** 屏蔽ucn/asm_rdy的时能信号
@@ -705,10 +675,14 @@ DPP_STATUS dpp_tm_crdt_interval_en_cfg_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_cr
 * @see
 * @author  wush      @date  2017/10/17
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_ucn_asm_rdy_shield_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 ucn_rdy_shield_en, ZXIC_UINT32 asm_rdy_shield_en);
+DPP_STATUS dpp_tm_crdt_ucn_asm_rdy_shield_en_set(ZXIC_UINT32 dev_id,
+						 ZXIC_UINT32 ucn_rdy_shield_en,
+						 ZXIC_UINT32 asm_rdy_shield_en);
 
-DPP_STATUS dpp_tm_crdt_ucn_asm_rdy_shield_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_ucn_rdy_shield_en, ZXIC_UINT32 *p_asm_rdy_shield_en);
-
+DPP_STATUS
+dpp_tm_crdt_ucn_asm_rdy_shield_en_get(ZXIC_UINT32 dev_id,
+				      ZXIC_UINT32 *p_ucn_rdy_shield_en,
+				      ZXIC_UINT32 *p_asm_rdy_shield_en);
 
 /***********************************************************/
 /** 配置QMU队列授权价值
@@ -721,7 +695,8 @@ DPP_STATUS dpp_tm_crdt_ucn_asm_rdy_shield_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_credit_value_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 credit_value);
+DPP_STATUS dpp_tm_qmu_credit_value_set(ZXIC_UINT32 dev_id,
+				       ZXIC_UINT32 credit_value);
 
 /***********************************************************/
 /** QMU DDR随机模式时，DDR随机组配置
@@ -747,7 +722,8 @@ DPP_STATUS dpp_tm_qmu_ddr_rand_grp_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_num);
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_ddr_random_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_random);
+DPP_STATUS dpp_tm_qmu_ddr_random_set(ZXIC_UINT32 dev_id,
+				     ZXIC_UINT32 ddr_random);
 
 /***********************************************************/
 /** QMU配置完成寄存器，在QMU链表和DDR随机模式寄存器写入后，将此寄存器写1，完成QMU配置
@@ -759,7 +735,6 @@ DPP_STATUS dpp_tm_qmu_ddr_random_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_random)
 * @author  djf      @date  2014/03/04
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_cfg_done_set(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** 配置CRS的e桶产生的crbal门限值
@@ -773,10 +748,8 @@ DPP_STATUS dpp_tm_qmu_cfg_done_set(ZXIC_UINT32 dev_id);
 * @see
 * @author  xuhb      @date  2021/02/14
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_eir_th_set(ZXIC_UINT32 dev_id,
-                                 ZXIC_UINT32 index,
-                                 ZXIC_UINT32 crs_th);
-
+DPP_STATUS dpp_tm_qmu_crs_eir_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 index,
+				     ZXIC_UINT32 crs_th);
 
 /***********************************************************/
 /** 配置CRS产生的crbal门限值
@@ -790,9 +763,8 @@ DPP_STATUS dpp_tm_qmu_crs_eir_th_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_th_set(ZXIC_UINT32 dev_id,
-                                 ZXIC_UINT32 index,
-                                 ZXIC_UINT32 crs_th);
+DPP_STATUS dpp_tm_qmu_crs_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 index,
+				 ZXIC_UINT32 crs_th);
 
 /***********************************************************/
 /** 配置CRS产生的空队列确保门限值
@@ -806,9 +778,8 @@ DPP_STATUS dpp_tm_qmu_crs_th_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/03/09
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_th2_set(ZXIC_UINT32 dev_id,
-                                  ZXIC_UINT32 que_type,
-                                  ZXIC_UINT32 empty_que_ack_th);
+DPP_STATUS dpp_tm_qmu_crs_th2_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_type,
+				  ZXIC_UINT32 empty_que_ack_th);
 
 /***********************************************************/
 /** 配置QMU端口间交织模式
@@ -821,7 +792,8 @@ DPP_STATUS dpp_tm_qmu_crs_th2_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  szq      @date  2015/03/25
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_pkt_blk_mode_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 pkt_blk_mode);
+DPP_STATUS dpp_tm_qmu_pkt_blk_mode_set(ZXIC_UINT32 dev_id,
+				       ZXIC_UINT32 pkt_blk_mode);
 
 /***********************************************************/
 /** 获取QMU端口间交织模式
@@ -834,7 +806,8 @@ DPP_STATUS dpp_tm_qmu_pkt_blk_mode_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 pkt_blk_m
 * @see
 * @author  szq      @date  2015/03/25
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_pkt_blk_mode_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_pkt_blk_mode);
+DPP_STATUS dpp_tm_qmu_pkt_blk_mode_get(ZXIC_UINT32 dev_id,
+				       ZXIC_UINT32 *p_pkt_blk_mode);
 
 /***********************************************************/
 /** 配置读命令老化使能
@@ -860,7 +833,8 @@ DPP_STATUS dpp_tm_qmu_wr_aged_en_set(DPP_DEV_T *dev, ZXIC_UINT32 aged_en);
 * @see
 * @author  taq      @date  2015/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_wr_aged_scan_time_set(DPP_DEV_T *dev, ZXIC_UINT32 scan_time);
+DPP_STATUS dpp_tm_qmu_wr_aged_scan_time_set(DPP_DEV_T *dev,
+					    ZXIC_UINT32 scan_time);
 
 /***********************************************************/
 /** 获得读命令老化速率
@@ -873,8 +847,8 @@ DPP_STATUS dpp_tm_qmu_wr_aged_scan_time_set(DPP_DEV_T *dev, ZXIC_UINT32 scan_tim
 * @see
 * @author  taq      @date  2015/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_wr_aged_scan_time_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_scan_time);
-
+DPP_STATUS dpp_tm_qmu_wr_aged_scan_time_get(DPP_DEV_T *dev,
+					    ZXIC_UINT32 *p_scan_time);
 
 /***********************************************************/
 /** 配置QMU队列到目的SAId的映射ETM 模式没有，
@@ -889,8 +863,8 @@ FTM 模式才有1024个。
 * @see
 * @author  szq      @date  2015/04/08
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qcfg_dest_id_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id, ZXIC_UINT32 dest_said);
-
+DPP_STATUS dpp_tm_qmu_qcfg_dest_id_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id,
+				       ZXIC_UINT32 dest_said);
 
 /***********************************************************/
 /** 获取QMU队列到目的SAId的映射ETM 模式没有，
@@ -905,7 +879,8 @@ FTM 模式才有1024个。
 * @see
 * @author  szq      @date  2015/04/08
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qcfg_dest_id_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id, ZXIC_UINT32 *p_dest_said);
+DPP_STATUS dpp_tm_qmu_qcfg_dest_id_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id,
+				       ZXIC_UINT32 *p_dest_said);
 
 /***********************************************************/
 /** 配置出队暂存使用的进程总数
@@ -931,7 +906,8 @@ DPP_STATUS dpp_tm_qmu_pid_use_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 used_inall);
 * @see
 * @author  taq      @date  2015/06/23
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_pid_use_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_used_inall);
+DPP_STATUS dpp_tm_qmu_pid_use_get(ZXIC_UINT32 dev_id,
+				  ZXIC_UINT32 *p_used_inall);
 
 /***********************************************************/
 /** 配置出队暂存自回加进程总数阈值
@@ -944,7 +920,8 @@ DPP_STATUS dpp_tm_qmu_pid_use_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_used_inall)
 * @see
 * @author  taq      @date  2015/06/18
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_pid_round_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 round_th);
+DPP_STATUS dpp_tm_qmu_pid_round_th_set(ZXIC_UINT32 dev_id,
+				       ZXIC_UINT32 round_th);
 
 /***********************************************************/
 /** 获得出队暂存自回加进程总数阈值
@@ -958,7 +935,8 @@ DPP_STATUS dpp_tm_qmu_pid_round_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 round_th)
 * @author  taq      @date  2015/06/23
 ************************************************************/
 
-DPP_STATUS dpp_tm_qmu_pid_round_th_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_round_th);
+DPP_STATUS dpp_tm_qmu_pid_round_th_get(ZXIC_UINT32 dev_id,
+				       ZXIC_UINT32 *p_round_th);
 
 /***********************************************************/
 /** 配置CRS发送强制使能
@@ -986,7 +964,6 @@ DPP_STATUS dpp_tm_qmu_crs_force_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_crs_force_q_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 q_id);
 
-
 /***********************************************************/
 /** 配置CRS发送强置的状态
 * @param   dev_id   设备编号
@@ -998,7 +975,8 @@ DPP_STATUS dpp_tm_qmu_crs_force_q_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 q_id);
 * @see
 * @author  taq      @date  2015/06/18
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_force_state_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 crs_state);
+DPP_STATUS dpp_tm_qmu_crs_force_state_set(ZXIC_UINT32 dev_id,
+					  ZXIC_UINT32 crs_state);
 
 /***********************************************************/
 /** 配置特定队列发送特定CRS
@@ -1006,17 +984,15 @@ DPP_STATUS dpp_tm_qmu_crs_force_state_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 crs_st
 * @param   tm_type   0-ETM,1-FTM
 * @param   qnum   队列号
 *               qcfg_qsch_crs_force_crs:CRS状态(0：off；1：normal。)
-                 qcfg_qsch_crs_force_en:CRS发送强置使能(0：不使能；1：使能。)
+*		qcfg_qsch_crs_force_en:CRS发送强置使能(0：不使能；1：使能。)
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qnum_crs_force(ZXIC_UINT32 dev_id,
-                                     ZXIC_UINT32 qnum,
-                                     ZXIC_UINT32 qcfg_qsch_crs_force_crs,
-                                     ZXIC_UINT32 qcfg_qsch_crs_force_en);
-
+DPP_STATUS dpp_tm_qmu_qnum_crs_force(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum,
+				     ZXIC_UINT32 qcfg_qsch_crs_force_crs,
+				     ZXIC_UINT32 qcfg_qsch_crs_force_en);
 
 /***********************************************************/
 /** 配置CRS状态
@@ -1030,9 +1006,8 @@ DPP_STATUS dpp_tm_qmu_qnum_crs_force(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/06/19
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_state_set(ZXIC_UINT32 dev_id,
-                                    ZXIC_UINT32 qnum,
-                                    ZXIC_UINT32 state);
+DPP_STATUS dpp_tm_qmu_crs_state_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum,
+				    ZXIC_UINT32 state);
 
 /***********************************************************/
 /** 获得CRS状态
@@ -1046,9 +1021,8 @@ DPP_STATUS dpp_tm_qmu_crs_state_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/06/23
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_state_get(ZXIC_UINT32 dev_id,
-                                    ZXIC_UINT32 qnum,
-                                    ZXIC_UINT32 *p_state);
+DPP_STATUS dpp_tm_qmu_crs_state_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum,
+				    ZXIC_UINT32 *p_state);
 
 /***********************************************************/
 /** 配置自动授权队列范围
@@ -1062,9 +1036,8 @@ DPP_STATUS dpp_tm_qmu_crs_state_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/06/19
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_auto_credit_que_set(DPP_DEV_T *dev,
-                                          ZXIC_UINT32 first_que,
-                                          ZXIC_UINT32 last_que);
+DPP_STATUS dpp_tm_qmu_auto_credit_que_set(DPP_DEV_T *dev, ZXIC_UINT32 first_que,
+					  ZXIC_UINT32 last_que);
 
 /***********************************************************/
 /** 获得自动授权队列范围
@@ -1079,8 +1052,8 @@ DPP_STATUS dpp_tm_qmu_auto_credit_que_set(DPP_DEV_T *dev,
 * @author  taq      @date  2015/06/23
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_auto_credit_que_get(DPP_DEV_T *dev,
-                                          ZXIC_UINT32 *p_first_que,
-                                          ZXIC_UINT32 *p_last_que);
+					  ZXIC_UINT32 *p_first_que,
+					  ZXIC_UINT32 *p_last_que);
 
 /***********************************************************/
 /** 配置自动授权开启使能及扫描速率
@@ -1095,8 +1068,8 @@ DPP_STATUS dpp_tm_qmu_auto_credit_que_get(DPP_DEV_T *dev,
 * @author  taq      @date  2015/06/19
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_auto_credit_rate_set(DPP_DEV_T *dev,
-                                           ZXIC_UINT32 auto_crdt_en,
-                                           ZXIC_UINT32 auto_crdt_rate);
+					   ZXIC_UINT32 auto_crdt_en,
+					   ZXIC_UINT32 auto_crdt_rate);
 
 /***********************************************************/
 /** 获得自动授权开启使能及扫描速率
@@ -1111,8 +1084,8 @@ DPP_STATUS dpp_tm_qmu_auto_credit_rate_set(DPP_DEV_T *dev,
 * @author  taq      @date  2015/06/23
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_auto_credit_rate_get(DPP_DEV_T *dev,
-                                           ZXIC_UINT32 *p_auto_crdt_en,
-                                           ZXIC_UINT32 *p_auto_crdt_rate);
+					   ZXIC_UINT32 *p_auto_crdt_en,
+					   ZXIC_UINT32 *p_auto_crdt_rate);
 
 /***********************************************************/
 /** 配置授权丢弃使能
@@ -1127,8 +1100,8 @@ DPP_STATUS dpp_tm_qmu_auto_credit_rate_get(DPP_DEV_T *dev,
 * @author  taq      @date  2015/06/23
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_crbal_drop_en_set(ZXIC_UINT32 dev_id,
-                                        ZXIC_UINT32 all_drop_en,
-                                        ZXIC_UINT32 drop_en);
+					ZXIC_UINT32 all_drop_en,
+					ZXIC_UINT32 drop_en);
 
 /***********************************************************/
 /** 获得授权丢弃使能
@@ -1143,8 +1116,8 @@ DPP_STATUS dpp_tm_qmu_crbal_drop_en_set(ZXIC_UINT32 dev_id,
 * @author  taq      @date  2015/06/23
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_crbal_drop_en_get(ZXIC_UINT32 dev_id,
-                                        ZXIC_UINT32 *p_all_drop_en,
-                                        ZXIC_UINT32 *p_drop_en);
+					ZXIC_UINT32 *p_all_drop_en,
+					ZXIC_UINT32 *p_drop_en);
 
 /***********************************************************/
 /**设置自然拥塞反压门限值
@@ -1156,7 +1129,9 @@ DPP_STATUS dpp_tm_qmu_crbal_drop_en_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  yjd     @date  2015/07/16
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qcfg_csch_congest_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id, ZXIC_UINT32 qmu_congest_th);
+DPP_STATUS dpp_tm_qmu_qcfg_csch_congest_th_set(DPP_DEV_T *dev,
+					       ZXIC_UINT32 port_id,
+					       ZXIC_UINT32 qmu_congest_th);
 
 /***********************************************************/
 /**获取自然拥塞反压门限值
@@ -1168,7 +1143,9 @@ DPP_STATUS dpp_tm_qmu_qcfg_csch_congest_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_
 * @see
 * @author  yjd     @date  2015/07/16
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qcfg_csch_congest_th_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id, ZXIC_UINT32 *p_qmu_congest_th);
+DPP_STATUS dpp_tm_qmu_qcfg_csch_congest_th_get(DPP_DEV_T *dev,
+					       ZXIC_UINT32 port_id,
+					       ZXIC_UINT32 *p_qmu_congest_th);
 
 /***********************************************************/
 /**设置CMD_SCH分优先级反压门限值
@@ -1180,7 +1157,10 @@ DPP_STATUS dpp_tm_qmu_qcfg_csch_congest_th_get(DPP_DEV_T *dev, ZXIC_UINT32 port_
 * @see
 * @author  yjd     @date  2015/07/16
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qcfg_csch_sp_fc_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id, ZXIC_UINT32 q_pri, ZXIC_UINT32 qmu_sp_fc_th);
+DPP_STATUS dpp_tm_qmu_qcfg_csch_sp_fc_th_set(DPP_DEV_T *dev,
+					     ZXIC_UINT32 port_id,
+					     ZXIC_UINT32 q_pri,
+					     ZXIC_UINT32 qmu_sp_fc_th);
 
 /***********************************************************/
 /**获取自然拥塞反压门限值
@@ -1192,7 +1172,10 @@ DPP_STATUS dpp_tm_qmu_qcfg_csch_sp_fc_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id
 * @see
 * @author  yjd     @date  2015/07/16
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qcfg_csch_sp_fc_th_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id, ZXIC_UINT32 q_pri, ZXIC_UINT32 *p_qmu_sp_fc_th);
+DPP_STATUS dpp_tm_qmu_qcfg_csch_sp_fc_th_get(DPP_DEV_T *dev,
+					     ZXIC_UINT32 port_id,
+					     ZXIC_UINT32 q_pri,
+					     ZXIC_UINT32 *p_qmu_sp_fc_th);
 
 /***********************************************************/
 /** 配置QMU需要检测流控的端口号
@@ -1243,9 +1226,8 @@ DPP_STATUS dpp_tm_qmu_pfc_en_get(DPP_DEV_T *dev, ZXIC_UINT32 *pfc_en);
 * @see
 * @author  lsy      @date  2022/08/22
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_port_pfc_make_set(DPP_DEV_T *dev,
-                                        ZXIC_UINT32 port_id,
-                                        ZXIC_UINT32 port_en);
+DPP_STATUS dpp_tm_qmu_port_pfc_make_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+					ZXIC_UINT32 port_en);
 
 /***********************************************************/
 /** 获得端口pfc掩码
@@ -1259,11 +1241,8 @@ DPP_STATUS dpp_tm_qmu_port_pfc_make_set(DPP_DEV_T *dev,
 * @see
 * @author  lsy      @date  2022/08/22
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_port_pfc_make_get(DPP_DEV_T *dev,
-                                        ZXIC_UINT32 port_id,
-                                        ZXIC_UINT32 *p_port_en);
-
-
+DPP_STATUS dpp_tm_qmu_port_pfc_make_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+					ZXIC_UINT32 *p_port_en);
 
 /***********************************************************/
 /** QMU初始化配置场景一：4组*2bank，MMU开启rotatjon，MMU实际分配4~7组，每组2~3bank
@@ -1275,7 +1254,6 @@ DPP_STATUS dpp_tm_qmu_port_pfc_make_get(DPP_DEV_T *dev,
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_1(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** QMU初始化配置场景一：4组*2bank，MMU开启rotatjon，MMU实际分配0~3组，每组2~3bank
 * @param   dev_id   设备编号
@@ -1285,7 +1263,6 @@ DPP_STATUS dpp_etm_qmu_init_set_1(ZXIC_UINT32 dev_id);
 * @author  cuiy      @date  2016/11/17
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_1(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** QMU初始化配置场景一ddr4模式，开启MMU/IP rotatjon，tm看到4组*2bank，对应DDR分配4~7组，每组2~3bank*************
@@ -1298,7 +1275,6 @@ DPP_STATUS dpp_ftm_qmu_init_set_1(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_1(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** QMU初始化配置场景二：ddr3模式，tm看到4组*4bank，对应DDR分配4~7组，每组2~3,6~7bank
 * @param   dev_id   设备编号
@@ -1309,7 +1285,6 @@ DPP_STATUS dpp_tm_qmu_init_set_1(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_2(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** QMU初始化配置场景二：ddr3模式，tm看到4组*4bank，对应DDR分配0~3组，每组2~3,6~7bank*
 * @param   dev_id   设备编号
@@ -1319,7 +1294,6 @@ DPP_STATUS dpp_etm_qmu_init_set_2(ZXIC_UINT32 dev_id);
 * @author  cuiy      @date  2016/11/17
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_2(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** QMU初始化配置场景二：ddr3模式，tm看到4组*4bank，对应DDR分配4~7组，每组2~3,6~7bank
@@ -1332,7 +1306,6 @@ DPP_STATUS dpp_ftm_qmu_init_set_2(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_2(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** QMU初始化配置场景二：ddr3模式，tm看到4组*4bank，对应DDR分配4~7组，每组2~3,6~7bank
 *    depth=64,代表16k
@@ -1343,7 +1316,6 @@ DPP_STATUS dpp_tm_qmu_init_set_2(ZXIC_UINT32 dev_id);
 * @author  cuiy      @date  2016/11/17
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_pd16k_2(ZXIC_UINT32 dev_id, ZXIC_UINT32 depth);
-
 
 /***********************************************************/
 /** QMU初始化配置场景二：ddr3模式，8组*8bank
@@ -1366,7 +1338,6 @@ DPP_STATUS dpp_etm_qmu_init_set_chuk32(ZXIC_UINT32 dev_id, ZXIC_UINT32 depth);
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_pd16k_2(ZXIC_UINT32 dev_id, ZXIC_UINT32 depth);
 
-
 /***********************************************************/
 /** QMU初始化配置场景二：ddr3模式，tm看到4组*4bank，对应DDR分配4~7组，每组2~3,6~7bank
 * @param   dev_id   设备编号
@@ -1388,7 +1359,6 @@ DPP_STATUS dpp_tm_qmu_init_set_pd16k_2(ZXIC_UINT32 dev_id, ZXIC_UINT32 depth);
 * @author  sun      @date  2023/04/12
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_chuk32(ZXIC_UINT32 dev_id, ZXIC_UINT32 depth);
-
 
 /***********************************************************/
 /** QMU初始化配置场景三：8组*2bank，MMU开启rotatjon，MMU实际分配0~7组，每组6~7bank
@@ -1421,7 +1391,6 @@ DPP_STATUS dpp_ftm_qmu_init_set_3(ZXIC_UINT32 dev_id);
 * @author  cuiy      @date  2016/11/17
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_3(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /**场景4：TM共享2组ddr:FTM为2、4组ddr的01bank，ETM为2、4组ddr 23bank
@@ -1456,7 +1425,6 @@ DPP_STATUS dpp_ftm_qmu_init_set_4(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_4(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** 场景5：TM共享4组ddr:FTM为1234组ddr的01bank，ETM为1234组ddr 23bank
 * @param   dev_id   设备编号
@@ -1467,7 +1435,6 @@ DPP_STATUS dpp_tm_qmu_init_set_4(ZXIC_UINT32 dev_id);
 * @author  xuhb      @date  2020/06/06
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_5(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** 场景5：TM共享4组ddr:FTM为1234组ddr的01bank，ETM为1234组ddr 23bank
@@ -1480,7 +1447,6 @@ DPP_STATUS dpp_etm_qmu_init_set_5(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_5(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** 场景5：TM共享4组ddr:FTM为1234组ddr的01bank，ETM为1234组ddr 23bank
 * @param   dev_id   设备编号
@@ -1491,7 +1457,6 @@ DPP_STATUS dpp_ftm_qmu_init_set_5(ZXIC_UINT32 dev_id);
 * @author  xuhb      @date  2020/06/06
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_5(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** QMU初始化配置场景6：4组*2bank，MMU实际分配ftm:4,6,7,9组(01bank); etm:4,6,7,9组(23bank)
@@ -1514,7 +1479,6 @@ DPP_STATUS dpp_tm_qmu_init_set_6(ZXIC_UINT32 dev_id);
 * @author  xuhb      @date  2020/05/13
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_6(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** QMU初始化配置场景6：4组*2bank，MMU实际分配ftm:4,6,7,9组(01bank); etm:4,6,7,9组(23bank)
@@ -1548,7 +1512,6 @@ DPP_STATUS dpp_tm_qmu_init_set_7(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_7(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** QMU初始化配置场景6：4组*4bank，MMU实际分配1~2组，每组2~3 6~7bank
 * @param   dev_id   设备编号
@@ -1558,7 +1521,6 @@ DPP_STATUS dpp_etm_qmu_init_set_7(ZXIC_UINT32 dev_id);
 * @author  cuiy      @date  2016/11/17
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_7(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** QMU初始化配置场景6：4组*4bank，MMU实际分配1,2(ftm); 5,6(etm)组，每组2~3 6~7bank
@@ -1581,7 +1543,6 @@ DPP_STATUS dpp_tm_qmu_init_set_8(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_8(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** QMU初始化配置场景6：4组*4bank，MMU实际分配1~2组，每组2~3 6~7bank
 * @param   dev_id   设备编号
@@ -1591,7 +1552,6 @@ DPP_STATUS dpp_etm_qmu_init_set_8(ZXIC_UINT32 dev_id);
 * @author  cuiy      @date  2016/11/17
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_8(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** QMU初始化配置场景9：4组*2bank，MMU实际分配ftm:6,7,8,9组(01bank); etm:6,7,8,9组(23bank)
@@ -1614,7 +1574,6 @@ DPP_STATUS dpp_tm_qmu_init_set_9(ZXIC_UINT32 dev_id);
 * @author  xuhb      @date  2020/09/28
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_9(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** QMU初始化配置场景9：4组*2bank，MMU实际分配ftm:6,7,8,9组(01bank); etm:6,7,8,9组(23bank)
@@ -1660,6 +1619,17 @@ DPP_STATUS dpp_ftm_qmu_init_set_10(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_10(ZXIC_UINT32 dev_id);
 
+/***********************************************************/
+/**场景11：TM共享2组ddr:FTM为ddr_no1、ddr_no2组ddr的01bank，ETM为ddr_no1、ddr_no2组ddr 23bank
+* @param   dev_id   设备编号
+* @param   tm_type   0-ETM,1-FTM
+* @return   DPP_OK-成功，DPP_ERR-失败
+* @remark  无
+* @see
+* @author  xuhb      @date  2020/06/06
+************************************************************/
+DPP_STATUS dpp_etm_qmu_init_set_11(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no1,
+				   ZXIC_UINT32 ddr_no2);
 
 /***********************************************************/
 /**场景11：TM共享2组ddr:FTM为ddr_no1、ddr_no2组ddr的01bank，ETM为ddr_no1、ddr_no2组ddr 23bank
@@ -1670,18 +1640,8 @@ DPP_STATUS dpp_tm_qmu_init_set_10(ZXIC_UINT32 dev_id);
 * @see
 * @author  xuhb      @date  2020/06/06
 ************************************************************/
-DPP_STATUS dpp_etm_qmu_init_set_11(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no1, ZXIC_UINT32 ddr_no2);
-
-/***********************************************************/
-/**场景11：TM共享2组ddr:FTM为ddr_no1、ddr_no2组ddr的01bank，ETM为ddr_no1、ddr_no2组ddr 23bank
-* @param   dev_id   设备编号
-* @param   tm_type   0-ETM,1-FTM
-* @return   DPP_OK-成功，DPP_ERR-失败
-* @remark  无
-* @see
-* @author  xuhb      @date  2020/06/06
-************************************************************/
-DPP_STATUS dpp_ftm_qmu_init_set_11(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no1, ZXIC_UINT32 ddr_no2);
+DPP_STATUS dpp_ftm_qmu_init_set_11(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no1,
+				   ZXIC_UINT32 ddr_no2);
 
 /***********************************************************/
 /**场景4：TM共享2组ddr:FTM为ddr_no1,ddr_no2组ddr的01bank，ETM为ddr_no1,ddr_no2组ddr 23bank
@@ -1692,12 +1652,11 @@ DPP_STATUS dpp_ftm_qmu_init_set_11(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no1, ZXIC
 * @see
 * @author  xuhb      @date  2020/06/06
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_init_set_11(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no1, ZXIC_UINT32 ddr_no2);
-
+DPP_STATUS dpp_tm_qmu_init_set_11(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no1,
+				  ZXIC_UINT32 ddr_no2);
 
 /***********************************************************/
-/** 
-QMU/MMU初始化配置场景12：每个tm只用1组*4bank，MMU实际分配ftm:0-9中指定组(4567bank); etm:0-9中指定组(0123bank)
+/** QMU/MMU初始化配置场景12：每个tm只用1组*4bank，MMU实际分配ftm:0-9中指定组(4567bank); etm:0-9中指定组(0123bank)
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
 * @return   DPP_OK-成功，DPP_ERR-失败
@@ -1707,10 +1666,8 @@ QMU/MMU初始化配置场景12：每个tm只用1组*4bank，MMU实际分配ftm:0
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_12(ZXIC_UINT32 dev_id, ZXIC_UINT32 ftm_ddr_no);
 
-
 /***********************************************************/
-/** 
-QMU/MMU初始化配置场景15：每个tm只用1组*4bank，MMU实际分配ftm:0-9中指定组(4567bank); etm:0-9中指定组(0123bank)
+/** QMU/MMU初始化配置场景15：每个tm只用1组*4bank，MMU实际分配ftm:0-9中指定组(4567bank); etm:0-9中指定组(0123bank)
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
 * @return   DPP_OK-成功，DPP_ERR-失败
@@ -1720,11 +1677,9 @@ QMU/MMU初始化配置场景15：每个tm只用1组*4bank，MMU实际分配ftm:0
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_12(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no);
 
-
-
 /***********************************************************/
 /** QMU初始化配置场景13：TM独享4组ddr:FTM为指定4组ddr的0~7bank，
-                                      ETM为指定4组ddr 0~7bank
+*			      ETM为指定4组ddr 0~7bank
 * @param   dev_id   设备编号
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
@@ -1735,7 +1690,7 @@ DPP_STATUS dpp_etm_qmu_init_set_13(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no);
 
 /***********************************************************/
 /** QMU初始化配置场景13：TM独享4组ddr:FTM为指定4组ddr的0~7bank，
-                                      ETM为指定4组ddr 0~7bank
+*			      ETM为指定4组ddr 0~7bank
 * @param   dev_id   设备编号
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
@@ -1744,10 +1699,9 @@ DPP_STATUS dpp_etm_qmu_init_set_13(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no);
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_13(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no);
 
-
 /***********************************************************/
-/** QMU/MMU初始化配置场景13：TM独享4组ddr:FTM为指定4组ddr的0~7bank 
-                                          ETM为指定4组ddr的0-7bank
+/** QMU/MMU初始化配置场景13：TM独享4组ddr:FTM为指定4组ddr的0~7bank
+*			      ETM为指定4组ddr的0-7bank
 *   MMU开启rotatjon
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
@@ -1758,7 +1712,6 @@ DPP_STATUS dpp_ftm_qmu_init_set_13(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no);
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_init_set_13(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no);
 
-
 /** QMU/MMU初始化配置场景14：每个tm只用1组*8bank，MMU实际分配ftm:0-9中指定组(0-7bank); etm:0-9中指定组(0-7bank)
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
@@ -1767,8 +1720,8 @@ DPP_STATUS dpp_tm_qmu_init_set_13(ZXIC_UINT32 dev_id, ZXIC_UINT32 ddr_no);
 * @see
 * @author  xuhb      @date  2020/4/14
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_init_set_14(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no, ZXIC_UINT32 ftm_ddr_no);
-
+DPP_STATUS dpp_tm_qmu_init_set_14(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no,
+				  ZXIC_UINT32 ftm_ddr_no);
 
 /** QMU/MMU初始化配置场景14：每个tm只用1组*8bank，MMU实际分配ftm:0-9中指定组(0-7bank); etm:0-9中指定组(0-7bank)
 * @param   dev_id   设备编号
@@ -1780,7 +1733,6 @@ DPP_STATUS dpp_tm_qmu_init_set_14(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no, ZX
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_14(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no);
 
-
 /** QMU/MMU初始化配置场景14：每个tm只用1组*8bank，MMU实际分配ftm:0-9中指定组(0-7bank); etm:0-9中指定组(0-7bank)
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
@@ -1791,7 +1743,6 @@ DPP_STATUS dpp_etm_qmu_init_set_14(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no);
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_14(ZXIC_UINT32 dev_id, ZXIC_UINT32 ftm_ddr_no);
 
-
 /** QMU/MMU初始化配置场景15：每个tm只用1组*4bank，MMU实际分配ftm:0-9中指定组(0123bank); etm:0-9中指定组(0123bank)
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
@@ -1800,8 +1751,8 @@ DPP_STATUS dpp_ftm_qmu_init_set_14(ZXIC_UINT32 dev_id, ZXIC_UINT32 ftm_ddr_no);
 * @see
 * @author  xuhb      @date  2020/4/14
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_init_set_15(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no, ZXIC_UINT32 ftm_ddr_no);
-
+DPP_STATUS dpp_tm_qmu_init_set_15(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no,
+				  ZXIC_UINT32 ftm_ddr_no);
 
 /** QMU/MMU初始化配置场景15：每个tm只用1组*4bank，MMU实际分配ftm:0-9中指定组(0123bank); etm:0-9中指定组(0123bank)
 * @param   dev_id   设备编号
@@ -1813,7 +1764,6 @@ DPP_STATUS dpp_tm_qmu_init_set_15(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no, ZX
 ************************************************************/
 DPP_STATUS dpp_etm_qmu_init_set_15(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no);
 
-
 /** QMU/MMU初始化配置场景15：每个tm只用1组*4bank，MMU实际分配ftm:0-9中指定组(0123bank); etm:0-9中指定组(0123bank)
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
@@ -1824,7 +1774,6 @@ DPP_STATUS dpp_etm_qmu_init_set_15(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no);
 ************************************************************/
 DPP_STATUS dpp_ftm_qmu_init_set_15(ZXIC_UINT32 dev_id, ZXIC_UINT32 ftm_ddr_no);
 
-
 /***********************************************************/
 /** QMU初始化配置场景16：独享2组*8bank，MMU实际分配1,2; etm or ftm使用0-7bank
 * @param   dev_id   设备编号
@@ -1834,7 +1783,8 @@ DPP_STATUS dpp_ftm_qmu_init_set_15(ZXIC_UINT32 dev_id, ZXIC_UINT32 ftm_ddr_no);
 * @see
 * @author  xuhb      @date  2020/12/16
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_init_set_16(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no, ZXIC_UINT32 ftm_ddr_no);
+DPP_STATUS dpp_tm_qmu_init_set_16(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no,
+				  ZXIC_UINT32 ftm_ddr_no);
 
 /***********************************************************/
 /** QMU初始化配置场景16：独享2组*8bank，MMU实际分配1,2; etm or ftm使用0-7bank
@@ -1873,7 +1823,6 @@ DPP_STATUS dpp_ftm_qmu_init_set_16(ZXIC_UINT32 dev_id, ZXIC_UINT32 etm_ddr_no);
 ************************************************************/
 DPP_STATUS dpp_tm_crdt_sch_64k_test(ZXIC_UINT32 dev_id, ZXIC_UINT32 port_id);
 
-
 /***********************************************************/
 /** 把整数分解成(指定位长)最高有效数和(2的)指数位数的形式，data=p_remdata*2^(p_exp)
 * @param   data   需要转换前的数
@@ -1886,10 +1835,9 @@ DPP_STATUS dpp_tm_crdt_sch_64k_test(ZXIC_UINT32 dev_id, ZXIC_UINT32 port_id);
 * @see
 * @author  djf      @date  2014/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_rem_and_exp_translate(ZXIC_UINT32 data,
-                                        ZXIC_UINT32 rembitsum,
-                                        ZXIC_UINT32 *p_remdata,
-                                        ZXIC_UINT32 *p_exp);
+DPP_STATUS dpp_tm_rem_and_exp_translate(ZXIC_UINT32 data, ZXIC_UINT32 rembitsum,
+					ZXIC_UINT32 *p_remdata,
+					ZXIC_UINT32 *p_exp);
 
 /***********************************************************/
 /** 配置统计计数寄存器的统计方式
@@ -1904,9 +1852,9 @@ DPP_STATUS dpp_tm_rem_and_exp_translate(ZXIC_UINT32 data,
 * @author  djf      @date  2014/03/04
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_stat_q_set(ZXIC_UINT32 dev_id,
-                                   DPP_ETM_CGAVD_STAT_QNUM_E qnum,
-                                   DPP_ETM_CGAVD_STAT_MODE_E mode,
-                                   ZXIC_UINT32 q_id);
+				   DPP_ETM_CGAVD_STAT_QNUM_E qnum,
+				   DPP_ETM_CGAVD_STAT_MODE_E mode,
+				   ZXIC_UINT32 q_id);
 
 /***********************************************************/
 /** 读取统计计数寄存器的计数信息
@@ -1920,8 +1868,8 @@ DPP_STATUS dpp_tm_cgavd_stat_q_set(ZXIC_UINT32 dev_id,
 * @author  djf      @date  2014/03/04
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_stat_q_get(ZXIC_UINT32 dev_id,
-                                   DPP_ETM_CGAVD_STAT_QNUM_E qnum,
-                                   DPP_ETM_CGAVD_STAT_INFO_T *p_para);
+				   DPP_ETM_CGAVD_STAT_QNUM_E qnum,
+				   DPP_ETM_CGAVD_STAT_INFO_T *p_para);
 
 /***********************************************************/
 /** 配置等价包长
@@ -1934,8 +1882,8 @@ DPP_STATUS dpp_tm_cgavd_stat_q_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  djf      @date  2014/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_equal_pkt_len_para_set(DPP_DEV_T *dev,
-                                               DPP_ETM_EQUAL_PKT_LEN_PARA_T *p_equal_pkt_len);
+DPP_STATUS dpp_tm_cgavd_equal_pkt_len_para_set(
+	DPP_DEV_T *dev, DPP_ETM_EQUAL_PKT_LEN_PARA_T *p_equal_pkt_len);
 
 /***********************************************************/
 /** 读取等价包长
@@ -1948,8 +1896,8 @@ DPP_STATUS dpp_tm_cgavd_equal_pkt_len_para_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_equal_pkt_len_para_get(DPP_DEV_T *dev,
-                                               DPP_ETM_EQUAL_PKT_LEN_PARA_T *p_equal_pkt_len);
+DPP_STATUS dpp_tm_cgavd_equal_pkt_len_para_get(
+	DPP_DEV_T *dev, DPP_ETM_EQUAL_PKT_LEN_PARA_T *p_equal_pkt_len);
 
 /***********************************************************/
 /** 动态门限放大因子参数配置
@@ -1962,9 +1910,8 @@ DPP_STATUS dpp_tm_cgavd_equal_pkt_len_para_get(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_amplify_gene_para_set(DPP_DEV_T *dev,
-                                              DPP_ETM_AMPLIFY_GENE_PARA_T *p_amplify_gene_para);
-
+DPP_STATUS dpp_tm_cgavd_amplify_gene_para_set(
+	DPP_DEV_T *dev, DPP_ETM_AMPLIFY_GENE_PARA_T *p_amplify_gene_para);
 
 /***********************************************************/
 /** 动态门限放大因子参数获取
@@ -1977,8 +1924,8 @@ DPP_STATUS dpp_tm_cgavd_amplify_gene_para_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_amplify_gene_para_get(DPP_DEV_T *dev,
-                                              DPP_ETM_AMPLIFY_GENE_PARA_T *p_amplify_gene_para);
+DPP_STATUS dpp_tm_cgavd_amplify_gene_para_get(
+	DPP_DEV_T *dev, DPP_ETM_AMPLIFY_GENE_PARA_T *p_amplify_gene_para);
 
 /***********************************************************/
 /** 配置等价包长阈值
@@ -1991,8 +1938,8 @@ DPP_STATUS dpp_tm_cgavd_amplify_gene_para_get(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_equal_pkt_len_th_para_set(DPP_DEV_T *dev,
-                                                  DPP_ETM_EQUAL_PKT_LEN_TH_PARA_T *p_equal_pkt_len_th);
+DPP_STATUS dpp_tm_cgavd_equal_pkt_len_th_para_set(
+	DPP_DEV_T *dev, DPP_ETM_EQUAL_PKT_LEN_TH_PARA_T *p_equal_pkt_len_th);
 
 /***********************************************************/
 /** 配置QMU DDR BANK随机模式
@@ -2005,7 +1952,8 @@ DPP_STATUS dpp_tm_cgavd_equal_pkt_len_th_para_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_ddr_random_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_ddr_random);
+DPP_STATUS dpp_tm_qmu_ddr_random_get(ZXIC_UINT32 dev_id,
+				     ZXIC_UINT32 *p_ddr_random);
 
 /***********************************************************/
 /** 读取等价包长阈值
@@ -2018,10 +1966,8 @@ DPP_STATUS dpp_tm_qmu_ddr_random_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_ddr_rand
 * @see
 * @author  djf      @date  2014/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_equal_pkt_len_th_para_get(DPP_DEV_T *dev,
-                                                  DPP_ETM_EQUAL_PKT_LEN_TH_PARA_T *p_equal_pkt_len_th);
-
-
+DPP_STATUS dpp_tm_cgavd_equal_pkt_len_th_para_get(
+	DPP_DEV_T *dev, DPP_ETM_EQUAL_PKT_LEN_TH_PARA_T *p_equal_pkt_len_th);
 
 /***********************************************************/
 /** 读取全部队列的计数信息
@@ -2047,8 +1993,6 @@ DPP_STATUS dpp_tm_cgavd_stat_q_all_get_diag(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_stat_q_single_get_diag(ZXIC_UINT32 dev_id);
 
-
-
 /***********************************************************/
 /**  配置默认队列使能
 * @param   dev_id 设备编号
@@ -2060,7 +2004,8 @@ DPP_STATUS dpp_tm_cgavd_stat_q_single_get_diag(ZXIC_UINT32 dev_id);
 * @see
 * @author  wush     @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_default_queue_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
+DPP_STATUS dpp_tm_cgavd_default_queue_en_set(ZXIC_UINT32 dev_id,
+					     ZXIC_UINT32 en);
 
 /***********************************************************/
 /**  读取默认队列使能
@@ -2073,8 +2018,8 @@ DPP_STATUS dpp_tm_cgavd_default_queue_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en)
 * @see
 * @author  wush     @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_default_queue_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en);
-
+DPP_STATUS dpp_tm_cgavd_default_queue_en_get(ZXIC_UINT32 dev_id,
+					     ZXIC_UINT32 *p_en);
 
 /***********************************************************/
 /**  配置默认队列起始末尾
@@ -2087,7 +2032,9 @@ DPP_STATUS dpp_tm_cgavd_default_queue_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_
 * @see
 * @author  wush     @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_default_queue_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 def_start_queue, ZXIC_UINT32 def_finish_queue);
+DPP_STATUS dpp_tm_cgavd_default_queue_set(ZXIC_UINT32 dev_id,
+					  ZXIC_UINT32 def_start_queue,
+					  ZXIC_UINT32 def_finish_queue);
 
 /***********************************************************/
 /**  读取默认队列起始末尾值
@@ -2100,7 +2047,9 @@ DPP_STATUS dpp_tm_cgavd_default_queue_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 def_st
 * @see
 * @author  wush      @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_default_queue_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_def_start_queue, ZXIC_UINT32 *p_def_finish_queue);
+DPP_STATUS dpp_tm_cgavd_default_queue_get(ZXIC_UINT32 dev_id,
+					  ZXIC_UINT32 *p_def_start_queue,
+					  ZXIC_UINT32 *p_def_finish_queue);
 
 /***********************************************************/
 /**  配置协议队列使能
@@ -2113,7 +2062,8 @@ DPP_STATUS dpp_tm_cgavd_default_queue_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_def
 * @see
 * @author  wush      @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_protocol_queue_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
+DPP_STATUS dpp_tm_cgavd_protocol_queue_en_set(ZXIC_UINT32 dev_id,
+					      ZXIC_UINT32 en);
 
 /***********************************************************/
 /**  读取协议队列使能
@@ -2126,7 +2076,8 @@ DPP_STATUS dpp_tm_cgavd_protocol_queue_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en
 * @see
 * @author  wush      @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_protocol_queue_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en);
+DPP_STATUS dpp_tm_cgavd_protocol_queue_en_get(ZXIC_UINT32 dev_id,
+					      ZXIC_UINT32 *p_en);
 
 /***********************************************************/
 /**  配置协议队列起始末尾
@@ -2139,7 +2090,9 @@ DPP_STATUS dpp_tm_cgavd_protocol_queue_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p
 * @see
 * @author  wush      @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_protocol_queue_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 protocol_start_que, ZXIC_UINT32 protocol_finish_que);
+DPP_STATUS dpp_tm_cgavd_protocol_queue_set(ZXIC_UINT32 dev_id,
+					   ZXIC_UINT32 protocol_start_que,
+					   ZXIC_UINT32 protocol_finish_que);
 
 /***********************************************************/
 /**  读取协议队列起始末尾值
@@ -2152,8 +2105,9 @@ DPP_STATUS dpp_tm_cgavd_protocol_queue_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 proto
 * @see
 * @author  wush     @date  2016/08/16
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_protocol_queue_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_protocol_start_que, ZXIC_UINT32 *p_protocol_finish_que);
-
+DPP_STATUS dpp_tm_cgavd_protocol_queue_get(ZXIC_UINT32 dev_id,
+					   ZXIC_UINT32 *p_protocol_start_que,
+					   ZXIC_UINT32 *p_protocol_finish_que);
 
 /***********************************************************/
 /** 配置QMU需要统计的队列组
@@ -2192,7 +2146,8 @@ DPP_STATUS dpp_tm_qmu_observe_qnum_set(DPP_DEV_T *dev, ZXIC_UINT32 q_id);
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crbal_initial_value_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 crbal_initial_value);
+DPP_STATUS dpp_tm_qmu_crbal_initial_value_set(ZXIC_UINT32 dev_id,
+					      ZXIC_UINT32 crbal_initial_value);
 
 /***********************************************************/
 /**  配置等价包长使能
@@ -2220,7 +2175,6 @@ DPP_STATUS dpp_tm_cgavd_equal_pkt_len_en_set(DPP_DEV_T *dev, ZXIC_UINT32 en);
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_equal_pkt_len_en_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_en);
 
-
 /***********************************************************/
 /**  读取指定队列获得授权个数(只打印授权非零的队列号)
 * @param   dev_id   设备编号
@@ -2234,9 +2188,9 @@ DPP_STATUS dpp_tm_cgavd_equal_pkt_len_en_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_en);
 * @author  wush      @date  2017/01/19
 ************************************************************/
 DPP_STATUS dpp_etm_crdt_traffic_diag(ZXIC_UINT32 dev_id,
-                                     ZXIC_UINT32 ackflow_start,
-                                     ZXIC_UINT32 ackflow_end,
-                                     ZXIC_UINT32 sleep_time_ms);
+				     ZXIC_UINT32 ackflow_start,
+				     ZXIC_UINT32 ackflow_end,
+				     ZXIC_UINT32 sleep_time_ms);
 
 /***********************************************************/
 /**  读取指定队列获得授权个数(只打印授权非零的队列号)
@@ -2251,10 +2205,9 @@ DPP_STATUS dpp_etm_crdt_traffic_diag(ZXIC_UINT32 dev_id,
 * @author  wush      @date  2017/01/19
 ************************************************************/
 DPP_STATUS dpp_ftm_crdt_traffic_diag(ZXIC_UINT32 dev_id,
-                                     ZXIC_UINT32 ackflow_start,
-                                     ZXIC_UINT32 ackflow_end,
-                                     ZXIC_UINT32 sleep_time_ms);
-
+				     ZXIC_UINT32 ackflow_start,
+				     ZXIC_UINT32 ackflow_end,
+				     ZXIC_UINT32 sleep_time_ms);
 
 /***********************************************************/
 /** 读取指定队列获得授权个数(只打印授权非零的队列号)
@@ -2270,9 +2223,9 @@ DPP_STATUS dpp_ftm_crdt_traffic_diag(ZXIC_UINT32 dev_id,
 * @author  wush      @date  2017/01/24
 ************************************************************/
 DPP_STATUS diag_dpp_tm_crdt_traffic_diag(ZXIC_UINT32 dev_id,
-                                         ZXIC_UINT32 ackflow_start,
-                                         ZXIC_UINT32 ackflow_end,
-                                         ZXIC_UINT32 sleep_time_ms);
+					 ZXIC_UINT32 ackflow_start,
+					 ZXIC_UINT32 ackflow_end,
+					 ZXIC_UINT32 sleep_time_ms);
 
 /***********************************************************/
 /**
@@ -2289,22 +2242,18 @@ DPP_STATUS diag_dpp_tm_crdt_traffic_diag(ZXIC_UINT32 dev_id,
 * @see
 * @author  xjw      @date  2018/02/01
 ************************************************************/
-DPP_STATUS dpp_tm_olif_stat_set_mul(ZXIC_UINT32 dev_id,
-                                    ZXIC_UINT32 i_or_e_sel,
-                                    ZXIC_UINT32 port_or_dest_id_sel,
-                                    ZXIC_UINT32 start_id,
-                                    ZXIC_UINT32 start_port_dest_id,
-                                    ZXIC_UINT32 num);
-
+DPP_STATUS dpp_tm_olif_stat_set_mul(ZXIC_UINT32 dev_id, ZXIC_UINT32 i_or_e_sel,
+				    ZXIC_UINT32 port_or_dest_id_sel,
+				    ZXIC_UINT32 start_id,
+				    ZXIC_UINT32 start_port_dest_id,
+				    ZXIC_UINT32 num);
 
 /******************************************************************************
  *                               END: 函数声明                                *
  *****************************************************************************/
 #endif
 
-
 #if ZXIC_REAL("ETM_STAT")
-
 
 /***********************************************************/
 /** 打印dpp tm所有模块中断状态
@@ -2359,9 +2308,8 @@ DPP_STATUS dpp_tm_int_mask_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 int_mask_flag);
 * @see
 * @author  djf      @date  2016/10/18
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_move_drop_sp_th_get(ZXIC_UINT32 dev_id,
-                                            ZXIC_UINT32 sp,
-                                            ZXIC_UINT32 *p_th);
+DPP_STATUS dpp_tm_cgavd_move_drop_sp_th_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 sp,
+					    ZXIC_UINT32 *p_th);
 
 /***********************************************************/
 /** 打印cgavd模式
@@ -2375,7 +2323,6 @@ DPP_STATUS dpp_tm_cgavd_move_drop_sp_th_get(ZXIC_UINT32 dev_id,
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_cfg_mode_get_diag(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** 打印cgavd TD阈值
 * @param   dev_id   设备编号
@@ -2388,17 +2335,17 @@ DPP_STATUS dpp_tm_cgavd_cfg_mode_get_diag(ZXIC_UINT32 dev_id);
 * @author  cy      @date  2016/08/01
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_td_byte_block_th_get_diag(ZXIC_UINT32 dev_id,
-                                                  DPP_TM_CGAVD_LEVEL_E level,
-                                                  ZXIC_UINT32 id);
+						  DPP_TM_CGAVD_LEVEL_E level,
+						  ZXIC_UINT32 id);
 
 /***********************************************************/
 /** QMU MMU 配置清除
-* @param   dev_id   
-* @param   tm_type   
+* @param   dev_id
+* @param   tm_type
 *
-* @return  
+* @return
 * @remark  无
-* @see     
+* @see
 * @author  XXX      @date  2020/04/13
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_mmu_cfg_clr(ZXIC_UINT32 dev_id);
@@ -2413,7 +2360,8 @@ DPP_STATUS dpp_tm_qmu_mmu_cfg_clr(ZXIC_UINT32 dev_id);
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_stat_get(ZXIC_UINT32 dev_id, DPP_ETM_QMU_STAT_INFO_T *p_para);
+DPP_STATUS dpp_tm_qmu_stat_get(ZXIC_UINT32 dev_id,
+			       DPP_ETM_QMU_STAT_INFO_T *p_para);
 
 /***********************************************************/
 /** 读取QMU指定队列的计数信息
@@ -2425,7 +2373,8 @@ DPP_STATUS dpp_tm_qmu_stat_get(ZXIC_UINT32 dev_id, DPP_ETM_QMU_STAT_INFO_T *p_pa
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_spec_q_stat_get(ZXIC_UINT32 dev_id, DPP_ETM_QMU_SPEC_Q_STAT_INFO_T *p_para);
+DPP_STATUS dpp_tm_qmu_spec_q_stat_get(ZXIC_UINT32 dev_id,
+				      DPP_ETM_QMU_SPEC_Q_STAT_INFO_T *p_para);
 
 /***********************************************************/
 /** 读取QMU指定队列组的计数信息
@@ -2437,7 +2386,9 @@ DPP_STATUS dpp_tm_qmu_spec_q_stat_get(ZXIC_UINT32 dev_id, DPP_ETM_QMU_SPEC_Q_STA
 * @see
 * @author  djf      @date  2014/03/04
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_spec_bat_stat_get(ZXIC_UINT32 dev_id, DPP_ETM_QMU_SPEC_BAT_STAT_INFO_T *p_para);
+DPP_STATUS
+dpp_tm_qmu_spec_bat_stat_get(ZXIC_UINT32 dev_id,
+			     DPP_ETM_QMU_SPEC_BAT_STAT_INFO_T *p_para);
 
 /***********************************************************/
 /** 配置QMU流控计数模式
@@ -2477,7 +2428,6 @@ DPP_STATUS dpp_tm_qmu_fc_cnt_mode_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_mode);
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_blk_size_get_diag(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** 打印队列空标志查询
 * @param   dev_id   设备编号
@@ -2491,7 +2441,6 @@ DPP_STATUS dpp_tm_cfgmt_blk_size_get_diag(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_qlist_ept_flag_get_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum);
 
-
 /***********************************************************/
 /** 获得队列空标志查询
 * @param   dev_id   设备编号
@@ -2504,10 +2453,8 @@ DPP_STATUS dpp_tm_qlist_ept_flag_get_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum);
 * @see
 * @author  cy      @date  2016/06/20
 ************************************************************/
-DPP_STATUS dpp_tm_qlist_ept_flag_get(ZXIC_UINT32 dev_id,
-                                     ZXIC_UINT32 qnum,
-                                     ZXIC_UINT32 *p_value);
-
+DPP_STATUS dpp_tm_qlist_ept_flag_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum,
+				     ZXIC_UINT32 *p_value);
 
 /***********************************************************/
 /** 获得队列深度计数
@@ -2521,10 +2468,8 @@ DPP_STATUS dpp_tm_qlist_ept_flag_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  cy      @date  2016/06/20
 ************************************************************/
-DPP_STATUS dpp_tm_qlist_r_bcnt_get(ZXIC_UINT32 dev_id,
-                                   ZXIC_UINT32 qnum,
-                                   ZXIC_UINT32 *p_value);
-
+DPP_STATUS dpp_tm_qlist_r_bcnt_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum,
+				   ZXIC_UINT32 *p_value);
 
 /***********************************************************/
 /** 打印队列深度计数
@@ -2543,18 +2488,19 @@ DPP_STATUS dpp_tm_qlist_r_bcnt_get_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum);
 /***********************************************************/
 /** CMDSCH中分端口分优先级的BLOCK计数
 * @param   dev_id   设备编号
-* @param   pri   
+* @param   pri
 * @return  0表示成功 非0表示操作失败
 * @remark  无
 * @see
 * @author  sun      @date  2023/09/19
 ************************************************************/
-DPP_STATUS dpp_tm_csch_r_block_cnt_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 pri, ZXIC_UINT32 *p_value);
+DPP_STATUS dpp_tm_csch_r_block_cnt_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 pri,
+				       ZXIC_UINT32 *p_value);
 
 /***********************************************************/
 /** 打印CMDSCH中分端口分优先级的BLOCK计数
 * @param   dev_id   设备编号
-* @param   port   
+* @param   port
 * @return  0表示成功 非0表示操作失败
 * @remark  无
 * @see
@@ -2565,29 +2511,31 @@ DPP_STATUS dpp_tm_csch_r_block_cnt_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 port);
 /***********************************************************/
 /** 打印队列入链状态
 * @param   dev_id   设备编号
-* @param   flow_id   
+* @param   flow_id
 * @return  0表示成功 非0表示操作失败
 * @remark  无
 * @see
 * @author  sun      @date  2023/09/19
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_flow_link_state_get_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 flow_id);
+DPP_STATUS dpp_tm_crdt_flow_link_state_get_diag(ZXIC_UINT32 dev_id,
+						ZXIC_UINT32 flow_id);
 
 /***********************************************************/
 /** 打印调度器入链状态
 * @param   dev_id   设备编号
-* @param   flow_id   
+* @param   flow_id
 * @return  0表示成功 非0表示操作失败
 * @remark  无
 * @see
 * @author  sun      @date  2023/09/19
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_se_link_state_get_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 se_id);
+DPP_STATUS dpp_tm_crdt_se_link_state_get_diag(ZXIC_UINT32 dev_id,
+					      ZXIC_UINT32 se_id);
 
 /***********************************************************/
 /** 打印olif的fifo是否空状态
 * @param   dev_id   设备编号
-* @param      
+* @param
 * @return  0表示成功 非0表示操作失败
 * @remark  无
 * @see
@@ -2618,8 +2566,8 @@ DPP_STATUS dpp_tm_crdt_clr_diag(ZXIC_UINT32 dev_id);
 * @see
 * @author  cuiy      @date  2016/04/25
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_crs_sheild_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 flow_id, ZXIC_UINT32 en, ZXIC_UINT32 crs_value);
-
+DPP_STATUS dpp_tm_crdt_crs_sheild_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 flow_id,
+				      ZXIC_UINT32 en, ZXIC_UINT32 crs_value);
 
 /***********************************************************/
 /**获取flow_id的crs强制为normal或者off开关使能，用于检测SA模式下队列到授权流的多对一问题
@@ -2633,8 +2581,9 @@ DPP_STATUS dpp_tm_crdt_crs_sheild_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 flow_id, Z
 * @see
 * @author  cuiy      @date  2016/04/25
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_crs_sheild_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flow_id, ZXIC_UINT32 *p_en, ZXIC_UINT32 *p_crs_value);
-
+DPP_STATUS dpp_tm_crdt_crs_sheild_get(ZXIC_UINT32 dev_id,
+				      ZXIC_UINT32 *p_flow_id, ZXIC_UINT32 *p_en,
+				      ZXIC_UINT32 *p_crs_value);
 
 /***********************************************************/
 /** 获得拥塞状态(有效链路数+UCN等级)到授权产生间隔的映射表
@@ -2649,9 +2598,9 @@ DPP_STATUS dpp_tm_crdt_crs_sheild_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flow_id
 * @author  wush      @date  2017/03/28
 ************************************************************/
 DPP_STATUS dpp_tm_crdt_cfgmt_interval_get(ZXIC_UINT32 dev_id,
-                                          ZXIC_UINT32 valid_serdes_num,
-                                          ZXIC_UINT32 ucn_level,
-                                          ZXIC_UINT32 *p_cr_clk);
+					  ZXIC_UINT32 valid_serdes_num,
+					  ZXIC_UINT32 ucn_level,
+					  ZXIC_UINT32 *p_cr_clk);
 
 /***********************************************************/
 /**每隔10s获取crs状态的个数
@@ -2665,7 +2614,6 @@ DPP_STATUS dpp_tm_crdt_cfgmt_interval_get(ZXIC_UINT32 dev_id,
 ************************************************************/
 DPP_STATUS dpp_tm_crs_statics(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id);
 
-
 /***********************************************************/
 /** 统计QMU发送和CRDT模块指定授权流接收的CRS计数(10s内)
 * @param   dev_id  设备编号
@@ -2678,8 +2626,8 @@ DPP_STATUS dpp_tm_crs_statics(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id);
 * @see
 * @author  wush      @date  2017/05/12
 ************************************************************/
-DPP_STATUS dpp_tm_crs_cnt_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id, ZXIC_UINT32 ackflow_id, ZXIC_UINT32 valid_flag);
-
+DPP_STATUS dpp_tm_crs_cnt_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id,
+			      ZXIC_UINT32 ackflow_id, ZXIC_UINT32 valid_flag);
 
 /***********************************************************/
 /** 带停流的统计QMU发送和CRDT模块指定授权流接收的CRS计数
@@ -2687,8 +2635,8 @@ DPP_STATUS dpp_tm_crs_cnt_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id, ZXIC_UINT3
 * @param   que_id   QMU队列号
 * @param   ackflow_id   授权流号
 * @param   valid_flag   0:默认队列发送和授权流接收都统计,此时队列授权都在本板;
-*                       1:只关注队列发送，2:只关注授权流接收，需要与源端队列停流配合使用，
-                        先停流，运行该函数；或者直接不停流得到的是某段时间的计数。
+*			1:只关注队列发送，2:只关注授权流接收，需要与源端队列停流配合使用，
+*			先停流，运行该函数；或者直接不停流得到的是某段时间的计数。
 * @param   sleep_time   统计多长时间内的crs计数
 *
 * @return  DPP_OK-成功，DPP_ERR-失败
@@ -2696,11 +2644,9 @@ DPP_STATUS dpp_tm_crs_cnt_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id, ZXIC_UINT3
 * @see
 * @author  wush      @date  2017/05/12
 ************************************************************/
-DPP_STATUS dpp_tm_crs_cnt_prt_1(ZXIC_UINT32 dev_id,
-                                ZXIC_UINT32 que_id,
-                                ZXIC_UINT32 ackflow_id,
-                                ZXIC_UINT32 valid_flag,
-                                ZXIC_UINT32 sleep_time);
+DPP_STATUS dpp_tm_crs_cnt_prt_1(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id,
+				ZXIC_UINT32 ackflow_id, ZXIC_UINT32 valid_flag,
+				ZXIC_UINT32 sleep_time);
 
 /***********************************************************/
 /** 读取qlist入队及出队状态监控
@@ -2712,7 +2658,6 @@ DPP_STATUS dpp_tm_crs_cnt_prt_1(ZXIC_UINT32 dev_id,
 * @author  cy      @date  2015/08/26
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_qlist_state_query(ZXIC_UINT32 dev_id);
-
 
 /***********************************************************/
 /** 打印被指定统计的第0~15个端口消耗的令牌个数
@@ -2737,7 +2682,6 @@ DPP_STATUS dpp_tm_shape_token_dec_cnt_diag(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_shape_token_dist_cnt_diag(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** 配置olif统计组信息
 * @param   dev_id   设备编号
@@ -2753,13 +2697,11 @@ DPP_STATUS dpp_tm_shape_token_dist_cnt_diag(ZXIC_UINT32 dev_id);
 * @see
 * @author  cuiy      @date  2016/04/21
 ************************************************************/
-DPP_STATUS dpp_tm_olif_stat_set(ZXIC_UINT32 dev_id,
-                                ZXIC_UINT32 id,
-                                ZXIC_UINT32 all_or_by_port,
-                                ZXIC_UINT32 i_or_e_sel,
-                                ZXIC_UINT32 port_or_dest_id_sel,
-                                ZXIC_UINT32 port_dest_id);
-
+DPP_STATUS dpp_tm_olif_stat_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 id,
+				ZXIC_UINT32 all_or_by_port,
+				ZXIC_UINT32 i_or_e_sel,
+				ZXIC_UINT32 port_or_dest_id_sel,
+				ZXIC_UINT32 port_dest_id);
 
 /***********************************************************/
 /** 查看CRDT接收到和发送的某端口拥塞授权总数
@@ -2772,10 +2714,10 @@ DPP_STATUS dpp_tm_olif_stat_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  cy      @date  2016/12/08
 ************************************************************/
-DPP_STATUS diag_dpp_tm_crdt_port_congest_credit_cnt(ZXIC_UINT32 dev_id, ZXIC_UINT32 pp_id);
+DPP_STATUS diag_dpp_tm_crdt_port_congest_credit_cnt(ZXIC_UINT32 dev_id,
+						    ZXIC_UINT32 pp_id);
 
 #endif /*ETM_STAT */
-
 
 #if ZXIC_REAL("TM_REG")
 /***********************************************************/
@@ -2789,8 +2731,8 @@ DPP_STATUS diag_dpp_tm_crdt_port_congest_credit_cnt(ZXIC_UINT32 dev_id, ZXIC_UIN
 * @see
 * @author  yjd      @date  2015/07/26
 ************************************************************/
-DPP_STATUS dpp_tm_wr_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UINT32 addr, ZXIC_UINT32 data);
-
+DPP_STATUS dpp_tm_wr_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id,
+			 ZXIC_UINT32 addr, ZXIC_UINT32 data);
 
 /***********************************************************/
 /** 读TM寄存器
@@ -2802,8 +2744,8 @@ DPP_STATUS dpp_tm_wr_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UINT32 
 * @see
 * @author  yjd      @date  2015/07/26
 ************************************************************/
-DPP_STATUS dpp_tm_rd_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UINT32 addr);
-
+DPP_STATUS dpp_tm_rd_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id,
+			 ZXIC_UINT32 addr);
 
 /***********************************************************/
 /** 读一片连续的TM寄存器
@@ -2816,7 +2758,8 @@ DPP_STATUS dpp_tm_rd_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UINT32 
 * @see
 * @author  yjd      @date  2017/07/26
 ************************************************************/
-DPP_STATUS dpp_tm_rd_more_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UINT32 first_addr, ZXIC_UINT32 reg_num);
+DPP_STATUS dpp_tm_rd_more_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id,
+			      ZXIC_UINT32 first_addr, ZXIC_UINT32 reg_num);
 
 /***********************************************************/
 /** 写tm模块二层间接寄存器(仅crdt/shap模块使用)
@@ -2829,7 +2772,8 @@ DPP_STATUS dpp_tm_rd_more_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UI
 * @see
 * @author  whuashan      @date  2019/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_ind_wr_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UINT32 addr, ZXIC_UINT64 data);
+DPP_STATUS dpp_tm_ind_wr_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id,
+			     ZXIC_UINT32 addr, ZXIC_UINT64 data);
 
 /***********************************************************/
 /** 读tm模块二层间接寄存器(仅crdt/shap模块使用)
@@ -2841,7 +2785,8 @@ DPP_STATUS dpp_tm_ind_wr_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UIN
 * @see
 * @author  whuashan      @date  2019/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_ind_rd_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UINT32 addr);
+DPP_STATUS dpp_tm_ind_rd_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id,
+			     ZXIC_UINT32 addr);
 #endif /*TM_REG */
 
 #if ZXIC_REAL("TM_CFGMT")
@@ -2858,7 +2803,6 @@ DPP_STATUS dpp_tm_ind_rd_reg(ZXIC_UINT32 dev_id, ZXIC_UINT32 module_id, ZXIC_UIN
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_subsystem_rdy_check(ZXIC_UINT32 dev_id);
 
-
 /***********************************************************/
 /** cpu读写通道验证，其读出值等于写入值。读出值不等于写入值时，返回err
 * @param   dev_id   设备编号
@@ -2869,7 +2813,6 @@ DPP_STATUS dpp_tm_cfgmt_subsystem_rdy_check(ZXIC_UINT32 dev_id);
 * @author  djf      @date  2014/04/09
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_cpu_check(DPP_DEV_T *dev);
-
 
 /***********************************************************/
 /** 读取内置TM的工作模式
@@ -2882,8 +2825,8 @@ DPP_STATUS dpp_tm_cfgmt_cpu_check(DPP_DEV_T *dev);
 * @see
 * @author  djf      @date  2014/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_sa_work_mode_get(DPP_DEV_T *dev, DPP_TM_WORK_MODE_E *p_mode);
-
+DPP_STATUS dpp_tm_cfgmt_sa_work_mode_get(DPP_DEV_T *dev,
+					 DPP_TM_WORK_MODE_E *p_mode);
 
 /***********************************************************/
 /** 配置ddr3挂接组数
@@ -2897,7 +2840,6 @@ DPP_STATUS dpp_tm_cfgmt_sa_work_mode_get(DPP_DEV_T *dev, DPP_TM_WORK_MODE_E *p_m
 * @author  djf      @date  2014/04/09
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_ddr_attach_set(DPP_DEV_T *dev, ZXIC_UINT32 ddr_num);
-
 
 /***********************************************************/
 /** 读取ddr3挂接组数
@@ -2927,7 +2869,6 @@ DPP_STATUS dpp_qmu_init_info(ZXIC_UINT32 dev_id);
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_crc_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
 
-
 /***********************************************************/
 /** 配置qmu端口转换使能，SA模式下需要配置
 * @param   dev_id   设备编号
@@ -2939,8 +2880,8 @@ DPP_STATUS dpp_tm_cfgmt_crc_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
 * @see
 * @author  djf      @date  2014/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_port_transfer_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
-
+DPP_STATUS dpp_tm_cfgmt_port_transfer_en_set(ZXIC_UINT32 dev_id,
+					     ZXIC_UINT32 en);
 
 /***********************************************************/
 /** 读取qmu端口转换使能
@@ -2953,8 +2894,8 @@ DPP_STATUS dpp_tm_cfgmt_port_transfer_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en)
 * @see
 * @author  djf      @date  2014/02/25
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_port_transfer_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en);
-
+DPP_STATUS dpp_tm_cfgmt_port_transfer_en_get(ZXIC_UINT32 dev_id,
+					     ZXIC_UINT32 *p_en);
 
 /***********************************************************/
 /** 读取包存储的CRC功能是否使能
@@ -2969,7 +2910,6 @@ DPP_STATUS dpp_tm_cfgmt_port_transfer_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_crc_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en);
 
-
 /***********************************************************/
 /** 配置block长度模式
 * @param   dev_id   设备编号
@@ -2983,7 +2923,6 @@ DPP_STATUS dpp_tm_cfgmt_crc_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en);
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_blk_size_set(DPP_DEV_T *dev, ZXIC_UINT32 size);
 
-
 /***********************************************************/
 /** 配置计数模式
 * @param   dev_id   设备编号
@@ -2995,8 +2934,8 @@ DPP_STATUS dpp_tm_cfgmt_blk_size_set(DPP_DEV_T *dev, ZXIC_UINT32 size);
 * @see
 * @author  djf      @date  2014/04/09
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_cnt_mode_set(ZXIC_UINT32 dev_id, DPP_TM_CNT_MODE_T *p_mode);
-
+DPP_STATUS dpp_tm_cfgmt_cnt_mode_set(ZXIC_UINT32 dev_id,
+				     DPP_TM_CNT_MODE_T *p_mode);
 
 /***********************************************************/
 /** 读取计数模式
@@ -3009,8 +2948,8 @@ DPP_STATUS dpp_tm_cfgmt_cnt_mode_set(ZXIC_UINT32 dev_id, DPP_TM_CNT_MODE_T *p_mo
 * @see
 * @author  djf      @date  2014/04/09
 ************************************************************/
-DPP_STATUS dpp_tm_cfgmt_cnt_mode_get(ZXIC_UINT32 dev_id, DPP_TM_CNT_MODE_T *p_mode);
-
+DPP_STATUS dpp_tm_cfgmt_cnt_mode_get(ZXIC_UINT32 dev_id,
+				     DPP_TM_CNT_MODE_T *p_mode);
 
 /***********************************************************/
 /** 配置中断屏蔽
@@ -3025,7 +2964,6 @@ DPP_STATUS dpp_tm_cfgmt_cnt_mode_get(ZXIC_UINT32 dev_id, DPP_TM_CNT_MODE_T *p_mo
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_int_mask_set(ZXIC_UINT32 dev_id, DPP_TM_INT_T *p_para);
 
-
 /***********************************************************/
 /** 读取中断屏蔽
 * @param   dev_id   设备编号
@@ -3038,7 +2976,6 @@ DPP_STATUS dpp_tm_cfgmt_int_mask_set(ZXIC_UINT32 dev_id, DPP_TM_INT_T *p_para);
 * @author  djf      @date  2014/04/09
 ************************************************************/
 DPP_STATUS dpp_tm_cfgmt_int_mask_get(ZXIC_UINT32 dev_id, DPP_TM_INT_T *p_para);
-
 
 /***********************************************************/
 /** 读取中断状态
@@ -3120,8 +3057,8 @@ DPP_STATUS dpp_tm_cfgmt_softrst_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en);
 ************************************************************/
 #ifdef ETM_REAL
 DPP_STATUS dpp_tm_cgavd_move_en_get(ZXIC_UINT32 dev_id,
-                                    DPP_TM_CGAVD_LEVEL_E level,
-                                    ZXIC_UINT32 *p_en);
+				    DPP_TM_CGAVD_LEVEL_E level,
+				    ZXIC_UINT32 *p_en);
 
 /***********************************************************/
 /** 配置各级搬移门限
@@ -3130,7 +3067,7 @@ DPP_STATUS dpp_tm_cgavd_move_en_get(ZXIC_UINT32 dev_id,
 * @param   level   拥塞避免支持层次号，0:队列级，1:端口级，2:系统级
 * @param   id   队列号或端口号，系统级时，id参数无效
 * @param   value   端口级和系统级时，为搬移门限值，单位为NPPU存包的单位，256B；
-                   流级时为搬移profile_id,0~15
+*		流级时为搬移profile_id,0~15
 *
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
@@ -3138,9 +3075,8 @@ DPP_STATUS dpp_tm_cgavd_move_en_get(ZXIC_UINT32 dev_id,
 * @author  djf      @date  2016/10/18
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_move_th_set(ZXIC_UINT32 dev_id,
-                                    DPP_TM_CGAVD_LEVEL_E level,
-                                    ZXIC_UINT32 id,
-                                    ZXIC_UINT32 value);
+				    DPP_TM_CGAVD_LEVEL_E level, ZXIC_UINT32 id,
+				    ZXIC_UINT32 value);
 
 /***********************************************************/
 /** 读取各级搬移门限
@@ -3149,7 +3085,7 @@ DPP_STATUS dpp_tm_cgavd_move_th_set(ZXIC_UINT32 dev_id,
 * @param   level   拥塞避免支持层次号，0:队列级，1:端口级，2:系统级
 * @param   id   队列号或端口号，系统级时，id参数无效
 * @param   p_value   端口级和系统级时，为搬移门限值，单位为NPPU存包的单位，256B；
-                     流级时为搬移profile_id,0~15
+*		流级时为搬移profile_id,0~15
 *
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
@@ -3157,9 +3093,8 @@ DPP_STATUS dpp_tm_cgavd_move_th_set(ZXIC_UINT32 dev_id,
 * @author  djf      @date  2016/10/18
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_move_th_get(ZXIC_UINT32 dev_id,
-                                    DPP_TM_CGAVD_LEVEL_E level,
-                                    ZXIC_UINT32 id,
-                                    ZXIC_UINT32 *p_value);
+				    DPP_TM_CGAVD_LEVEL_E level, ZXIC_UINT32 id,
+				    ZXIC_UINT32 *p_value);
 
 /***********************************************************/
 /**  读取flow级的搬移策略
@@ -3173,8 +3108,8 @@ DPP_STATUS dpp_tm_cgavd_move_th_get(ZXIC_UINT32 dev_id,
 * @author  djf      @date  2016/10/18
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_flow_move_profile_get(ZXIC_UINT32 dev_id,
-                                              ZXIC_UINT32 move_profile,
-                                              ZXIC_UINT32 *p_th);
+					      ZXIC_UINT32 move_profile,
+					      ZXIC_UINT32 *p_th);
 #endif
 /***********************************************************/
 /**  读取端口共享的搬移门限
@@ -3187,7 +3122,7 @@ DPP_STATUS dpp_tm_cgavd_flow_move_profile_get(ZXIC_UINT32 dev_id,
 * @author  djf      @date  2016/10/18
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_port_share_th_get(ZXIC_UINT32 dev_id,
-                                           ZXIC_UINT32 *p_th);
+					  ZXIC_UINT32 *p_th);
 
 /***********************************************************/
 /**  读取各级拥塞避免功能使能
@@ -3201,9 +3136,8 @@ DPP_STATUS dpp_tm_cgavd_port_share_th_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  djf      @date  2014/02/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_en_get(DPP_DEV_T *dev,
-                               DPP_TM_CGAVD_LEVEL_E level,
-                               ZXIC_UINT32 *p_en);
+DPP_STATUS dpp_tm_cgavd_en_get(DPP_DEV_T *dev, DPP_TM_CGAVD_LEVEL_E level,
+			       ZXIC_UINT32 *p_en);
 
 /***********************************************************/
 /**  dp选取来源
@@ -3217,9 +3151,8 @@ DPP_STATUS dpp_tm_cgavd_en_get(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2017/03/14
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_dp_sel_set(DPP_DEV_T *dev,
-                                   DPP_TM_CGAVD_LEVEL_E level,
-                                   DPP_TM_CGAVD_DP_SEL_E dp_sel);
+DPP_STATUS dpp_tm_cgavd_dp_sel_set(DPP_DEV_T *dev, DPP_TM_CGAVD_LEVEL_E level,
+				   DPP_TM_CGAVD_DP_SEL_E dp_sel);
 
 /***********************************************************/
 /** 读取拥塞避免算法
@@ -3234,11 +3167,9 @@ DPP_STATUS dpp_tm_cgavd_dp_sel_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/02/17
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_method_get(DPP_DEV_T *dev,
-                                   DPP_TM_CGAVD_LEVEL_E level,
-                                   ZXIC_UINT32 id,
-                                   DPP_TM_CGAVD_METHOD_E *p_method);
-
+DPP_STATUS dpp_tm_cgavd_method_get(DPP_DEV_T *dev, DPP_TM_CGAVD_LEVEL_E level,
+				   ZXIC_UINT32 id,
+				   DPP_TM_CGAVD_METHOD_E *p_method);
 
 /***********************************************************/
 /** 流队列级队列深度的获取
@@ -3251,9 +3182,8 @@ DPP_STATUS dpp_tm_cgavd_method_get(DPP_DEV_T *dev,
 * @see
 * @author  yjd      @date  2015/06/19
 ************************************************************/
-DPP_STATUS dpp_tm_flow_que_len_get(DPP_DEV_T *dev,
-                                   ZXIC_UINT32 que_id,
-                                   ZXIC_UINT32 *p_len);
+DPP_STATUS dpp_tm_flow_que_len_get(DPP_DEV_T *dev, ZXIC_UINT32 que_id,
+				   ZXIC_UINT32 *p_len);
 
 /***********************************************************/
 /** 端口级队列深度的获取
@@ -3266,9 +3196,8 @@ DPP_STATUS dpp_tm_flow_que_len_get(DPP_DEV_T *dev,
 * @see
 * @author  yjd      @date  2015/06/19
 ************************************************************/
-DPP_STATUS dpp_tm_port_que_len_get(ZXIC_UINT32 dev_id,
-                                   ZXIC_UINT32 pp_id,
-                                   ZXIC_UINT32 *pp_len);
+DPP_STATUS dpp_tm_port_que_len_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 pp_id,
+				   ZXIC_UINT32 *pp_len);
 
 /***********************************************************/
 /** 系统级队列深度的获取
@@ -3281,9 +3210,8 @@ DPP_STATUS dpp_tm_port_que_len_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  yjd      @date  2015/06/19
 ************************************************************/
-DPP_STATUS dpp_tm_sys_que_len_get(ZXIC_UINT32 dev_id,
-                                  ZXIC_UINT32 *sys_len,
-                                  ZXIC_UINT32 *sys_protocol_len);
+DPP_STATUS dpp_tm_sys_que_len_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *sys_len,
+				  ZXIC_UINT32 *sys_protocol_len);
 
 /***********************************************************/
 /** 读取TD拥塞避免模式下的丢弃门限值
@@ -3298,10 +3226,8 @@ DPP_STATUS dpp_tm_sys_que_len_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  djf      @date  2014/02/17
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_td_th_get(DPP_DEV_T *dev,
-                                  DPP_TM_CGAVD_LEVEL_E level,
-                                  ZXIC_UINT32 id,
-                                  ZXIC_UINT32 *p_td_th);
+DPP_STATUS dpp_tm_cgavd_td_th_get(DPP_DEV_T *dev, DPP_TM_CGAVD_LEVEL_E level,
+				  ZXIC_UINT32 id, ZXIC_UINT32 *p_td_th);
 
 /***********************************************************/
 /** 读取指定端口或队列绑定的WRED GROUP ID
@@ -3317,9 +3243,8 @@ DPP_STATUS dpp_tm_cgavd_td_th_get(DPP_DEV_T *dev,
 * @author  djf      @date  2014/02/17
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_wred_id_get(ZXIC_UINT32 dev_id,
-                                    DPP_TM_CGAVD_LEVEL_E level,
-                                    ZXIC_UINT32 id,
-                                    ZXIC_UINT32 *p_wred_id);
+				    DPP_TM_CGAVD_LEVEL_E level, ZXIC_UINT32 id,
+				    ZXIC_UINT32 *p_wred_id);
 
 /***********************************************************/
 /** 读取WRED丢弃曲线对应的参数
@@ -3329,22 +3254,20 @@ DPP_STATUS dpp_tm_cgavd_wred_id_get(ZXIC_UINT32 dev_id,
 * @param   wred_id   队列级共支持16个WRED组0-15，端口级支持8组0-7
 * @param   dp   共支持8个dp，取值0-7
 * @param   p_para   配置的WRED组参数值，包含以下五个参数
-           max_th  平均队列深度上限阈值
-           min_th  平均队列深度下限阈值
-           max_p  最大丢弃概率
-           weight   平均队列深度计算权重
-           q_len_th 队列深度阈值
+*		max_th  平均队列深度上限阈值
+*		min_th  平均队列深度下限阈值
+*		max_p  最大丢弃概率
+*		weight   平均队列深度计算权重
+*		q_len_th 队列深度阈值
 *
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
 * @see
 * @author  taq     @date  2015/04/20
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_wred_dp_line_para_get(ZXIC_UINT32 dev_id,
-                                              DPP_TM_CGAVD_LEVEL_E level,
-                                              ZXIC_UINT32 wred_id,
-                                              ZXIC_UINT32 dp,
-                                              DPP_TM_WRED_DP_LINE_PARA_T *p_para);
+DPP_STATUS dpp_tm_cgavd_wred_dp_line_para_get(
+	ZXIC_UINT32 dev_id, DPP_TM_CGAVD_LEVEL_E level, ZXIC_UINT32 wred_id,
+	ZXIC_UINT32 dp, DPP_TM_WRED_DP_LINE_PARA_T *p_para);
 
 /***********************************************************/
 /** 配置系统级GRED丢弃曲线对应的参数
@@ -3352,21 +3275,21 @@ DPP_STATUS dpp_tm_cgavd_wred_dp_line_para_get(ZXIC_UINT32 dev_id,
 * @param   tm_type   0-ETM,1-FTM
 * @param   dp   共支持8个dp，取值0-7
 * @param   p_para  配置的GRED丢弃曲线参数值，包含以下六个参数
-           max_th  平均队列深度上限阈值
-           mid_th  平均队列深度中间阈值
-           min_th  平均队列深度下限阈值
-           max_p   最大丢弃概率
-           weight   平均队列深度计算权重
-           q_len_th 队列深度阈值
+			max_th  平均队列深度上限阈值
+			mid_th  平均队列深度中间阈值
+			min_th  平均队列深度下限阈值
+			max_p   最大丢弃概率
+			weight   平均队列深度计算权重
+			q_len_th 队列深度阈值
 *
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
 * @see
 * @author  taq      @date  2015/04/20
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_gred_dp_line_para_set(ZXIC_UINT32 dev_id,
-                                              ZXIC_UINT32 dp,
-                                              DPP_TM_GRED_DP_LINE_PARA_T *p_para);
+DPP_STATUS
+dpp_tm_cgavd_gred_dp_line_para_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 dp,
+				   DPP_TM_GRED_DP_LINE_PARA_T *p_para);
 
 /***********************************************************/
 /** 配置系统级阶梯TD 丢弃曲线对应的参数
@@ -3381,9 +3304,8 @@ DPP_STATUS dpp_tm_cgavd_gred_dp_line_para_set(ZXIC_UINT32 dev_id,
 * @author  cy      @date  2016/08/02
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_ladtd_dp_line_para_set(ZXIC_UINT32 dev_id,
-                                               ZXIC_UINT32 dp,
-                                               ZXIC_UINT32 td_th);
-
+					       ZXIC_UINT32 dp,
+					       ZXIC_UINT32 td_th);
 
 /***********************************************************/
 /** 读取系统级GRED丢弃曲线对应的参数
@@ -3391,21 +3313,21 @@ DPP_STATUS dpp_tm_cgavd_ladtd_dp_line_para_set(ZXIC_UINT32 dev_id,
 * @param   tm_type   0-ETM,1-FTM
 * @param   dp   共支持8个dp，取值0-7
 * @param   p_para  配置的GRED丢弃曲线参数值，包含以下六个参数
-           max_th  平均队列深度上限阈值
-           mid_th  平均队列深度中间阈值
-           min_th  平均队列深度下限阈值
-           max_p   最大丢弃概率
-           weight   平均队列深度计算权重
-           q_len_th 队列深度阈值
+*		max_th  平均队列深度上限阈值
+*		mid_th  平均队列深度中间阈值
+*		min_th  平均队列深度下限阈值
+*		max_p   最大丢弃概率
+*		weight   平均队列深度计算权重
+*		q_len_th 队列深度阈值
 *
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
 * @see
 * @author  taq      @date  2015/04/20
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_gred_dp_line_para_get(ZXIC_UINT32 dev_id,
-                                              ZXIC_UINT32 dp,
-                                              DPP_TM_GRED_DP_LINE_PARA_T *p_para);
+DPP_STATUS
+dpp_tm_cgavd_gred_dp_line_para_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 dp,
+				   DPP_TM_GRED_DP_LINE_PARA_T *p_para);
 
 /***********************************************************/
 /** 读取指定端口或队列是否支持动态门限机制
@@ -3421,9 +3343,8 @@ DPP_STATUS dpp_tm_cgavd_gred_dp_line_para_get(ZXIC_UINT32 dev_id,
 * @author  djf      @date  2014/02/17
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_dyn_th_en_get(DPP_DEV_T *dev,
-                                      DPP_TM_CGAVD_LEVEL_E level,
-                                      ZXIC_UINT32 id,
-                                      ZXIC_UINT32 *p_en);
+				      DPP_TM_CGAVD_LEVEL_E level,
+				      ZXIC_UINT32 id, ZXIC_UINT32 *p_en);
 
 /***********************************************************/
 /**  配置通用门限使能
@@ -3489,9 +3410,8 @@ DPP_STATUS dpp_tm_cgavd_uniform_th_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_th);
 * @see
 * @author  djf      @date  2014/02/17
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_q_pri_set(DPP_DEV_T *dev,
-                                  ZXIC_UINT32 q_id,
-                                  ZXIC_UINT32 pri);
+DPP_STATUS dpp_tm_cgavd_q_pri_set(DPP_DEV_T *dev, ZXIC_UINT32 q_id,
+				  ZXIC_UINT32 pri);
 
 /***********************************************************/
 /** 读取TM模式下流队列挂接的端口号；SA模式下流队列映射的目的芯片ID
@@ -3505,9 +3425,8 @@ DPP_STATUS dpp_tm_cgavd_q_pri_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/02/18
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_q_map_pp_get(DPP_DEV_T *dev,
-                                     ZXIC_UINT32 q_id,
-                                     ZXIC_UINT32 *p_pp_id);
+DPP_STATUS dpp_tm_cgavd_q_map_pp_get(DPP_DEV_T *dev, ZXIC_UINT32 q_id,
+				     ZXIC_UINT32 *p_pp_id);
 
 /***********************************************************/
 /** 读取配置TM模式tc到flow的映射
@@ -3519,9 +3438,8 @@ DPP_STATUS dpp_tm_cgavd_q_map_pp_get(DPP_DEV_T *dev,
 * @see
 * @author  sun      @date  2023/07/04
 ************************************************************/
-DPP_STATUS dpp_tm_tc_map_flow_get(DPP_DEV_T *dev,
-                                  ZXIC_UINT32 tc_id,
-                                  ZXIC_UINT32 *flow_id);
+DPP_STATUS dpp_tm_tc_map_flow_get(DPP_DEV_T *dev, ZXIC_UINT32 tc_id,
+				  ZXIC_UINT32 *flow_id);
 
 /***********************************************************/
 /**  获取强制片内或片外
@@ -3534,9 +3452,8 @@ DPP_STATUS dpp_tm_tc_map_flow_get(DPP_DEV_T *dev,
 * @see
 * @author  wush      @date  2017/10/14
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_imem_omem_get(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 *p_en,
-                                      ZXIC_UINT32 *p_mode);
+DPP_STATUS dpp_tm_cgavd_imem_omem_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_en,
+				      ZXIC_UINT32 *p_mode);
 
 /***********************************************************/
 /** 连续配置各级搬移门限
@@ -3545,7 +3462,7 @@ DPP_STATUS dpp_tm_cgavd_imem_omem_get(ZXIC_UINT32 dev_id,
 * @param   level   拥塞避免支持层次号，0:队列级，1:端口级，2:系统级
 * @param   start_id 为起始 队列号或端口号，系统级时，id参数无效
 * @param   value   端口级和系统级时，为搬移门限值，单位为NPPU存包的单位，256B；
-                   流级时为搬移profile_id,0~15
+*		流级时为搬移profile_id,0~15
 * @param  num   为队列或端口个数
 * @return   DPP_OK-成功，DPP_ERR-失败
 * @remark  无
@@ -3554,10 +3471,9 @@ DPP_STATUS dpp_tm_cgavd_imem_omem_get(ZXIC_UINT32 dev_id,
 ************************************************************/
 #ifdef ETM_REAL
 DPP_STATUS dpp_tm_cgavd_move_th_together_wr(ZXIC_UINT32 dev_id,
-                                            DPP_TM_CGAVD_LEVEL_E level,
-                                            ZXIC_UINT32 start_id,
-                                            ZXIC_UINT32 value,
-                                            ZXIC_UINT32 num);
+					    DPP_TM_CGAVD_LEVEL_E level,
+					    ZXIC_UINT32 start_id,
+					    ZXIC_UINT32 value, ZXIC_UINT32 num);
 #endif
 /***********************************************************/
 /** 系统级缓存使用上下限阈值配置
@@ -3571,9 +3487,8 @@ DPP_STATUS dpp_tm_cgavd_move_th_together_wr(ZXIC_UINT32 dev_id,
 * @see
 * @author  yjd      @date  2015/07/03
 ************************************************************/
-DPP_STATUS dpp_tm_sys_window_th_set(ZXIC_UINT32 dev_id,
-                                    ZXIC_UINT32 th_h,
-                                    ZXIC_UINT32 th_l);
+DPP_STATUS dpp_tm_sys_window_th_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 th_h,
+				    ZXIC_UINT32 th_l);
 
 /***********************************************************/
 /** 配置cgavd强制反压
@@ -3586,8 +3501,7 @@ DPP_STATUS dpp_tm_sys_window_th_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  whuashan      @date  2019/07/03
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_cfg_fc_set(ZXIC_UINT32 dev_id,
-                                   ZXIC_UINT32 cgavd_fc);
+DPP_STATUS dpp_tm_cgavd_cfg_fc_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 cgavd_fc);
 
 /***********************************************************/
 /** 获取cgavd强制反压状态
@@ -3600,8 +3514,7 @@ DPP_STATUS dpp_tm_cgavd_cfg_fc_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  whuashan      @date  2019/07/03
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_cfg_fc_get(ZXIC_UINT32 dev_id,
-                                   ZXIC_UINT32 *cgavd_fc);
+DPP_STATUS dpp_tm_cgavd_cfg_fc_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *cgavd_fc);
 
 /***********************************************************/
 /** 配置cgavd强制不反压
@@ -3615,7 +3528,7 @@ DPP_STATUS dpp_tm_cgavd_cfg_fc_get(ZXIC_UINT32 dev_id,
 * @author  whuashan      @date  2019/07/03
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_cfg_no_fc_set(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 cgavd_no_fc);
+				      ZXIC_UINT32 cgavd_no_fc);
 
 /***********************************************************/
 /** 获取cgavd强制不反压状态
@@ -3629,8 +3542,7 @@ DPP_STATUS dpp_tm_cgavd_cfg_no_fc_set(ZXIC_UINT32 dev_id,
 * @author  whuashan      @date  2019/07/03
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_cfg_no_fc_get(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 *cgavd_no_fc);
-
+				      ZXIC_UINT32 *cgavd_no_fc);
 
 /***********************************************************/
 /** 配置cgavd平均队列深度归零
@@ -3644,7 +3556,7 @@ DPP_STATUS dpp_tm_cgavd_cfg_no_fc_get(ZXIC_UINT32 dev_id,
 * @author  xuhb      @date  2020/08/05
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_avg_qlen_return_zero_en_set(ZXIC_UINT32 dev_id,
-                                                ZXIC_UINT32 en);
+						    ZXIC_UINT32 en);
 #endif /*TM_CGAVD */
 
 /** crdt ram初始化
@@ -3670,7 +3582,9 @@ DPP_STATUS dpp_tm_crdt_ram_init(ZXIC_UINT32 dev_id);
 * @see
 * @author  whuashan      @date  2019/02/26
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_sch_type_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id, ZXIC_UINT32 *item_num, ZXIC_UINT32 *sch_type_num);
+DPP_STATUS dpp_tm_crdt_sch_type_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id,
+				    ZXIC_UINT32 *item_num,
+				    ZXIC_UINT32 *sch_type_num);
 
 /***********************************************************/
 /** 配置flow级流队列的挂接关系(flow到上级调度器的挂接)
@@ -3689,9 +3603,8 @@ DPP_STATUS dpp_tm_crdt_sch_type_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id, ZXIC_UINT
 * @see
 * @author  whuashan      @date  2019/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_flow_link_wr(DPP_DEV_T *dev,
-                                    ZXIC_UINT32 flow_id,
-                                    DPP_TM_SCH_FLOW_PARA_T *p_flow_para);
+DPP_STATUS dpp_tm_crdt_flow_link_wr(DPP_DEV_T *dev, ZXIC_UINT32 flow_id,
+				    DPP_TM_SCH_FLOW_PARA_T *p_flow_para);
 
 /***********************************************************/
 /** 批量配置flow级流队列的挂接关系
@@ -3711,16 +3624,12 @@ DPP_STATUS dpp_tm_crdt_flow_link_wr(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_flow_link_more_set(DPP_DEV_T *dev,
-                                          ZXIC_UINT32 flow_id_s,
-                                          ZXIC_UINT32 flow_id_e,
-                                          ZXIC_UINT32 c_linkid,
-                                          ZXIC_UINT32 c_weight,
-                                          ZXIC_UINT32 c_sp,
-                                          ZXIC_UINT32 mode,
-                                          ZXIC_UINT32 e_linkid,
-                                          ZXIC_UINT32 e_weight,
-                                          ZXIC_UINT32 e_sp);
+DPP_STATUS
+dpp_tm_crdt_flow_link_more_set(DPP_DEV_T *dev, ZXIC_UINT32 flow_id_s,
+			       ZXIC_UINT32 flow_id_e, ZXIC_UINT32 c_linkid,
+			       ZXIC_UINT32 c_weight, ZXIC_UINT32 c_sp,
+			       ZXIC_UINT32 mode, ZXIC_UINT32 e_linkid,
+			       ZXIC_UINT32 e_weight, ZXIC_UINT32 e_sp);
 
 /***********************************************************/
 /** 配置调度器层次化QOS的挂接关系:非优先级传递
@@ -3736,10 +3645,8 @@ DPP_STATUS dpp_tm_crdt_flow_link_more_set(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_se_link_wr(DPP_DEV_T *dev,
-                                  ZXIC_UINT32 se_id,
-                                  DPP_TM_SCH_SE_PARA_T *p_sch_se_para);
-
+DPP_STATUS dpp_tm_crdt_se_link_wr(DPP_DEV_T *dev, ZXIC_UINT32 se_id,
+				  DPP_TM_SCH_SE_PARA_T *p_sch_se_para);
 
 /***********************************************************/
 /** 配置调度器层次化QOS的挂接关系:优先级传递
@@ -3756,9 +3663,9 @@ DPP_STATUS dpp_tm_crdt_se_link_wr(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_se_link_insw_wr(DPP_DEV_T *dev,
-                                       ZXIC_UINT32 se_id,
-                                       DPP_TM_SCH_SE_PARA_INSW_T *p_sch_se_para_insw);
+DPP_STATUS
+dpp_tm_crdt_se_link_insw_wr(DPP_DEV_T *dev, ZXIC_UINT32 se_id,
+			    DPP_TM_SCH_SE_PARA_INSW_T *p_sch_se_para_insw);
 
 /***********************************************************/
 /** 获取流队列入链状态
@@ -3771,7 +3678,8 @@ DPP_STATUS dpp_tm_crdt_se_link_insw_wr(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_flow_link_state_get(DPP_DEV_T *dev, ZXIC_UINT32 flow_id, ZXIC_UINT32 *link_state);
+DPP_STATUS dpp_tm_crdt_flow_link_state_get(DPP_DEV_T *dev, ZXIC_UINT32 flow_id,
+					   ZXIC_UINT32 *link_state);
 
 /***********************************************************/
 /** 获取调度器入链状态
@@ -3784,7 +3692,8 @@ DPP_STATUS dpp_tm_crdt_flow_link_state_get(DPP_DEV_T *dev, ZXIC_UINT32 flow_id, 
 * @see
 * @author  whuashan      @date  2019/02/27
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_se_link_state_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id, ZXIC_UINT32 *link_state);
+DPP_STATUS dpp_tm_crdt_se_link_state_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id,
+					 ZXIC_UINT32 *link_state);
 
 /***********************************************************/
 /** 判断crdt流删除命令是否空闲
@@ -3810,9 +3719,6 @@ DPP_STATUS dpp_tm_crdt_del_cmd_idle(DPP_DEV_T *dev);
 ************************************************************/
 DPP_STATUS dpp_tm_crdt_del_link_set(DPP_DEV_T *dev, ZXIC_UINT32 id);
 
-
-
-
 /***********************************************************/
 /** 获取pp->dev挂接关系
 * @param   dev_id   设备编号
@@ -3826,10 +3732,9 @@ DPP_STATUS dpp_tm_crdt_del_link_set(DPP_DEV_T *dev, ZXIC_UINT32 id);
 * @see
 * @author  cuiy      @date  2016/04/20
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_pp_para_get(DPP_DEV_T *dev,
-                                   ZXIC_UINT32 pp_id,
-                                   ZXIC_UINT32 *p_weight,
-                                   ZXIC_UINT32 *p_sp_mapping);
+DPP_STATUS dpp_tm_crdt_pp_para_get(DPP_DEV_T *dev, ZXIC_UINT32 pp_id,
+				   ZXIC_UINT32 *p_weight,
+				   ZXIC_UINT32 *p_sp_mapping);
 
 /***********************************************************/
 /**
@@ -3844,8 +3749,10 @@ DPP_STATUS dpp_tm_crdt_pp_para_get(DPP_DEV_T *dev,
 * @see
 * @author  XXX      @date  2019/05/08
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_more_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id_s, ZXIC_UINT32 que_id_e, ZXIC_UINT32 en);
-
+DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_more_set(ZXIC_UINT32 dev_id,
+						  ZXIC_UINT32 que_id_s,
+						  ZXIC_UINT32 que_id_e,
+						  ZXIC_UINT32 en);
 
 /***********************************************************/
 /**
@@ -3859,7 +3766,9 @@ DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_more_set(ZXIC_UINT32 dev_id, ZXIC_UINT3
 * @see
 * @author  XXX      @date  2019/05/08
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id, ZXIC_UINT32 *p_en);
+DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_get(ZXIC_UINT32 dev_id,
+					     ZXIC_UINT32 que_id,
+					     ZXIC_UINT32 *p_en);
 
 /***********************************************************/
 /**
@@ -3872,8 +3781,8 @@ DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 que
 * @see
 * @author  XXX      @date  2019/05/08
 ************************************************************/
-DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_get_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 que_id);
-
+DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_get_diag(ZXIC_UINT32 dev_id,
+						  ZXIC_UINT32 que_id);
 
 /***********************************************************/
 /** 打印指定的全局数组值以及清空全局数组
@@ -3887,8 +3796,9 @@ DPP_STATUS dpp_tm_crdt_eir_crs_filter_en_get_diag(ZXIC_UINT32 dev_id, ZXIC_UINT3
 * @see
 * @author  xuhb      @date  2019/06/10
 ************************************************************/
-DPP_STATUS dpp_tm_shape_para_array_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 para_x, ZXIC_UINT32 para_y, ZXIC_UINT32 clear_flag);
-
+DPP_STATUS dpp_tm_shape_para_array_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 para_x,
+				       ZXIC_UINT32 para_y,
+				       ZXIC_UINT32 clear_flag);
 
 /***********************************************************/
 /** 配置shap模块中 crd_grain授权价值
@@ -3901,8 +3811,8 @@ DPP_STATUS dpp_tm_shape_para_array_prt(ZXIC_UINT32 dev_id, ZXIC_UINT32 para_x, Z
 * @see
 * @author  xuhb      @date  2020/08/13
 ************************************************************/
-DPP_STATUS dpp_tm_shap_crd_grain_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 credit_value);
-
+DPP_STATUS dpp_tm_shap_crd_grain_set(ZXIC_UINT32 dev_id,
+				     ZXIC_UINT32 credit_value);
 
 /***********************************************************/
 /** shap ram初始化
@@ -3928,7 +3838,8 @@ DPP_STATUS dpp_tm_shap_ram_init(ZXIC_UINT32 dev_id);
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_flow_db_en_get(DPP_DEV_T *dev, ZXIC_UINT32 *db_en, ZXIC_UINT32 *mode);
+DPP_STATUS dpp_tm_shape_flow_db_en_get(DPP_DEV_T *dev, ZXIC_UINT32 *db_en,
+				       ZXIC_UINT32 *mode);
 
 /***********************************************************/
 /** 配置桶深最小单位配置:共8档：0-7
@@ -3948,7 +3859,8 @@ DPP_STATUS dpp_tm_shape_flow_db_en_get(DPP_DEV_T *dev, ZXIC_UINT32 *db_en, ZXIC_
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_token_grain_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 token_grain);
+DPP_STATUS dpp_tm_shape_token_grain_set(ZXIC_UINT32 dev_id,
+					ZXIC_UINT32 token_grain);
 
 /***********************************************************/
 /** 获取桶深最小单位配置:共8档：0-7
@@ -3968,7 +3880,8 @@ DPP_STATUS dpp_tm_shape_token_grain_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 token_gr
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_token_grain_get(DPP_DEV_T *dev, ZXIC_UINT32 *token_grain);
+DPP_STATUS dpp_tm_shape_token_grain_get(DPP_DEV_T *dev,
+					ZXIC_UINT32 *token_grain);
 
 /***********************************************************/
 /** 配置流或调度器映射到整形参数表的某个ID
@@ -3982,7 +3895,8 @@ DPP_STATUS dpp_tm_shape_token_grain_get(DPP_DEV_T *dev, ZXIC_UINT32 *token_grain
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_map_table_set(DPP_DEV_T *dev, ZXIC_UINT32 id, ZXIC_UINT32 profile_id);
+DPP_STATUS dpp_tm_shape_map_table_set(DPP_DEV_T *dev, ZXIC_UINT32 id,
+				      ZXIC_UINT32 profile_id);
 
 /***********************************************************/
 /** 获取流或调度器映射到整形参数表的配置ID
@@ -3996,7 +3910,8 @@ DPP_STATUS dpp_tm_shape_map_table_set(DPP_DEV_T *dev, ZXIC_UINT32 id, ZXIC_UINT3
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_map_table_get(DPP_DEV_T *dev, ZXIC_UINT32 id, ZXIC_UINT32 *profile_id);
+DPP_STATUS dpp_tm_shape_map_table_get(DPP_DEV_T *dev, ZXIC_UINT32 id,
+				      ZXIC_UINT32 *profile_id);
 
 /***********************************************************/
 /** 获取流级整形参数
@@ -4013,12 +3928,9 @@ DPP_STATUS dpp_tm_shape_map_table_get(DPP_DEV_T *dev, ZXIC_UINT32 id, ZXIC_UINT3
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_flow_para_get(DPP_DEV_T *dev,
-                                      ZXIC_UINT32 flow_id,
-                                      ZXIC_UINT32 mode,
-                                      ZXIC_UINT32 *p_para_id,
-                                      DPP_TM_SHAPE_PARA_TABLE *p_flow_para_tbl);
-
+DPP_STATUS dpp_tm_shape_flow_para_get(DPP_DEV_T *dev, ZXIC_UINT32 flow_id,
+				      ZXIC_UINT32 mode, ZXIC_UINT32 *p_para_id,
+				      DPP_TM_SHAPE_PARA_TABLE *p_flow_para_tbl);
 
 /***********************************************************/
 /** etm配置流级整形参数
@@ -4035,13 +3947,10 @@ DPP_STATUS dpp_tm_shape_flow_para_get(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_etm_shape_flow_para_set(DPP_DEV_T *dev,
-                                       ZXIC_UINT32 flow_id,
-                                       ZXIC_UINT32 cir,
-                                       ZXIC_UINT32 cbs,
-                                       ZXIC_UINT32 db_en,
-                                       ZXIC_UINT32 eir,
-                                       ZXIC_UINT32 ebs);
+DPP_STATUS dpp_etm_shape_flow_para_set(DPP_DEV_T *dev, ZXIC_UINT32 flow_id,
+				       ZXIC_UINT32 cir, ZXIC_UINT32 cbs,
+				       ZXIC_UINT32 db_en, ZXIC_UINT32 eir,
+				       ZXIC_UINT32 ebs);
 
 /***********************************************************/
 /** 获取调度单元整形参数
@@ -4057,13 +3966,9 @@ DPP_STATUS dpp_etm_shape_flow_para_set(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_se_para_get(DPP_DEV_T *dev,
-                                    ZXIC_UINT32 se_id,
-                                    ZXIC_UINT32 mode,
-                                    ZXIC_UINT32 *p_para_id,
-                                    DPP_TM_SHAPE_PARA_TABLE *p_se_para_tbl);
-
-
+DPP_STATUS dpp_tm_shape_se_para_get(DPP_DEV_T *dev, ZXIC_UINT32 se_id,
+				    ZXIC_UINT32 mode, ZXIC_UINT32 *p_para_id,
+				    DPP_TM_SHAPE_PARA_TABLE *p_se_para_tbl);
 
 /***********************************************************/
 /** ftm配置调度器整形参数
@@ -4080,13 +3985,10 @@ DPP_STATUS dpp_tm_shape_se_para_get(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_ftm_shape_se_para_set(ZXIC_UINT32 dev_id,
-                                     ZXIC_UINT32 se_id,
-                                     ZXIC_UINT32 pir,
-                                     ZXIC_UINT32 pbs,
-                                     ZXIC_UINT32 db_en,
-                                     ZXIC_UINT32 cir,
-                                     ZXIC_UINT32 cbs);
+DPP_STATUS dpp_ftm_shape_se_para_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 se_id,
+				     ZXIC_UINT32 pir, ZXIC_UINT32 pbs,
+				     ZXIC_UINT32 db_en, ZXIC_UINT32 cir,
+				     ZXIC_UINT32 cbs);
 
 /***********************************************************/
 /** etm配置调度器整形参数
@@ -4103,14 +4005,10 @@ DPP_STATUS dpp_ftm_shape_se_para_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_etm_shape_se_para_set(DPP_DEV_T *dev,
-                                     ZXIC_UINT32 se_id,
-                                     ZXIC_UINT32 pir,
-                                     ZXIC_UINT32 pbs,
-                                     ZXIC_UINT32 db_en,
-                                     ZXIC_UINT32 cir,
-                                     ZXIC_UINT32 cbs);
-
+DPP_STATUS dpp_etm_shape_se_para_set(DPP_DEV_T *dev, ZXIC_UINT32 se_id,
+				     ZXIC_UINT32 pir, ZXIC_UINT32 pbs,
+				     ZXIC_UINT32 db_en, ZXIC_UINT32 cir,
+				     ZXIC_UINT32 cbs);
 
 /***********************************************************/
 /** 写入流/调度器整形参数配置表
@@ -4124,10 +4022,8 @@ DPP_STATUS dpp_etm_shape_se_para_set(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_para_set(DPP_DEV_T *dev,
-                                 ZXIC_UINT32 total_para_id,
-                                 ZXIC_UINT32 cir,
-                                 ZXIC_UINT32 cbs);
+DPP_STATUS dpp_tm_shape_para_set(DPP_DEV_T *dev, ZXIC_UINT32 total_para_id,
+				 ZXIC_UINT32 cir, ZXIC_UINT32 cbs);
 
 /***********************************************************/
 /** 读取流/调度器整形参数配置表
@@ -4141,9 +4037,8 @@ DPP_STATUS dpp_tm_shape_para_set(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/03/11
 ************************************************************/
-DPP_STATUS dpp_tm_shape_para_get(DPP_DEV_T *dev,
-                                 ZXIC_UINT32 total_para_id,
-                                 DPP_TM_SHAPE_PARA_TABLE *p_shap_para_tbl);
+DPP_STATUS dpp_tm_shape_para_get(DPP_DEV_T *dev, ZXIC_UINT32 total_para_id,
+				 DPP_TM_SHAPE_PARA_TABLE *p_shap_para_tbl);
 
 /***********************************************************/
 /** 配置第0~15个被统计得到令牌个数的端口号
@@ -4155,8 +4050,7 @@ DPP_STATUS dpp_tm_shape_para_get(DPP_DEV_T *dev,
 * @see
 * @author  whuashan      @date  2019/3/15           STM模式下使用
 ************************************************************/
-DPP_STATUS dpp_tm_shape_token_pp_cfg(ZXIC_UINT32 dev_id,
-                                     ZXIC_UINT32 port_id);
+DPP_STATUS dpp_tm_shape_token_pp_cfg(ZXIC_UINT32 dev_id, ZXIC_UINT32 port_id);
 
 /***********************************************************/
 /** 打印各级及指定被统计的第0~15个授权流得到的授权个数 stm模式下使用
@@ -4182,9 +4076,8 @@ DPP_STATUS dpp_tm_crdt_ackcnt_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 delay_ms);
 * @see
 * @author  cuiy      @date  2016/04/15
 ************************************************************/
-DPP_STATUS dpp_tm_shape_pp_para_get(DPP_DEV_T *dev,
-                                    ZXIC_UINT32 port_id,
-                                    DPP_TM_SHAPE_PP_PARA_T *p_para);
+DPP_STATUS dpp_tm_shape_pp_para_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+				    DPP_TM_SHAPE_PP_PARA_T *p_para);
 
 /***********************************************************/
 /** 配置SA模式下各个版本的授权价值
@@ -4199,8 +4092,8 @@ DPP_STATUS dpp_tm_shape_pp_para_get(DPP_DEV_T *dev,
 * @author  szq      @date  2015/03/25
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_sa_credit_value_set(ZXIC_UINT32 dev_id,
-                                          ZXIC_UINT32 sa_ver_id,
-                                          ZXIC_UINT32 sa_credit_value);
+					  ZXIC_UINT32 sa_ver_id,
+					  ZXIC_UINT32 sa_credit_value);
 
 /***********************************************************/
 /** 获取SA模式下各个版本的授权价值
@@ -4215,8 +4108,8 @@ DPP_STATUS dpp_tm_qmu_sa_credit_value_set(ZXIC_UINT32 dev_id,
 * @author  szq      @date  2015/03/25
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_sa_credit_value_get(ZXIC_UINT32 dev_id,
-                                          ZXIC_UINT32 sa_ver_id,
-                                          ZXIC_UINT32 *p_sa_credit_value);
+					  ZXIC_UINT32 sa_ver_id,
+					  ZXIC_UINT32 *p_sa_credit_value);
 
 /***********************************************************/
 /** 配置CRS发送的速率
@@ -4229,7 +4122,8 @@ DPP_STATUS dpp_tm_qmu_sa_credit_value_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  szq      @date  2015/03/25
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_sent_rate_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 sent_cyc);
+DPP_STATUS dpp_tm_qmu_crs_sent_rate_set(ZXIC_UINT32 dev_id,
+					ZXIC_UINT32 sent_cyc);
 
 /***********************************************************/
 /** 获取CRS发送的速率
@@ -4242,7 +4136,8 @@ DPP_STATUS dpp_tm_qmu_crs_sent_rate_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 sent_cyc
 * @see
 * @author  szq      @date  2015/03/25
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crs_sent_rate_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_sent_cyc);
+DPP_STATUS dpp_tm_qmu_crs_sent_rate_get(ZXIC_UINT32 dev_id,
+					ZXIC_UINT32 *p_sent_cyc);
 
 /***********************************************************/
 /** 配置CRS过滤使能
@@ -4257,7 +4152,6 @@ DPP_STATUS dpp_tm_qmu_crs_sent_rate_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_sent_
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_crs_filter_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
 
-
 /***********************************************************/
 /** 配置多播授权令牌添加个数
 * @param   dev_id   设备编号
@@ -4269,7 +4163,8 @@ DPP_STATUS dpp_tm_qmu_crs_filter_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 en);
 * @see
 * @author  taq      @date  2015/03/09
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_mul_token_gen_num_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 token_add_num);
+DPP_STATUS dpp_tm_qmu_mul_token_gen_num_set(ZXIC_UINT32 dev_id,
+					    ZXIC_UINT32 token_add_num);
 
 /***********************************************************/
 /** 配置多播授权整形桶参数和使能参数
@@ -4288,12 +4183,12 @@ DPP_STATUS dpp_tm_qmu_mul_token_gen_num_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 toke
 * @author  taq      @date  2015/03/09
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_mul_ack_lb_set(ZXIC_UINT32 dev_id,
-                                     ZXIC_UINT32 q3_lb_control_en,
-                                     ZXIC_UINT32 q012_lb_control_en,
-                                     ZXIC_UINT32 q3_lb_max_cnt,
-                                     ZXIC_UINT32 q012_lb_max_cnt,
-                                     ZXIC_UINT32 q3_lb_add_rate,
-                                     ZXIC_UINT32 q012_lb_add_rate);
+				     ZXIC_UINT32 q3_lb_control_en,
+				     ZXIC_UINT32 q012_lb_control_en,
+				     ZXIC_UINT32 q3_lb_max_cnt,
+				     ZXIC_UINT32 q012_lb_max_cnt,
+				     ZXIC_UINT32 q3_lb_add_rate,
+				     ZXIC_UINT32 q012_lb_add_rate);
 
 /***********************************************************/
 /** 配置0,1号队列挂接1或2号MCN漏桶信息
@@ -4306,7 +4201,8 @@ DPP_STATUS dpp_tm_qmu_mul_ack_lb_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/03/09
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_mcn_lb_sel_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 mcn_lb_sel);
+DPP_STATUS dpp_tm_qmu_mcn_lb_sel_set(ZXIC_UINT32 dev_id,
+				     ZXIC_UINT32 mcn_lb_sel);
 
 /***********************************************************/
 /** 配置多播队列0~2的授权输出SP、DWRR
@@ -4323,10 +4219,9 @@ DPP_STATUS dpp_tm_qmu_mcn_lb_sel_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 mcn_lb_sel)
 * @author  taq      @date  2015/03/09
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_mul_sp_dwrr_set(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 sp_or_dwrr,
-                                      ZXIC_UINT32 dwrr_w0,
-                                      ZXIC_UINT32 dwrr_w1,
-                                      ZXIC_UINT32 dwrr_w2);
+				      ZXIC_UINT32 sp_or_dwrr,
+				      ZXIC_UINT32 dwrr_w0, ZXIC_UINT32 dwrr_w1,
+				      ZXIC_UINT32 dwrr_w2);
 
 /***********************************************************/
 /** 配置分目的SA整形打开或关闭
@@ -4339,7 +4234,8 @@ DPP_STATUS dpp_tm_qmu_mul_sp_dwrr_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/03/09
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_dest_sa_shap_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 shap_en);
+DPP_STATUS dpp_tm_qmu_dest_sa_shap_en_set(ZXIC_UINT32 dev_id,
+					  ZXIC_UINT32 shap_en);
 
 /***********************************************************/
 /** 获得轮转扫描使能和扫描速率
@@ -4353,9 +4249,8 @@ DPP_STATUS dpp_tm_qmu_dest_sa_shap_en_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 shap_e
 * @see
 * @author  taq      @date  2015/03/10
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_scan_rate_get(ZXIC_UINT32 dev_id,
-                                    ZXIC_UINT32 *p_scan_en,
-                                    ZXIC_UINT32 *p_scan_rate);
+DPP_STATUS dpp_tm_qmu_scan_rate_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_scan_en,
+				    ZXIC_UINT32 *p_scan_rate);
 
 /***********************************************************/
 /** 配置轮转扫描队列范围
@@ -4370,8 +4265,8 @@ DPP_STATUS dpp_tm_qmu_scan_rate_get(ZXIC_UINT32 dev_id,
 * @author  whuashan      @date  2019/09/10
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_scan_que_range_set(ZXIC_UINT32 dev_id,
-                                         ZXIC_UINT32 first_que,
-                                         ZXIC_UINT32 last_que);
+					 ZXIC_UINT32 first_que,
+					 ZXIC_UINT32 last_que);
 
 /***********************************************************/
 /** 获取轮转扫描队列范围
@@ -4386,8 +4281,8 @@ DPP_STATUS dpp_tm_qmu_scan_que_range_set(ZXIC_UINT32 dev_id,
 * @author  whuashan      @date  2019/09/10
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_scan_que_range_get(ZXIC_UINT32 dev_id,
-                                         ZXIC_UINT32 *first_que,
-                                         ZXIC_UINT32 *last_que);
+					 ZXIC_UINT32 *first_que,
+					 ZXIC_UINT32 *last_que);
 
 /***********************************************************/
 /** 获取QMU清空状态
@@ -4400,8 +4295,8 @@ DPP_STATUS dpp_tm_qmu_scan_que_range_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  szq      @date  2015/05/21
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qlist_qcfg_clr_done_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_clr_done_flag);
-
+DPP_STATUS dpp_tm_qmu_qlist_qcfg_clr_done_get(DPP_DEV_T *dev,
+					      ZXIC_UINT32 *p_clr_done_flag);
 
 /***********************************************************/
 /** 配置qsch调度分端口整形速率和使能
@@ -4418,12 +4313,11 @@ DPP_STATUS dpp_tm_qmu_qlist_qcfg_clr_done_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_clr
 * @see
 * @author  xuhb   2020-5-15
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_qsch_port_shape_set(DPP_DEV_T *dev,
-                                     ZXIC_UINT32 port_id,
-                                     ZXIC_UINT32 token_add_num,
-                                     ZXIC_UINT32 token_gap,
-                                     ZXIC_UINT32 token_depth,
-                                     ZXIC_UINT32 shape_en);
+DPP_STATUS dpp_tm_qmu_qsch_port_shape_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+					  ZXIC_UINT32 token_add_num,
+					  ZXIC_UINT32 token_gap,
+					  ZXIC_UINT32 token_depth,
+					  ZXIC_UINT32 shape_en);
 
 /***********************************************************/
 /** 配置CMD_SW分端口整形速率和使能
@@ -4440,12 +4334,11 @@ DPP_STATUS dpp_tm_qmu_qsch_port_shape_set(DPP_DEV_T *dev,
 * @see
 * @author  whuashan   2020-3-17
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_port_shape_set(DPP_DEV_T *dev,
-                                     ZXIC_UINT32 port_id,
-                                     ZXIC_UINT32 token_add_num,
-                                     ZXIC_UINT32 token_gap,
-                                     ZXIC_UINT32 token_depth,
-                                     ZXIC_UINT32 shape_en);
+DPP_STATUS dpp_tm_qmu_port_shape_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+				     ZXIC_UINT32 token_add_num,
+				     ZXIC_UINT32 token_gap,
+				     ZXIC_UINT32 token_depth,
+				     ZXIC_UINT32 shape_en);
 
 /***********************************************************/
 /** 获得CMD_SW分端口整形速率和使能
@@ -4460,12 +4353,11 @@ DPP_STATUS dpp_tm_qmu_port_shape_set(DPP_DEV_T *dev,
 * @see
 * @author  whuashan   2020-3-17
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_port_shape_get(DPP_DEV_T *dev,
-                                     ZXIC_UINT32 port_id,
-                                     ZXIC_UINT32 *p_token_add_num,
-                                     ZXIC_UINT32 *p_token_gap,
-                                     ZXIC_UINT32 *p_token_depth,
-                                     ZXIC_UINT32 *p_shape_en);
+DPP_STATUS dpp_tm_qmu_port_shape_get(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+				     ZXIC_UINT32 *p_token_add_num,
+				     ZXIC_UINT32 *p_token_gap,
+				     ZXIC_UINT32 *p_token_depth,
+				     ZXIC_UINT32 *p_shape_en);
 
 /***********************************************************/
 /** 获取CMD_SW分端口整形速率和使能
@@ -4478,11 +4370,9 @@ DPP_STATUS dpp_tm_qmu_port_shape_get(DPP_DEV_T *dev,
 * @see
 * @author   zmy   @20151217
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_egress_shape_get(ZXIC_UINT32 dev_id,
-                                       ZXIC_UINT32 port_id,
-                                       ZXIC_UINT32 *shape_value,
-                                       ZXIC_UINT32 *shape_en);
-
+DPP_STATUS dpp_tm_qmu_egress_shape_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 port_id,
+				       ZXIC_UINT32 *shape_value,
+				       ZXIC_UINT32 *shape_en);
 
 /***********************************************************/
 /** 配置需要检测的特定队列号
@@ -4536,7 +4426,6 @@ DPP_STATUS dpp_tm_qmu_spec_group_set(DPP_DEV_T *dev, ZXIC_UINT32 group_num);
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_spec_group_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_group_num);
 
-
 /***********************************************************/
 /** 配置队列授权盈余
 * @param   dev_id   设备编号
@@ -4549,9 +4438,8 @@ DPP_STATUS dpp_tm_qmu_spec_group_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_group_num);
 * @see
 * @author  taq      @date  2015/06/18
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crbal_value_set(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 qnum,
-                                      ZXIC_UINT32 value);
+DPP_STATUS dpp_tm_qmu_crbal_value_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum,
+				      ZXIC_UINT32 value);
 
 /***********************************************************/
 /** 获得队列授权盈余
@@ -4565,9 +4453,8 @@ DPP_STATUS dpp_tm_qmu_crbal_value_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  taq      @date  2015/06/23
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_crbal_value_get(ZXIC_UINT32 dev_id,
-                                      ZXIC_UINT32 qnum,
-                                      ZXIC_UINT32 *p_value);
+DPP_STATUS dpp_tm_qmu_crbal_value_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 qnum,
+				      ZXIC_UINT32 *p_value);
 
 /***********************************************************/
 /** 配置分目的SA整形桶深上、下限参数
@@ -4582,8 +4469,8 @@ DPP_STATUS dpp_tm_qmu_crbal_value_get(ZXIC_UINT32 dev_id,
 * @author  taq      @date  2015/06/18
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_dest_sa_shape_para_set(ZXIC_UINT32 dev_id,
-                                             ZXIC_SINT32 max_value,
-                                             ZXIC_SINT32 min_value);
+					     ZXIC_SINT32 max_value,
+					     ZXIC_SINT32 min_value);
 
 /***********************************************************/
 /** 获得分目的SA整形桶深上、下限参数
@@ -4598,8 +4485,8 @@ DPP_STATUS dpp_tm_qmu_dest_sa_shape_para_set(ZXIC_UINT32 dev_id,
 * @author  taq      @date  2015/06/23
 ************************************************************/
 DPP_STATUS dpp_tm_qmu_dest_sa_shape_para_get(ZXIC_UINT32 dev_id,
-                                             ZXIC_UINT32 *p_max_value,
-                                             ZXIC_UINT32 *p_min_value);
+					     ZXIC_UINT32 *p_max_value,
+					     ZXIC_UINT32 *p_min_value);
 
 /***********************************************************/
 /** 获取特定队列发送的crs normal的个数
@@ -4612,7 +4499,8 @@ DPP_STATUS dpp_tm_qmu_dest_sa_shape_para_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  yjd     @date  2015/07/09
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_spec_q_crs_normal_cnt(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_que_crs_normal_cnt);
+DPP_STATUS dpp_tm_qmu_spec_q_crs_normal_cnt(ZXIC_UINT32 dev_id,
+					    ZXIC_UINT32 *p_que_crs_normal_cnt);
 
 /***********************************************************/
 /** 获取特定队列发送的crs off的个数
@@ -4625,7 +4513,8 @@ DPP_STATUS dpp_tm_qmu_spec_q_crs_normal_cnt(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_q
 * @see
 * @author  yjd     @date  2015/07/09
 ************************************************************/
-DPP_STATUS dpp_tm_qmu_spec_q_crs_off_cnt(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_que_crs_off_cnt);
+DPP_STATUS dpp_tm_qmu_spec_q_crs_off_cnt(ZXIC_UINT32 dev_id,
+					 ZXIC_UINT32 *p_que_crs_off_cnt);
 
 /***********************************************************/
 /** QMU初始化配置场景
@@ -4657,15 +4546,16 @@ DPP_STATUS dpp_tm_tmmu_imem_en_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_imem_en);
 * @param   dev_id   设备编号
 * @param   tm_type   0-ETM,1-FTM
 * @param   p_ddr_force_rdy  1、如果bit【0】配置为1，则QMU看到的DDR0 RDY一直为1。
-                            2、bit【0】代表DDR0，bit【7】代表DDR7。
-                            3、纯片内模式需要配置为8'hff，排除DDR干扰。
+*			2、bit【0】代表DDR0，bit【7】代表DDR7。
+*			3、纯片内模式需要配置为8'hff，排除DDR干扰。
 *
 * @return  DPP_OK-成功，DPP_ERR-失败
 * @remark  无
 * @see
 * @author  wush      @date  2017/10/14
 ************************************************************/
-DPP_STATUS dpp_tm_tmmu_ddr_force_rdy_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_ddr_force_rdy);
+DPP_STATUS dpp_tm_tmmu_ddr_force_rdy_get(ZXIC_UINT32 dev_id,
+					 ZXIC_UINT32 *p_ddr_force_rdy);
 
 DPP_STATUS dpp_tm_mr_init(ZXIC_UINT32 dev_id);
 /***********************************************************/
@@ -4683,7 +4573,8 @@ DPP_STATUS dpp_tm_mr_init(ZXIC_UINT32 dev_id);
 * @see
 * @author  szq      @date  2015/03/26
 ************************************************************/
-DPP_STATUS dpp_tm_asic_init(ZXIC_UINT32 dev_id, DPP_TM_ASIC_INIT_INFO_T *p_tm_asic_init_info);
+DPP_STATUS dpp_tm_asic_init(ZXIC_UINT32 dev_id,
+			    DPP_TM_ASIC_INIT_INFO_T *p_tm_asic_init_info);
 
 /***********************************************************/
 /** 配置TM模式下初始化代码
@@ -4700,7 +4591,9 @@ DPP_STATUS dpp_tm_asic_init(ZXIC_UINT32 dev_id, DPP_TM_ASIC_INIT_INFO_T *p_tm_as
 * @see
 * @author  szq      @date  2015/03/26
 ************************************************************/
-DPP_STATUS dpp_tm_asic_init_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 blk_size, ZXIC_UINT32 case_num, ZXIC_UINT32 imem_omem, ZXIC_UINT32 mode);
+DPP_STATUS dpp_tm_asic_init_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 blk_size,
+				 ZXIC_UINT32 case_num, ZXIC_UINT32 imem_omem,
+				 ZXIC_UINT32 mode);
 
 /****************************************************************************
 * 函数名称: dpp_tm_avg_que_len_get
@@ -4715,9 +4608,8 @@ DPP_STATUS dpp_tm_asic_init_diag(ZXIC_UINT32 dev_id, ZXIC_UINT32 blk_size, ZXIC_
 * author  cy      @date  2015/06/29
 *****************************************************************************/
 DPP_STATUS dpp_tm_avg_que_len_get(ZXIC_UINT32 dev_id,
-                                  DPP_TM_CGAVD_LEVEL_E cgavd_level,
-                                  ZXIC_UINT32 que_id,
-                                  ZXIC_UINT32 *p_avg_len);
+				  DPP_TM_CGAVD_LEVEL_E cgavd_level,
+				  ZXIC_UINT32 que_id, ZXIC_UINT32 *p_avg_len);
 
 /***********************************************************/
 /** 获取配置CPU设置的报文长度是否参与计算丢弃概率的使能
@@ -4729,7 +4621,8 @@ DPP_STATUS dpp_tm_avg_que_len_get(ZXIC_UINT32 dev_id,
 * @see
 * @author  cy     @date  2015/11/9
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_wred_pke_len_calc_sign_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flag);
+DPP_STATUS dpp_tm_cgavd_wred_pke_len_calc_sign_get(ZXIC_UINT32 dev_id,
+						   ZXIC_UINT32 *p_flag);
 
 /***********************************************************/
 /**  配置配置cgavd模式
@@ -4741,9 +4634,7 @@ DPP_STATUS dpp_tm_cgavd_wred_pke_len_calc_sign_get(ZXIC_UINT32 dev_id, ZXIC_UINT
 * @see
 * @author  cy      @date  2016/07/28
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_cfg_mode_set(DPP_DEV_T *dev,
-                                     ZXIC_UINT32 mode);
-
+DPP_STATUS dpp_tm_cgavd_cfg_mode_set(DPP_DEV_T *dev, ZXIC_UINT32 mode);
 
 /***********************************************************/
 /**  配置配置cgavd模式
@@ -4755,9 +4646,7 @@ DPP_STATUS dpp_tm_cgavd_cfg_mode_set(DPP_DEV_T *dev,
 * @see
 * @author  cy      @date  2016/07/29
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_cfg_mode_get(DPP_DEV_T *dev,
-                                     ZXIC_UINT32 *p_mode);
-
+DPP_STATUS dpp_tm_cgavd_cfg_mode_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_mode);
 
 /***********************************************************/
 /** 配置TD拥塞避免模式下的丢弃门限值
@@ -4773,10 +4662,9 @@ DPP_STATUS dpp_tm_cgavd_cfg_mode_get(DPP_DEV_T *dev,
 * @author  cy      @date  2016/07/29
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_td_byte_block_th_set(DPP_DEV_T *dev,
-                                             DPP_TM_CGAVD_LEVEL_E level,
-                                             ZXIC_UINT32 id,
-                                             ZXIC_UINT32 byte_block_th);
-
+					     DPP_TM_CGAVD_LEVEL_E level,
+					     ZXIC_UINT32 id,
+					     ZXIC_UINT32 byte_block_th);
 
 /***********************************************************/
 /** 读取TD拥塞避免模式下的丢弃门限值字节模式
@@ -4792,10 +4680,9 @@ DPP_STATUS dpp_tm_cgavd_td_byte_block_th_set(DPP_DEV_T *dev,
 * @author  cy      @date  2016/07/29
 ************************************************************/
 DPP_STATUS dpp_tm_cgavd_td_byte_block_th_get(DPP_DEV_T *dev,
-                                             DPP_TM_CGAVD_LEVEL_E level,
-                                             ZXIC_UINT32 id,
-                                             ZXIC_UINT32 *p_byte_block_th);
-
+					     DPP_TM_CGAVD_LEVEL_E level,
+					     ZXIC_UINT32 id,
+					     ZXIC_UINT32 *p_byte_block_th);
 
 /***********************************************************/
 /**  配置通用门限block模式
@@ -4808,7 +4695,9 @@ DPP_STATUS dpp_tm_cgavd_td_byte_block_th_get(DPP_DEV_T *dev,
 * @see
 * @author  cy      @date  2016/08/01
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_uniform_byte_block_th_set(DPP_DEV_T *dev, ZXIC_UINT32 byte_block_uni_th);
+DPP_STATUS
+dpp_tm_cgavd_uniform_byte_block_th_set(DPP_DEV_T *dev,
+				       ZXIC_UINT32 byte_block_uni_th);
 
 /***********************************************************/
 /**  读取通用门限
@@ -4821,9 +4710,9 @@ DPP_STATUS dpp_tm_cgavd_uniform_byte_block_th_set(DPP_DEV_T *dev, ZXIC_UINT32 by
 * @see
 * @author  cy      @date  2016/08/01
 ************************************************************/
-DPP_STATUS dpp_tm_cgavd_uniform_byte_block_th_get(DPP_DEV_T *dev, ZXIC_UINT32 *p_byte_block_uni_th);
-
-
+DPP_STATUS
+dpp_tm_cgavd_uniform_byte_block_th_get(DPP_DEV_T *dev,
+				       ZXIC_UINT32 *p_byte_block_uni_th);
 
 /***********TM CPU软复位接口 Begin*************/
 /***********************************************************/
@@ -4837,7 +4726,8 @@ DPP_STATUS dpp_tm_cgavd_uniform_byte_block_th_get(DPP_DEV_T *dev, ZXIC_UINT32 *p
 * @see
 * @author  XXX      @date  2018/06/25
 ************************************************************/
-DPP_STATUS dpp_tm_glb_mgr_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 size, ZXIC_UINT8 *p_data_buff);
+DPP_STATUS dpp_tm_glb_mgr_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 size,
+			      ZXIC_UINT8 *p_data_buff);
 
 /***********************************************************/
 /** 获取TM的全局变量，shape_para只保存profile被使用的数量，整形相关参数从寄存器中重新读取
@@ -4851,7 +4741,8 @@ DPP_STATUS dpp_tm_glb_mgr_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 size, ZXIC_UINT8 *
 * @see
 * @author  XXX      @date  2018/06/25
 ************************************************************/
-DPP_STATUS dpp_tm_glb_mgr_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flag, ZXIC_UINT32 *p_size, ZXIC_UINT8 **pp_data_buff);
+DPP_STATUS dpp_tm_glb_mgr_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flag,
+			      ZXIC_UINT32 *p_size, ZXIC_UINT8 **pp_data_buff);
 
 /***********************************************************/
 /** 获取TM的全局变量，shape_para只保存profile被使用的数量，整形相关参数从寄存器中重新读取
@@ -4865,7 +4756,6 @@ DPP_STATUS dpp_tm_glb_mgr_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_flag, ZXIC_UINT
 ************************************************************/
 DPP_STATUS dpp_tm_glb_size_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_size);
 
-
 /***********************************************************/
 /** 配置tm授权价值
 * @param   dev_id   设备编号
@@ -4877,7 +4767,8 @@ DPP_STATUS dpp_tm_glb_size_get(ZXIC_UINT32 dev_id, ZXIC_UINT32 *p_size);
 * @see
 * @author  xuhb      @date  2020/08/13
 ************************************************************/
-DPP_STATUS dpp_tm_credit_value_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 credit_value);
+DPP_STATUS dpp_tm_credit_value_set(ZXIC_UINT32 dev_id,
+				   ZXIC_UINT32 credit_value);
 
 /***********************************************************/
 /** 获取全局数组中用户实际配置的整形值
@@ -4893,25 +4784,10 @@ DPP_STATUS dpp_tm_credit_value_set(ZXIC_UINT32 dev_id, ZXIC_UINT32 credit_value)
 * @see
 * @author  xuhb      @date  2019/06/10
 ************************************************************/
-DPP_STATUS dpp_tm_shape_flow_para_array_get(DPP_DEV_T *dev,
-                                      ZXIC_UINT32 flow_id,
-                                      ZXIC_UINT32 mode,
-                                      DPP_TM_SHAPE_PARA_TABLE *p_flow_para_tbl);
-
+DPP_STATUS
+dpp_tm_shape_flow_para_array_get(DPP_DEV_T *dev, ZXIC_UINT32 flow_id,
+				 ZXIC_UINT32 mode,
+				 DPP_TM_SHAPE_PARA_TABLE *p_flow_para_tbl);
 
 #endif
 /* 必须有个空行，否则可能编不过 */
-
-
-
-
-
-
-
-
-
-
-
-
-
-

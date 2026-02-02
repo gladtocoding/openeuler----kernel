@@ -38,37 +38,28 @@
 ************************************************************/
 DPP_STATUS dpp_init(ZXIC_UINT32 dev_id)
 {
-    DPP_STATUS rt = 0;
-    ZXIC_UINT32 dev_id_array[DPP_DEV_CHANNEL_MAX] = {0};
+	DPP_STATUS rt = 0;
+	ZXIC_UINT32 dev_id_array[DPP_DEV_CHANNEL_MAX] = { 0 };
 
-    ZXIC_COMM_CHECK_DEV_INDEX(dev_id, dev_id, 0, DPP_DEV_CHANNEL_MAX - 1);
-    
-    /* 初始化设备管理模块 */
-    rt = dpp_dev_init();
-    ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_dev_init");
+	ZXIC_COMM_CHECK_DEV_INDEX(dev_id, dev_id, 0, DPP_DEV_CHANNEL_MAX - 1);
 
-    rt = dpp_dev_add(dev_id,
-                     DPP_DEV_TYPE_CHIP,
-                     DPP_DEV_ACCESS_TYPE_PCIE,
-                     0,
-                     0,
-                     0,
-                     0,
-                     NULL,
-                     NULL,
-                     NULL,
-                     NULL);
-    ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_dev_add");
+	/* 初始化设备管理模块 */
+	rt = dpp_dev_init();
+	ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_dev_init");
 
-    /* 初始化table模块软件部分 */
-    dev_id_array[0] = dev_id;
-    rt = dpp_sdt_init(1, dev_id_array);
-    ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_sdt_init");
+	rt = dpp_dev_add(dev_id, DPP_DEV_TYPE_CHIP, DPP_DEV_ACCESS_TYPE_PCIE, 0,
+			 0, 0, 0, NULL, NULL, NULL, NULL);
+	ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_dev_add");
 
-    rt = dpp_ppu_parse_cls_bitmap(dev_id, DPP_PPU_CLS_ALL_START);
-    ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_ppu_parse_cls_bitmap");
-    
-    dpp_flow_init_status_init();
+	/* 初始化table模块软件部分 */
+	dev_id_array[0] = dev_id;
+	rt = dpp_sdt_init(1, dev_id_array);
+	ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_sdt_init");
 
-    return DPP_OK;
+	rt = dpp_ppu_parse_cls_bitmap(dev_id, DPP_PPU_CLS_ALL_START);
+	ZXIC_COMM_CHECK_DEV_RC(dev_id, rt, "dpp_ppu_parse_cls_bitmap");
+
+	dpp_flow_init_status_init();
+
+	return DPP_OK;
 }

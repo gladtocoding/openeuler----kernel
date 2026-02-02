@@ -27,7 +27,7 @@
 #include "dpp_reg_api.h"
 #include "dpp_reg_info.h"
 
-PPU_STAT_CFG_T g_ppu_stat_cfg = {0};
+PPU_STAT_CFG_T g_ppu_stat_cfg = { 0 };
 
 #if ZXIC_REAL("Basic Reg Operation")
 
@@ -42,25 +42,22 @@ PPU_STAT_CFG_T g_ppu_stat_cfg = {0};
 * @author  ls      @date  2016/03/31
 ************************************************************/
 DPP_STATUS dpp_stat_ppu_eram_depth_get(DPP_DEV_T *dev,
-                                       ZXIC_UINT32 *p_ppu_eram_depth)
+				       ZXIC_UINT32 *p_ppu_eram_depth)
 {
-    DPP_STATUS rc = DPP_OK;
-    DPP_STAT_STAT_CFG_PPU_ERAM_DEPTH_T ppu_eram_depth_cfg = {0};
+	DPP_STATUS rc = DPP_OK;
+	DPP_STAT_STAT_CFG_PPU_ERAM_DEPTH_T ppu_eram_depth_cfg = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(dev);
 
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_ppu_eram_depth);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_ppu_eram_depth);
 
-    rc = dpp_reg_read(dev,
-                      STAT_STAT_CFG_PPU_ERAM_DEPTHr,
-                      0,
-                      0,
-                      &ppu_eram_depth_cfg);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
+	rc = dpp_reg_read(dev, STAT_STAT_CFG_PPU_ERAM_DEPTHr, 0, 0,
+			  &ppu_eram_depth_cfg);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
 
-    *p_ppu_eram_depth = ppu_eram_depth_cfg.ppu_eram_depth;
+	*p_ppu_eram_depth = ppu_eram_depth_cfg.ppu_eram_depth;
 
-    return rc;
+	return rc;
 }
 
 /***********************************************************/
@@ -74,25 +71,22 @@ DPP_STATUS dpp_stat_ppu_eram_depth_get(DPP_DEV_T *dev,
 * @author  ls      @date  2016/03/31
 ************************************************************/
 DPP_STATUS dpp_stat_ppu_eram_baddr_get(DPP_DEV_T *dev,
-                                       ZXIC_UINT32 *p_ppu_eram_baddr)
+				       ZXIC_UINT32 *p_ppu_eram_baddr)
 {
-    DPP_STATUS rc = DPP_OK;
-    DPP_STAT_STAT_CFG_PPU_ERAM_BASE_ADDR_T ppu_eram_baddr_cfg = {0};
+	DPP_STATUS rc = DPP_OK;
+	DPP_STAT_STAT_CFG_PPU_ERAM_BASE_ADDR_T ppu_eram_baddr_cfg = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(dev);
 
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_ppu_eram_baddr);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_ppu_eram_baddr);
 
-    rc = dpp_reg_read(dev,
-                      STAT_STAT_CFG_PPU_ERAM_BASE_ADDRr,
-                      0,
-                      0,
-                      &ppu_eram_baddr_cfg);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
+	rc = dpp_reg_read(dev, STAT_STAT_CFG_PPU_ERAM_BASE_ADDRr, 0, 0,
+			  &ppu_eram_baddr_cfg);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
 
-    *p_ppu_eram_baddr = ppu_eram_baddr_cfg.ppu_eram_base_addr;
+	*p_ppu_eram_baddr = ppu_eram_baddr_cfg.ppu_eram_base_addr;
 
-    return rc;
+	return rc;
 }
 
 /***********************************************************/
@@ -106,25 +100,22 @@ DPP_STATUS dpp_stat_ppu_eram_baddr_get(DPP_DEV_T *dev,
 * @author  ls      @date  2016/03/31
 ************************************************************/
 DPP_STATUS dpp_stat_ppu_ddr_baddr_get(DPP_DEV_T *dev,
-                                      ZXIC_UINT32 *p_ppu_ddr_baddr)
+				      ZXIC_UINT32 *p_ppu_ddr_baddr)
 {
-    DPP_STATUS rc = DPP_OK;
-    DPP_STAT_STAT_CFG_PPU_DDR_BASE_ADDR_T ppu_ddr_baddr_cfg = {0};
+	DPP_STATUS rc = DPP_OK;
+	DPP_STAT_STAT_CFG_PPU_DDR_BASE_ADDR_T ppu_ddr_baddr_cfg = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(dev);
 
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_ppu_ddr_baddr);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_ppu_ddr_baddr);
 
-    rc = dpp_reg_read(dev,
-                      STAT_STAT_CFG_PPU_DDR_BASE_ADDRr,
-                      0,
-                      0,
-                      &ppu_ddr_baddr_cfg);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
+	rc = dpp_reg_read(dev, STAT_STAT_CFG_PPU_DDR_BASE_ADDRr, 0, 0,
+			  &ppu_ddr_baddr_cfg);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_read");
 
-    *p_ppu_ddr_baddr = ppu_ddr_baddr_cfg.ppu_ddr_base_addr;
+	*p_ppu_ddr_baddr = ppu_ddr_baddr_cfg.ppu_ddr_base_addr;
 
-    return rc;
+	return rc;
 }
 #endif
 
@@ -142,103 +133,90 @@ DPP_STATUS dpp_stat_ppu_ddr_baddr_get(DPP_DEV_T *dev,
 * @see
 * @author  ls      @date  2016/07/11
 ************************************************************/
-DPP_STATUS dpp_stat_ppu_cnt_get(DPP_DEV_T *dev,
-                                STAT_CNT_MODE_E rd_mode,
-                                ZXIC_UINT32 index,
-                                ZXIC_UINT32 clr_mode,
-                                ZXIC_UINT32 *p_data)
+DPP_STATUS dpp_stat_ppu_cnt_get(DPP_DEV_T *dev, STAT_CNT_MODE_E rd_mode,
+				ZXIC_UINT32 index, ZXIC_UINT32 clr_mode,
+				ZXIC_UINT32 *p_data)
 {
-    DPP_STATUS rc = DPP_OK;
-    ZXIC_UINT32 ppu_eram_baddr = 0;
-    ZXIC_UINT32 ppu_eram_depth = 0;
-    ZXIC_UINT32 ppu_ddr_baddr  = 0;
-    ZXIC_UINT32 eram_rd_mode   = 0;
-    ZXIC_UINT32 eram_clr_mode  = 0;
-    // ZXIC_UINT32 ddr_rd_mode    = 0;
-    // ZXIC_UINT32 ddr_clr_mode   = 0;
-    // ZXIC_UINT32 ddr_index      = 0;
+	DPP_STATUS rc = DPP_OK;
+	ZXIC_UINT32 ppu_eram_baddr = 0;
+	ZXIC_UINT32 ppu_eram_depth = 0;
+	ZXIC_UINT32 ppu_ddr_baddr = 0;
+	ZXIC_UINT32 eram_rd_mode = 0;
+	ZXIC_UINT32 eram_clr_mode = 0;
+	// ZXIC_UINT32 ddr_rd_mode    = 0;
+	// ZXIC_UINT32 ddr_clr_mode   = 0;
+	// ZXIC_UINT32 ddr_index      = 0;
 
-    ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(dev);
 
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), DEV_ID(dev), 0, DPP_DEV_CHANNEL_MAX - 1);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), rd_mode, STAT_64_MODE, STAT_MAX_MODE - 1);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), clr_mode, STAT_RD_CLR_MODE_UNCLR, STAT_RD_CLR_MODE_MAX - 1);
-    ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_data);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), DEV_ID(dev), 0,
+				  DPP_DEV_CHANNEL_MAX - 1);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), rd_mode, STAT_64_MODE,
+				  STAT_MAX_MODE - 1);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), clr_mode, STAT_RD_CLR_MODE_UNCLR,
+				  STAT_RD_CLR_MODE_MAX - 1);
+	ZXIC_COMM_CHECK_DEV_POINT(DEV_ID(dev), p_data);
 
-    rc = dpp_stat_ppu_eram_depth_get(dev,
-                                     &ppu_eram_depth);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_stat_ppu_eram_depth_get");
+	rc = dpp_stat_ppu_eram_depth_get(dev, &ppu_eram_depth);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_stat_ppu_eram_depth_get");
 
-    rc = dpp_stat_ppu_eram_baddr_get(dev,
-                                     &ppu_eram_baddr);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_stat_ppu_eram_baddr_get");
+	rc = dpp_stat_ppu_eram_baddr_get(dev, &ppu_eram_baddr);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_stat_ppu_eram_baddr_get");
 
-    rc = dpp_stat_ppu_ddr_baddr_get(dev,
-                                    &ppu_ddr_baddr);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_stat_ppu_ddr_baddr_get");
+	rc = dpp_stat_ppu_ddr_baddr_get(dev, &ppu_ddr_baddr);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_stat_ppu_ddr_baddr_get");
 
-    /** Æ¬ÄÚ´æ´¢ */
-    if ((index >> (STAT_128_MODE - rd_mode)) < ppu_eram_depth)
-    {
-        if (STAT_128_MODE == rd_mode)
-        {
-            eram_rd_mode = ERAM128_OPR_128b;
-        }
-        else
-        {
-            eram_rd_mode = ERAM128_OPR_64b;
-        }
+	/** Æ¬ÄÚ´æ´¢ */
+	if ((index >> (STAT_128_MODE - rd_mode)) < ppu_eram_depth) {
+		if (STAT_128_MODE == rd_mode) {
+			eram_rd_mode = ERAM128_OPR_128b;
+		} else {
+			eram_rd_mode = ERAM128_OPR_64b;
+		}
 
-        if (STAT_RD_CLR_MODE_UNCLR == clr_mode)
-        {
-            eram_clr_mode = RD_MODE_HOLD;
-        }
-        else
-        {
-            eram_clr_mode = RD_MODE_CLEAR;
-        }
+		if (STAT_RD_CLR_MODE_UNCLR == clr_mode) {
+			eram_clr_mode = RD_MODE_HOLD;
+		} else {
+			eram_clr_mode = RD_MODE_CLEAR;
+		}
 
-        rc = dpp_se_smmu0_ind_read(dev,
-                                   ppu_eram_baddr,
-                                   index,
-                                   eram_rd_mode,
-                                   eram_clr_mode,
-                                   p_data);
-        ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_se_smmu0_ind_read");
-    }
-    /** Æ¬Íâ´æ´¢ */
-    else
-    {
-        // if (STAT_128_MODE == rd_mode)
-        // {
-        //     ddr_rd_mode = CMMU_RD_MODE_128;
-        // }
-        // else
-        // {
-        //     ddr_rd_mode = CMMU_RD_MODE_64;
-        // }
+		rc = dpp_se_smmu0_ind_read(dev, ppu_eram_baddr, index,
+					   eram_rd_mode, eram_clr_mode, p_data);
+		ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc,
+				       "dpp_se_smmu0_ind_read");
+	}
+	/** Æ¬Íâ´æ´¢ */
+	else {
+		// if (STAT_128_MODE == rd_mode)
+		// {
+		//     ddr_rd_mode = CMMU_RD_MODE_128;
+		// }
+		// else
+		// {
+		//     ddr_rd_mode = CMMU_RD_MODE_64;
+		// }
 
-        // if (STAT_RD_CLR_MODE_UNCLR == clr_mode)
-        // {
-        //     ddr_clr_mode = CMMU_RD_CLR_MODE_UNCLR;
-        // }
-        // else
-        // {
-        //     ddr_clr_mode = CMMU_RD_CLR_MODE_CLR;
-        // }
+		// if (STAT_RD_CLR_MODE_UNCLR == clr_mode)
+		// {
+		//     ddr_clr_mode = CMMU_RD_CLR_MODE_UNCLR;
+		// }
+		// else
+		// {
+		//     ddr_clr_mode = CMMU_RD_CLR_MODE_CLR;
+		// }
 
-        // ddr_index = index - (ppu_eram_depth << (STAT_128_MODE - rd_mode));
+		// ddr_index = index - (ppu_eram_depth << (STAT_128_MODE - rd_mode));
 
-        // rc = dpp_se_cmmu_ddr_read(dev_id,
-        //                           ppu_ddr_baddr,
-        //                           ddr_rd_mode,
-        //                           ddr_clr_mode,
-        //                           ddr_index,
-        //                           p_data);
-        // ZXIC_COMM_CHECK_DEV_RC(dev_id, rc, "dpp_se_cmmu_ddr_read");
-    }
+		// rc = dpp_se_cmmu_ddr_read(dev_id,
+		//                           ppu_ddr_baddr,
+		//                           ddr_rd_mode,
+		//                           ddr_clr_mode,
+		//                           ddr_index,
+		//                           p_data);
+		// ZXIC_COMM_CHECK_DEV_RC(dev_id, rc, "dpp_se_cmmu_ddr_read");
+	}
 
-    return rc;
+	return rc;
 }
 
 /***********************************************************/
@@ -251,27 +229,27 @@ DPP_STATUS dpp_stat_ppu_cnt_get(DPP_DEV_T *dev,
 * @see
 * @author  ls      @date  2016/03/31
 ************************************************************/
-DPP_STATUS dpp_stat_ppu_eram_depth_set(DPP_DEV_T *dev, ZXIC_UINT32 ppu_eram_depth)
+DPP_STATUS dpp_stat_ppu_eram_depth_set(DPP_DEV_T *dev,
+				       ZXIC_UINT32 ppu_eram_depth)
 {
-    DPP_STATUS rc = DPP_OK;
-    DPP_STAT_STAT_CFG_PPU_ERAM_DEPTH_T ppu_eram_depth_cfg = {0};
+	DPP_STATUS rc = DPP_OK;
+	DPP_STAT_STAT_CFG_PPU_ERAM_DEPTH_T ppu_eram_depth_cfg = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), DEV_ID(dev), 0, DPP_DEV_CHANNEL_MAX - 1);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), ppu_eram_depth, 0, DPP_STAT_PPU_ERAM_DEPTH_MAX);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), DEV_ID(dev), 0,
+				  DPP_DEV_CHANNEL_MAX - 1);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), ppu_eram_depth, 0,
+				  DPP_STAT_PPU_ERAM_DEPTH_MAX);
 
-    ppu_eram_depth_cfg.ppu_eram_depth = ppu_eram_depth;
+	ppu_eram_depth_cfg.ppu_eram_depth = ppu_eram_depth;
 
-    rc = dpp_reg_write(dev,
-                       STAT_STAT_CFG_PPU_ERAM_DEPTHr,
-                       0,
-                       0,
-                       &ppu_eram_depth_cfg);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
+	rc = dpp_reg_write(dev, STAT_STAT_CFG_PPU_ERAM_DEPTHr, 0, 0,
+			   &ppu_eram_depth_cfg);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
 
-    g_ppu_stat_cfg.eram_depth = ppu_eram_depth;
+	g_ppu_stat_cfg.eram_depth = ppu_eram_depth;
 
-    return rc;
+	return rc;
 }
 
 /***********************************************************/
@@ -284,27 +262,27 @@ DPP_STATUS dpp_stat_ppu_eram_depth_set(DPP_DEV_T *dev, ZXIC_UINT32 ppu_eram_dept
 * @see
 * @author  ls      @date  2016/03/31
 ************************************************************/
-DPP_STATUS dpp_stat_ppu_eram_baddr_set(DPP_DEV_T *dev, ZXIC_UINT32 ppu_eram_baddr)
+DPP_STATUS dpp_stat_ppu_eram_baddr_set(DPP_DEV_T *dev,
+				       ZXIC_UINT32 ppu_eram_baddr)
 {
-    DPP_STATUS rc = DPP_OK;
-    DPP_STAT_STAT_CFG_PPU_ERAM_BASE_ADDR_T ppu_eram_baddr_cfg = {0};
+	DPP_STATUS rc = DPP_OK;
+	DPP_STAT_STAT_CFG_PPU_ERAM_BASE_ADDR_T ppu_eram_baddr_cfg = { 0 };
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), DEV_ID(dev), 0, DPP_DEV_CHANNEL_MAX - 1);
-    ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), ppu_eram_baddr, 0, DPP_STAT_PPU_ERAM_BADDR_MAX);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), DEV_ID(dev), 0,
+				  DPP_DEV_CHANNEL_MAX - 1);
+	ZXIC_COMM_CHECK_DEV_INDEX(DEV_ID(dev), ppu_eram_baddr, 0,
+				  DPP_STAT_PPU_ERAM_BADDR_MAX);
 
-    ppu_eram_baddr_cfg.ppu_eram_base_addr = ppu_eram_baddr;
+	ppu_eram_baddr_cfg.ppu_eram_base_addr = ppu_eram_baddr;
 
-    rc = dpp_reg_write(dev,
-                       STAT_STAT_CFG_PPU_ERAM_BASE_ADDRr,
-                       0,
-                       0,
-                       &ppu_eram_baddr_cfg);
-    ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
+	rc = dpp_reg_write(dev, STAT_STAT_CFG_PPU_ERAM_BASE_ADDRr, 0, 0,
+			   &ppu_eram_baddr_cfg);
+	ZXIC_COMM_CHECK_DEV_RC(DEV_ID(dev), rc, "dpp_reg_write");
 
-    g_ppu_stat_cfg.eram_baddr = ppu_eram_baddr;
+	g_ppu_stat_cfg.eram_baddr = ppu_eram_baddr;
 
-    return rc;
+	return rc;
 }
 
 #endif

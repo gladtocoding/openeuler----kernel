@@ -25,21 +25,36 @@
 #include "dpp_dev.h"
 
 #define TM_BASE_QUEUE_VALID (0x1000)
-#define TRUST_MODE_VALID    (0x10)
-#define UP_VALID            (0x10)
-#define TC_VALID            (0x10)
-#define TM_SWITCH_ON        (1)
-#define TM_SWITCH_OFF        (0)
+#define TRUST_MODE_VALID (0x10)
+#define UP_VALID (0x10)
+#define TC_VALID (0x10)
+#define TM_SWITCH_ON (1)
+#define TM_SWITCH_OFF (0)
 
-ZXIC_UINT32 dpp_tm_flowid_pport_table_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT8 port, ZXIC_UINT32 flow_id);
-ZXIC_UINT32 dpp_tm_flowid_pport_table_del(DPP_PF_INFO_T* pf_info, ZXIC_UINT8 port);
-ZXIC_UINT32 dpp_tm_pport_trust_mode_table_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port, ZXIC_UINT32 mode);
-ZXIC_UINT32 dpp_tm_pport_trust_mode_table_del(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port);
-ZXIC_UINT32 dpp_tm_pport_dscp_map_table_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port, ZXIC_UINT32 dscp_id, ZXIC_UINT32 up_id);
-ZXIC_UINT32 dpp_tm_pport_dscp_map_table_del(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port, ZXIC_UINT32 dscp_id);
-ZXIC_UINT32 dpp_tm_pport_up_map_table_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port, ZXIC_UINT32 up_id, ZXIC_UINT32 tc_id);
-ZXIC_UINT32 dpp_tm_pport_up_map_table_del(DPP_PF_INFO_T* pf_info, ZXIC_UINT32  port, ZXIC_UINT32 up_id);
-ZXIC_UINT32 dpp_tm_pport_mcode_switch_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port, ZXIC_UINT32 mode);
-ZXIC_UINT32 dpp_tm_pport_mcode_switch_del(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 port);
+ZXIC_UINT32 dpp_tm_flowid_pport_table_set(DPP_PF_INFO_T *pf_info,
+					  ZXIC_UINT8 port, ZXIC_UINT32 flow_id);
+ZXIC_UINT32 dpp_tm_flowid_pport_table_del(DPP_PF_INFO_T *pf_info,
+					  ZXIC_UINT8 port);
+ZXIC_UINT32 dpp_tm_pport_trust_mode_table_set(DPP_PF_INFO_T *pf_info,
+					      ZXIC_UINT32 port,
+					      ZXIC_UINT32 mode);
+ZXIC_UINT32 dpp_tm_pport_trust_mode_table_del(DPP_PF_INFO_T *pf_info,
+					      ZXIC_UINT32 port);
+ZXIC_UINT32 dpp_tm_pport_dscp_map_table_set(DPP_PF_INFO_T *pf_info,
+					    ZXIC_UINT32 port,
+					    ZXIC_UINT32 dscp_id,
+					    ZXIC_UINT32 up_id);
+ZXIC_UINT32 dpp_tm_pport_dscp_map_table_del(DPP_PF_INFO_T *pf_info,
+					    ZXIC_UINT32 port,
+					    ZXIC_UINT32 dscp_id);
+ZXIC_UINT32 dpp_tm_pport_up_map_table_set(DPP_PF_INFO_T *pf_info,
+					  ZXIC_UINT32 port, ZXIC_UINT32 up_id,
+					  ZXIC_UINT32 tc_id);
+ZXIC_UINT32 dpp_tm_pport_up_map_table_del(DPP_PF_INFO_T *pf_info,
+					  ZXIC_UINT32 port, ZXIC_UINT32 up_id);
+ZXIC_UINT32 dpp_tm_pport_mcode_switch_set(DPP_PF_INFO_T *pf_info,
+					  ZXIC_UINT32 port, ZXIC_UINT32 mode);
+ZXIC_UINT32 dpp_tm_pport_mcode_switch_del(DPP_PF_INFO_T *pf_info,
+					  ZXIC_UINT32 port);
 
 #endif

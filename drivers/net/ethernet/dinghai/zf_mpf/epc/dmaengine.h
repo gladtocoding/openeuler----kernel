@@ -4,7 +4,6 @@
 #include <linux/bug.h>
 #include <linux/dmaengine.h>
 
-
 /**
  * zxdh_dma_cookie_init - initialize the cookies for a DMA channel
  * @chan: dma channel to initialize
@@ -22,7 +21,8 @@ static inline void zxdh_dma_cookie_init(struct dma_chan *chan)
  * Assign a unique non-zero per-channel cookie to the descriptor.
  * Note: caller is expected to hold a lock to prevent concurrency.
  */
-static inline dma_cookie_t zxdh_dma_cookie_assign(struct dma_async_tx_descriptor *tx)
+static inline dma_cookie_t
+zxdh_dma_cookie_assign(struct dma_async_tx_descriptor *tx)
 {
 	struct dma_chan *chan = tx->chan;
 	dma_cookie_t cookie;
@@ -62,7 +62,8 @@ static inline void zxdh_dma_cookie_complete(struct dma_async_tx_descriptor *tx)
  * non-NULL.  No locking is required.
  */
 static inline enum dma_status zxdh_dma_cookie_status(struct dma_chan *chan,
-	dma_cookie_t cookie, struct dma_tx_state *state)
+						     dma_cookie_t cookie,
+						     struct dma_tx_state *state)
 {
 	dma_cookie_t used, complete;
 
@@ -91,7 +92,7 @@ static inline void zxdh_dma_set_residue(struct dma_tx_state *state, u32 residue)
 }
 
 static inline void zxdh_dma_set_in_flight_bytes(struct dma_tx_state *state,
-					   u32 in_flight_bytes)
+						u32 in_flight_bytes)
 {
 	if (state)
 		state->in_flight_bytes = in_flight_bytes;
@@ -114,7 +115,7 @@ struct zxdh_dmaengine_desc_callback {
  */
 static inline void
 zxdh_dmaengine_desc_get_callback(struct dma_async_tx_descriptor *tx,
-			    struct zxdh_dmaengine_desc_callback *cb)
+				 struct zxdh_dmaengine_desc_callback *cb)
 {
 	cb->callback = tx->callback;
 	cb->callback_result = tx->callback_result;
@@ -132,12 +133,10 @@ zxdh_dmaengine_desc_get_callback(struct dma_async_tx_descriptor *tx,
  */
 static inline void
 zxdh_dmaengine_desc_callback_invoke(struct zxdh_dmaengine_desc_callback *cb,
-			       const struct dmaengine_result *result)
+				    const struct dmaengine_result *result)
 {
-	struct dmaengine_result dummy_result = {
-		.result = DMA_TRANS_NOERROR,
-		.residue = 0
-	};
+	struct dmaengine_result dummy_result = { .result = DMA_TRANS_NOERROR,
+						 .residue = 0 };
 
 	if (cb->callback_result) {
 		if (!result)
@@ -160,7 +159,7 @@ zxdh_dmaengine_desc_callback_invoke(struct zxdh_dmaengine_desc_callback *cb,
  */
 static inline void
 zxdh_dmaengine_desc_get_callback_invoke(struct dma_async_tx_descriptor *tx,
-				   const struct dmaengine_result *result)
+					const struct dmaengine_result *result)
 {
 	struct zxdh_dmaengine_desc_callback cb;
 
@@ -184,13 +183,14 @@ zxdh_dmaengine_desc_callback_valid(struct zxdh_dmaengine_desc_callback *cb)
 struct dma_chan *zxdh_dma_get_slave_channel(struct dma_chan *chan);
 struct dma_chan *zxdh_dma_get_any_slave_channel(struct dma_device *device);
 void zxdh_dma_async_tx_descriptor_init(struct dma_async_tx_descriptor *tx,
-	struct dma_chan *chan);
+				       struct dma_chan *chan);
 
 #ifdef CONFIG_DEBUG_FS
 #include <linux/debugfs.h>
 
 static inline struct dentry *
-zxdh_zxdh_dmaengine_get_debugfs_root(struct dma_device *dma_dev) {
+zxdh_zxdh_dmaengine_get_debugfs_root(struct dma_device *dma_dev)
+{
 	return dma_dev->dbg_dev_root;
 }
 #else

@@ -17,56 +17,45 @@
 * 修改内容:
 ***************************************************************/
 
-#ifndef  _DPP_PBU_API_H_
+#ifndef _DPP_PBU_API_H_
 #define _DPP_PBU_API_H_
 
 #include "dpp_module.h"
 
 #if ZXIC_REAL("data struct define")
-typedef struct dpp_pbu_mc_cos_para_t
-{
-    ZXIC_UINT32 mc_cos_th[8];   /**<  @brief cos0~7的mc指针阈值*/
-    ZXIC_UINT32 mc_cos_mode[8]; /**<  @brief cos0~7的mc指针溢出处理模式*/
+typedef struct dpp_pbu_mc_cos_para_t {
+	ZXIC_UINT32 mc_cos_th[8]; /**<  @brief cos0~7的mc指针阈值*/
+	ZXIC_UINT32 mc_cos_mode[8]; /**<  @brief cos0~7的mc指针溢出处理模式*/
 } DPP_PBU_MC_COS_PARA_T;
 
-
-typedef struct dpp_pbu_port_th_para_t
-{
-    ZXIC_UINT32 lif_th; /**<  @brief lif阈值*/
-    ZXIC_UINT32 lif_prv; /**<  @brief lif私有阈值*/
-    ZXIC_UINT32 idma_prv; /**<  @brief idma私有阈值*/
-    ZXIC_UINT32 idma_th_cos0; /**<  @brief idma cos0指针阈值*/
-    ZXIC_UINT32 idma_th_cos1; /**<  @brief idma cos1指针阈值*/
-    ZXIC_UINT32 idma_th_cos2; /**<  @brief idma cos2指针阈值*/
-    ZXIC_UINT32 idma_th_cos3; /**<  @brief idma cos3指针阈值*/
-    ZXIC_UINT32 idma_th_cos4; /**<  @brief idma cos4指针阈值*/
-    ZXIC_UINT32 idma_th_cos5; /**<  @brief idma cos5指针阈值*/
-    ZXIC_UINT32 idma_th_cos6; /**<  @brief idma cos6指针阈值*/
-    ZXIC_UINT32 idma_th_cos7; /**<  @brief idma cos7指针阈值*/
+typedef struct dpp_pbu_port_th_para_t {
+	ZXIC_UINT32 lif_th; /**<  @brief lif阈值*/
+	ZXIC_UINT32 lif_prv; /**<  @brief lif私有阈值*/
+	ZXIC_UINT32 idma_prv; /**<  @brief idma私有阈值*/
+	ZXIC_UINT32 idma_th_cos0; /**<  @brief idma cos0指针阈值*/
+	ZXIC_UINT32 idma_th_cos1; /**<  @brief idma cos1指针阈值*/
+	ZXIC_UINT32 idma_th_cos2; /**<  @brief idma cos2指针阈值*/
+	ZXIC_UINT32 idma_th_cos3; /**<  @brief idma cos3指针阈值*/
+	ZXIC_UINT32 idma_th_cos4; /**<  @brief idma cos4指针阈值*/
+	ZXIC_UINT32 idma_th_cos5; /**<  @brief idma cos5指针阈值*/
+	ZXIC_UINT32 idma_th_cos6; /**<  @brief idma cos6指针阈值*/
+	ZXIC_UINT32 idma_th_cos7; /**<  @brief idma cos7指针阈值*/
 } DPP_PBU_PORT_TH_PARA_T;
 
-typedef struct dpp_pbu_port_cos_th_para_t
-{
-    ZXIC_UINT32 cos_th[8];  /**< @brief 各cos对应的阈值，要求高优先级的阈值不小于低优先级的阈值 */
+typedef struct dpp_pbu_port_cos_th_para_t {
+	ZXIC_UINT32 cos_th
+		[8]; /**< @brief 各cos对应的阈值，要求高优先级的阈值不小于低优先级的阈值 */
 } DPP_PBU_PORT_COS_TH_PARA_T;
 
-
-typedef struct dpp_pbu_global_th_t
-{
-    ZXIC_UINT32 idma_public_th;/**<  @brief idma总的共有指针*/
-    ZXIC_UINT32 lif_public_th;/**<  @brief lif总的共有指针*/
-    ZXIC_UINT32 idma_total_th;/**<  @brief idma总的指针阈值，最大支持16384*/
-    ZXIC_UINT32 lif_total_th;/**<  @brief lif总的指针阈值，最大支持16384*/
-    ZXIC_UINT32 mc_total_th;/**<  @brief 组播总的指针阈值*/
+typedef struct dpp_pbu_global_th_t {
+	ZXIC_UINT32 idma_public_th; /**<  @brief idma总的共有指针*/
+	ZXIC_UINT32 lif_public_th; /**<  @brief lif总的共有指针*/
+	ZXIC_UINT32 idma_total_th; /**<  @brief idma总的指针阈值，最大支持16384*/
+	ZXIC_UINT32 lif_total_th; /**<  @brief lif总的指针阈值，最大支持16384*/
+	ZXIC_UINT32 mc_total_th; /**<  @brief 组播总的指针阈值*/
 } DPP_PBU_GLOBAL_TH_T;
 
-
-
-
-
-
-#endif//struct
-
+#endif //struct
 
 #if ZXIC_REAL("function declaration")
 #if 0
@@ -81,7 +70,7 @@ typedef struct dpp_pbu_global_th_t
 * @author  pj      @date  2019/12/04
 ************************************************************/
 DPP_STATUS dpp_pbu_global_th_set(ZXIC_UINT32 dev_id,
-                                 DPP_PBU_GLOBAL_TH_T *p_global_th);
+				 DPP_PBU_GLOBAL_TH_T *p_global_th);
 
 #endif
 /***********************************************************/
@@ -95,9 +84,8 @@ DPP_STATUS dpp_pbu_global_th_set(ZXIC_UINT32 dev_id,
 * @see
 * @author  djf      @date  2014/07/09
 ************************************************************/
-DPP_STATUS dpp_pbu_port_th_set(DPP_DEV_T *dev,
-                               ZXIC_UINT32 port_id,
-                               DPP_PBU_PORT_TH_PARA_T *p_para);
+DPP_STATUS dpp_pbu_port_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+			       DPP_PBU_PORT_TH_PARA_T *p_para);
 
 /***********************************************************/
 /** 配置指定端口按cos优先级起pfc流控的优先级流控指针阈值，仅对lif0的48个通道有效
@@ -110,9 +98,8 @@ DPP_STATUS dpp_pbu_port_th_set(DPP_DEV_T *dev,
 * @see
 * @author  djf      @date  2014/07/09
 ************************************************************/
-DPP_STATUS dpp_pbu_port_cos_th_set(DPP_DEV_T *dev,
-                                   ZXIC_UINT32 port_id,
-                                   DPP_PBU_PORT_COS_TH_PARA_T *p_para);
+DPP_STATUS dpp_pbu_port_cos_th_set(DPP_DEV_T *dev, ZXIC_UINT32 port_id,
+				   DPP_PBU_PORT_COS_TH_PARA_T *p_para);
 
 #if 0
 /***********************************************************/
@@ -137,9 +124,7 @@ DPP_STATUS dpp_pbu_init(ZXIC_UINT32 dev_id);
 * @author  djf      @date  2014/04/14
 ************************************************************/
 DPP_STATUS dpp_pbu_mc_cos_para_set(ZXIC_UINT32 dev_id,
-                                   DPP_PBU_MC_COS_PARA_T *p_para);
+				   DPP_PBU_MC_COS_PARA_T *p_para);
 #endif
-#endif//function
+#endif //function
 #endif
-
-

@@ -30,4 +30,3 @@ ZXIC_VOID dpp_flow_init_status_init(ZXIC_VOID);
 DPP_STATUS dpp_flow_data_all_flush(DPP_DEV_T *dev, ZXIC_UINT32 queue_id);
 DPP_STATUS dpp_bar_msg_num_init(DPP_DEV_T *dev);
 #endif
-

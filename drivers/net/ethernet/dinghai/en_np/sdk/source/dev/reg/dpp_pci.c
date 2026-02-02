@@ -31,26 +31,26 @@
 * @see
 * @author  王春雷      @date  2014/02/14
 ************************************************************/
-ZXIC_UINT32 dpp_pci_write32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr, ZXIC_UINT32 *p_data)
+ZXIC_UINT32 dpp_pci_write32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr,
+			    ZXIC_UINT32 *p_data)
 {
-    /* ZXIC_UINT32 rtn  = 0; */
-    ZXIC_UINT32 data = 0;
-    ZXIC_UINT64 addr = 0;
+	/* ZXIC_UINT32 rtn  = 0; */
+	ZXIC_UINT32 data = 0;
+	ZXIC_UINT64 addr = 0;
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_POINT(p_data);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(p_data);
 
-    data = *p_data;
+	data = *p_data;
 
-    if (zxic_comm_is_big_endian())
-    {
-        data = ZXIC_COMM_CONVERT32(data);
-    }
+	if (zxic_comm_is_big_endian()) {
+		data = ZXIC_COMM_CONVERT32(data);
+	}
 
-    addr = abs_addr + SYS_VF_NP_BASE_OFFSET;
-    *((ZXIC_VOL ZXIC_UINT32 *)addr) = data;
+	addr = abs_addr + SYS_VF_NP_BASE_OFFSET;
+	*((ZXIC_VOL ZXIC_UINT32 *)addr) = data;
 
-    return DPP_OK;
+	return DPP_OK;
 }
 
 /***********************************************************/
@@ -63,27 +63,28 @@ ZXIC_UINT32 dpp_pci_write32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr, ZXIC_UINT32 *p
 * @see
 * @author  王春雷      @date  2014/02/14
 ************************************************************/
-ZXIC_UINT32 dpp_pci_read32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr, ZXIC_UINT32 *p_data)
+ZXIC_UINT32 dpp_pci_read32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr,
+			   ZXIC_UINT32 *p_data)
 {
-    ZXIC_UINT32 data = 0;
-    ZXIC_UINT64 addr = 0;
+	ZXIC_UINT32 data = 0;
+	ZXIC_UINT64 addr = 0;
 
-    ZXIC_COMM_CHECK_POINT(dev);
-    ZXIC_COMM_CHECK_POINT(p_data);
+	ZXIC_COMM_CHECK_POINT(dev);
+	ZXIC_COMM_CHECK_POINT(p_data);
 
-    addr = abs_addr + SYS_VF_NP_BASE_OFFSET;
-    data = *((ZXIC_VOL ZXIC_UINT32 *)addr);
+	addr = abs_addr + SYS_VF_NP_BASE_OFFSET;
+	data = *((ZXIC_VOL ZXIC_UINT32 *)addr);
 
-    if (zxic_comm_is_big_endian())
-    {
-        data = ZXIC_COMM_CONVERT32(data);
-    }
-    *p_data = data;
+	if (zxic_comm_is_big_endian()) {
+		data = ZXIC_COMM_CONVERT32(data);
+	}
+	*p_data = data;
 
-    if (0xdadedade == *p_data)
-    {
-        ZXIC_COMM_TRACE_DEBUG("PCIE time out err happening at addr[0x%llx]\n", abs_addr);
-    }
+	if (0xdadedade == *p_data) {
+		ZXIC_COMM_TRACE_DEBUG(
+			"PCIE time out err happening at addr[0x%llx]\n",
+			abs_addr);
+	}
 
-    return DPP_OK;
+	return DPP_OK;
 }

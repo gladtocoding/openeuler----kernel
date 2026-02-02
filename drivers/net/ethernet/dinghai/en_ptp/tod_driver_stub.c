@@ -8,8 +8,8 @@ static rsc_recv_func_ptr g_riscv_event[100] = {0};
 
 uint16_t RSC_MsgProRegister(uint8_t event_id, rsc_recv_func_ptr msg_pro_fun)
 {
-    if(100 <= event_id)
-        return 0;
+    if (100 <= event_id)
+		return 0;
     g_riscv_event[event_id] = msg_pro_fun;
     return 0;
 }
@@ -17,8 +17,8 @@ EXPORT_SYMBOL(RSC_MsgProRegister);
 
 uint16_t RSC_MsgProUnregister(uint8_t event_id)
 {
-    if(100 <= event_id)
-        return 0;
+    if (100 <= event_id)
+		return 0;
     g_riscv_event[event_id] = NULL;
     return 0;
 }

@@ -24,28 +24,26 @@
 #include "dpp_module.h"
 #include "dpp_reg.h"
 
-#define PKTRX_IND_CMD_WRT_FLAG            (0)    /** 写命令 */
-#define PKTRX_IND_CMD_RD_FLAG             (1)    /** 读命令 */
+#define PKTRX_IND_CMD_WRT_FLAG (0) /** 写命令 */
+#define PKTRX_IND_CMD_RD_FLAG (1) /** 读命令 */
 
 #define DPP_MCODE_FEATURE_LIST_NUM (6U)
 
-typedef enum dpp_pktrx_table_mem_id_e
-{
-    PHYPORT_TAB_0_MEM_ID = 0,      /** 物理端口属性表0 */
-    PHYPORT_TAB_1_MEM_ID = 1,      /** 物理端口属性表1 */
-    PHYPORT_TAB_2_MEM_ID = 2,      /** 物理端口属性表2 */
-    TCAM_MEM_ID_0 = 3,        /** FLOWTCAM表0 */
-    TCAM_MEM_ID_1 = 4,        /** FLOWTCAM表1 */
-    TCAM_RESULT_MEM_ID_0 = 5, /** FLOWTCAM结果表0 */
-    TCAM_RESULT_MEM_ID_1 = 6, /** FLOWTCAM结果表1 */
-    PKT_CAPTURE_MEM_ID = 7,        /** 抓包 */
-    MEM_ID_MUX_NUM = 8,            /** PKTRX模块使用的内部表的个数*/
+typedef enum dpp_pktrx_table_mem_id_e {
+	PHYPORT_TAB_0_MEM_ID = 0, /** 物理端口属性表0 */
+	PHYPORT_TAB_1_MEM_ID = 1, /** 物理端口属性表1 */
+	PHYPORT_TAB_2_MEM_ID = 2, /** 物理端口属性表2 */
+	TCAM_MEM_ID_0 = 3, /** FLOWTCAM表0 */
+	TCAM_MEM_ID_1 = 4, /** FLOWTCAM表1 */
+	TCAM_RESULT_MEM_ID_0 = 5, /** FLOWTCAM结果表0 */
+	TCAM_RESULT_MEM_ID_1 = 6, /** FLOWTCAM结果表1 */
+	PKT_CAPTURE_MEM_ID = 7, /** 抓包 */
+	MEM_ID_MUX_NUM = 8, /** PKTRX模块使用的内部表的个数*/
 } DPP_PKTRX_TBL_MEM_ID_E;
 
-typedef struct dpp_pktrx_phyport_udf_table_t
-{
-    ZXIC_UINT32 port_based_user_data[4];     /**< @brief 用户自定义表数据 */
-}DPP_PKTRX_PHYPORT_UDF_TABLE_T;
+typedef struct dpp_pktrx_phyport_udf_table_t {
+	ZXIC_UINT32 port_based_user_data[4]; /**< @brief 用户自定义表数据 */
+} DPP_PKTRX_PHYPORT_UDF_TABLE_T;
 
 /***********************************************************/
 /**全局配置寄存器设置
@@ -57,18 +55,32 @@ typedef struct dpp_pktrx_phyport_udf_table_t
 * @see
 * @author  czd      @date  2016/04/27
 ************************************************************/
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_0(DPP_DEV_T *dev, ZXIC_UINT32 glb_cfg_data_0);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_1(DPP_DEV_T *dev, ZXIC_UINT32 glb_cfg_data_1);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_2(DPP_DEV_T *dev, ZXIC_UINT32 glb_cfg_data_2);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_3(DPP_DEV_T *dev, ZXIC_UINT32 glb_cfg_data_3);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_0(DPP_DEV_T *dev, ZXIC_UINT32 *p_glb_cfg_data_0);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_1(DPP_DEV_T *dev, ZXIC_UINT32 *p_glb_cfg_data_1);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_2(DPP_DEV_T *dev, ZXIC_UINT32 *p_glb_cfg_data_2);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_3(DPP_DEV_T *dev, ZXIC_UINT32 *p_glb_cfg_data_3);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_write_0(DPP_DEV_T *dev, ZXIC_UINT32 start_bit_no, ZXIC_UINT32 end_bit_no,
-                                            ZXIC_UINT32 glb_cfg_data_0);
-ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_write_1(DPP_DEV_T *dev, ZXIC_UINT32 start_bit_no, ZXIC_UINT32 end_bit_no,
-                                            ZXIC_UINT32 glb_cfg_data_1);
-DPP_STATUS dpp_pktrx_udf_table_get(DPP_DEV_T *dev, ZXIC_UINT32 index, DPP_PKTRX_PHYPORT_UDF_TABLE_T *p_phyport_user_info);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_0(DPP_DEV_T *dev,
+					  ZXIC_UINT32 glb_cfg_data_0);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_1(DPP_DEV_T *dev,
+					  ZXIC_UINT32 glb_cfg_data_1);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_2(DPP_DEV_T *dev,
+					  ZXIC_UINT32 glb_cfg_data_2);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_set_3(DPP_DEV_T *dev,
+					  ZXIC_UINT32 glb_cfg_data_3);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_0(DPP_DEV_T *dev,
+					  ZXIC_UINT32 *p_glb_cfg_data_0);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_1(DPP_DEV_T *dev,
+					  ZXIC_UINT32 *p_glb_cfg_data_1);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_2(DPP_DEV_T *dev,
+					  ZXIC_UINT32 *p_glb_cfg_data_2);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_get_3(DPP_DEV_T *dev,
+					  ZXIC_UINT32 *p_glb_cfg_data_3);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_write_0(DPP_DEV_T *dev,
+					    ZXIC_UINT32 start_bit_no,
+					    ZXIC_UINT32 end_bit_no,
+					    ZXIC_UINT32 glb_cfg_data_0);
+ZXIC_UINT32 dpp_pktrx_mcode_glb_cfg_write_1(DPP_DEV_T *dev,
+					    ZXIC_UINT32 start_bit_no,
+					    ZXIC_UINT32 end_bit_no,
+					    ZXIC_UINT32 glb_cfg_data_1);
+DPP_STATUS
+dpp_pktrx_udf_table_get(DPP_DEV_T *dev, ZXIC_UINT32 index,
+			DPP_PKTRX_PHYPORT_UDF_TABLE_T *p_phyport_user_info);
 
 #endif

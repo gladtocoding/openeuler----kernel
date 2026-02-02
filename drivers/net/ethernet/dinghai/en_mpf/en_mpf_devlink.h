@@ -7,8 +7,6 @@ extern "C" {
 
 #include <linux/dinghai/devlink.h>
 
-
-
 #ifdef __cplusplus
 }
 #endif

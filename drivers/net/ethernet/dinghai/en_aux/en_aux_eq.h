@@ -8,7 +8,7 @@ extern "C" {
 
 #define ZXDH_AUX_ASYNC_EQ_NUM 4
 struct dh_aux_eq_table {
-    struct dh_eq_async async_eq_tbl[ZXDH_AUX_ASYNC_EQ_NUM];
+	struct dh_eq_async async_eq_tbl[ZXDH_AUX_ASYNC_EQ_NUM];
 };
 
 int32_t dh_aux_eq_table_init(struct zxdh_en_priv *en_priv);

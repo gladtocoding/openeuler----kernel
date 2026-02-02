@@ -23,6 +23,6 @@
 #include "zxic_common.h"
 #include "dpp_type_api.h"
 
-#define RSS_TO_VQID_GROUP_NUM   (32)
+#define RSS_TO_VQID_GROUP_NUM (32)
 
 #endif

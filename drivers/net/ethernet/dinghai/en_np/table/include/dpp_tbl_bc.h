@@ -23,17 +23,15 @@
 #include "zxic_common.h"
 #include "dpp_type_api.h"
 
-#define BC_GROUP_NUM                (4)
-#define BC_MEMBER_NUM_IN_GROUP      (64)
+#define BC_GROUP_NUM (4)
+#define BC_MEMBER_NUM_IN_GROUP (64)
 
-typedef struct dpp_vport_bc_info_t
-{
-    ZXIC_UINT64 bc_bitmap[BC_GROUP_NUM];
+typedef struct dpp_vport_bc_info_t {
+	ZXIC_UINT64 bc_bitmap[BC_GROUP_NUM];
 } DPP_VPORT_BC_INFO_T;
 
-typedef struct dpp_vport_bc_table_t
-{
-    DPP_VPORT_BC_INFO_T bc_info;
+typedef struct dpp_vport_bc_table_t {
+	DPP_VPORT_BC_INFO_T bc_info;
 } DPP_VPORT_BC_TABLE_T;
 
 #endif

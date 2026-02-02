@@ -8,65 +8,62 @@
 #define DH_PKT_CAP_POINT_IN_MF_GLOBAL_OFFSET (18U)
 #define DH_PKT_CAP_POINT_IN_MF_GLOBAL_LENGTH (6U)
 
-#define DH_PKT_CAP_POINT_NORMAL_RULE_NUM       (10U)
-#define DH_PKT_CAP_POINT_KEY_WORD_RULE_NUM     (2U)
+#define DH_PKT_CAP_POINT_NORMAL_RULE_NUM (10U)
+#define DH_PKT_CAP_POINT_KEY_WORD_RULE_NUM (2U)
 
-#define DH_PKT_CAP_TCAM_ITEM_NUM  (DH_PKT_CAP_POINT_MAX * DH_PKT_CAP_POINT_NORMAL_RULE_NUM + DH_PKT_CAP_POINT_RDMA_RX * DH_PKT_CAP_POINT_KEY_WORD_RULE_NUM)
+#define DH_PKT_CAP_TCAM_ITEM_NUM                                   \
+	(DH_PKT_CAP_POINT_MAX * DH_PKT_CAP_POINT_NORMAL_RULE_NUM + \
+	 DH_PKT_CAP_POINT_RDMA_RX * DH_PKT_CAP_POINT_KEY_WORD_RULE_NUM)
 
-#define DH_PKT_CAP_SPEED_MIN      (0U)
-#define DH_PKT_CAP_SPEED_MAX      (300000U)
-#define DH_PKT_CAP_SPEED_DEFAULT  (10000U)
+#define DH_PKT_CAP_SPEED_MIN (0U)
+#define DH_PKT_CAP_SPEED_MAX (300000U)
+#define DH_PKT_CAP_SPEED_DEFAULT (10000U)
 
-typedef enum zxdh_pkt_cap_point
-{
-    DH_PKT_CAP_POINT_PANEL_RX = 0,
-    DH_PKT_CAP_POINT_PANEL_TX = 1,
-    DH_PKT_CAP_POINT_VQM_RX   = 2,
-    DH_PKT_CAP_POINT_VQM_TX   = 3,
-    DH_PKT_CAP_POINT_RDMA_RX  = 4,
-    DH_PKT_CAP_POINT_RDMA_TX  = 5,
-    DH_PKT_CAP_POINT_MAX      = 6,
-}ZXDH_PKT_CAP_POINT;
+typedef enum zxdh_pkt_cap_point {
+	DH_PKT_CAP_POINT_PANEL_RX = 0,
+	DH_PKT_CAP_POINT_PANEL_TX = 1,
+	DH_PKT_CAP_POINT_VQM_RX = 2,
+	DH_PKT_CAP_POINT_VQM_TX = 3,
+	DH_PKT_CAP_POINT_RDMA_RX = 4,
+	DH_PKT_CAP_POINT_RDMA_TX = 5,
+	DH_PKT_CAP_POINT_MAX = 6,
+} ZXDH_PKT_CAP_POINT;
 
-typedef enum zxdh_pkt_cap_mode
-{
-    DH_PKT_CAP_MODE_NORMAL   = 0,
-    DH_PKT_CAP_MODE_KEY_WORD = 1,
-    DH_PKT_CAP_MODE_MAX      = 2,
-}ZXDH_PKT_CAP_MODE;
+typedef enum zxdh_pkt_cap_mode {
+	DH_PKT_CAP_MODE_NORMAL = 0,
+	DH_PKT_CAP_MODE_KEY_WORD = 1,
+	DH_PKT_CAP_MODE_MAX = 2,
+} ZXDH_PKT_CAP_MODE;
 
-typedef struct zxdh_pkt_cap_enable_status
-{
-    ZXIC_UINT8 panel_rx_enable_status;
-    ZXIC_UINT8 panel_tx_enable_status;
-    ZXIC_UINT8 vqm_rx_enable_status;
-    ZXIC_UINT8 vqm_tx_enable_status;
-    ZXIC_UINT8 rdma_rx_enable_status;
-    ZXIC_UINT8 rdma_tx_enable_status;
-}ZXDH_PKT_CAP_ENABLE_STATUS;
+typedef struct zxdh_pkt_cap_enable_status {
+	ZXIC_UINT8 panel_rx_enable_status;
+	ZXIC_UINT8 panel_tx_enable_status;
+	ZXIC_UINT8 vqm_rx_enable_status;
+	ZXIC_UINT8 vqm_tx_enable_status;
+	ZXIC_UINT8 rdma_rx_enable_status;
+	ZXIC_UINT8 rdma_tx_enable_status;
+} ZXDH_PKT_CAP_ENABLE_STATUS;
 
-typedef struct zxdh_pkt_cap_normal_configure
-{
-    ZXIC_UINT16 rsv : 6;
-    ZXIC_UINT16 sourceid : 1;
-    ZXIC_UINT16 dmac : 1;
-    ZXIC_UINT16 smac : 1;
-    ZXIC_UINT16 ethtype : 1;
-    ZXIC_UINT16 sip : 1;
-    ZXIC_UINT16 dip : 1;
-    ZXIC_UINT16 sport : 1;
-    ZXIC_UINT16 dport : 1;
-    ZXIC_UINT16 protocol : 1;
-    ZXIC_UINT16 qp : 1;
-}ZXDH_PKT_CAP_NORMAL_CONFIG;
+typedef struct zxdh_pkt_cap_normal_configure {
+	ZXIC_UINT16 rsv : 6;
+	ZXIC_UINT16 sourceid : 1;
+	ZXIC_UINT16 dmac : 1;
+	ZXIC_UINT16 smac : 1;
+	ZXIC_UINT16 ethtype : 1;
+	ZXIC_UINT16 sip : 1;
+	ZXIC_UINT16 dip : 1;
+	ZXIC_UINT16 sport : 1;
+	ZXIC_UINT16 dport : 1;
+	ZXIC_UINT16 protocol : 1;
+	ZXIC_UINT16 qp : 1;
+} ZXDH_PKT_CAP_NORMAL_CONFIG;
 
-typedef struct zxdh_pkt_cap_rule
-{
-    ZXIC_UINT16 dst_vqm_vfid;
-    ZXDH_PKT_CAP_NORMAL_CONFIG rule_config;
-    ZXIC_UINT32 tcam_index;
-    ZXDH_PKT_CAP_KEY pkt_cap_key;
-}ZXDH_PKT_CAP_RULE;
+typedef struct zxdh_pkt_cap_rule {
+	ZXIC_UINT16 dst_vqm_vfid;
+	ZXDH_PKT_CAP_NORMAL_CONFIG rule_config;
+	ZXIC_UINT32 tcam_index;
+	ZXDH_PKT_CAP_KEY pkt_cap_key;
+} ZXDH_PKT_CAP_RULE;
 
 /***********************************************************/
 /** 抓包初始化函数
@@ -77,7 +74,7 @@ typedef struct zxdh_pkt_cap_rule
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_init(DPP_PF_INFO_T* pf_info);
+ZXIC_UINT32 dpp_pkt_capture_init(DPP_PF_INFO_T *pf_info);
 
 /***********************************************************/
 /** 抓包退出函数
@@ -88,7 +85,7 @@ ZXIC_UINT32 dpp_pkt_capture_init(DPP_PF_INFO_T* pf_info);
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_uninit(DPP_PF_INFO_T* pf_info);
+ZXIC_UINT32 dpp_pkt_capture_uninit(DPP_PF_INFO_T *pf_info);
 
 /***********************************************************/
 /** 抓包点使能函数
@@ -100,7 +97,8 @@ ZXIC_UINT32 dpp_pkt_capture_uninit(DPP_PF_INFO_T* pf_info);
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_enable(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_POINT capture_pkt_flag);
+ZXIC_UINT32 dpp_pkt_capture_enable(DPP_PF_INFO_T *pf_info,
+				   ZXDH_PKT_CAP_POINT capture_pkt_flag);
 
 /***********************************************************/
 /** 抓包点去使能函数
@@ -112,7 +110,8 @@ ZXIC_UINT32 dpp_pkt_capture_enable(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_POINT ca
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_disable(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_POINT capture_pkt_flag);
+ZXIC_UINT32 dpp_pkt_capture_disable(DPP_PF_INFO_T *pf_info,
+				    ZXDH_PKT_CAP_POINT capture_pkt_flag);
 
 /***********************************************************/
 /** 抓包点全去使能函数
@@ -123,7 +122,7 @@ ZXIC_UINT32 dpp_pkt_capture_disable(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_POINT c
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_disable_all(DPP_PF_INFO_T* pf_info);
+ZXIC_UINT32 dpp_pkt_capture_disable_all(DPP_PF_INFO_T *pf_info);
 
 /***********************************************************/
 /** 抓包点使能状态获取函数
@@ -135,7 +134,9 @@ ZXIC_UINT32 dpp_pkt_capture_disable_all(DPP_PF_INFO_T* pf_info);
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_enable_status_get(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_ENABLE_STATUS *enable_status);
+ZXIC_UINT32
+dpp_pkt_capture_enable_status_get(DPP_PF_INFO_T *pf_info,
+				  ZXDH_PKT_CAP_ENABLE_STATUS *enable_status);
 
 /***********************************************************/
 /** 将rule_index转换成tcam_index
@@ -149,8 +150,9 @@ ZXIC_UINT32 dpp_pkt_capture_enable_status_get(DPP_PF_INFO_T* pf_info, ZXDH_PKT_C
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_rule_index_to_tcam_index(ZXIC_UINT32 rule_index, ZXDH_PKT_CAP_MODE rule_mode, \
-                                                     ZXDH_PKT_CAP_POINT capture_pkt_flag, ZXIC_UINT32 *tcam_index);
+ZXIC_UINT32 dpp_pkt_capture_rule_index_to_tcam_index(
+	ZXIC_UINT32 rule_index, ZXDH_PKT_CAP_MODE rule_mode,
+	ZXDH_PKT_CAP_POINT capture_pkt_flag, ZXIC_UINT32 *tcam_index);
 
 /***********************************************************/
 /** 将tcam_index转换成rule_index
@@ -163,7 +165,10 @@ ZXIC_UINT32 dpp_pkt_capture_rule_index_to_tcam_index(ZXIC_UINT32 rule_index, ZXD
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_tcam_index_to_rule_index(ZXIC_UINT32 tcam_index, ZXDH_PKT_CAP_MODE *rule_mode, ZXIC_UINT32 *rule_index);
+ZXIC_UINT32
+dpp_pkt_capture_tcam_index_to_rule_index(ZXIC_UINT32 tcam_index,
+					 ZXDH_PKT_CAP_MODE *rule_mode,
+					 ZXIC_UINT32 *rule_index);
 
 /***********************************************************/
 /** 插入表项
@@ -175,7 +180,8 @@ ZXIC_UINT32 dpp_pkt_capture_tcam_index_to_rule_index(ZXIC_UINT32 tcam_index, ZXD
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_item_insert(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_RULE *rule);
+ZXIC_UINT32 dpp_pkt_capture_item_insert(DPP_PF_INFO_T *pf_info,
+					ZXDH_PKT_CAP_RULE *rule);
 
 /***********************************************************/
 /** 删除表项
@@ -187,7 +193,8 @@ ZXIC_UINT32 dpp_pkt_capture_item_insert(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_RUL
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_item_delete(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 tcam_index);
+ZXIC_UINT32 dpp_pkt_capture_item_delete(DPP_PF_INFO_T *pf_info,
+					ZXIC_UINT32 tcam_index);
 
 /***********************************************************/
 /** 获取所有表项
@@ -200,7 +207,9 @@ ZXIC_UINT32 dpp_pkt_capture_item_delete(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 tcam
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_table_dump(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_RULE *rule_array, ZXIC_UINT32 *entry_num);
+ZXIC_UINT32 dpp_pkt_capture_table_dump(DPP_PF_INFO_T *pf_info,
+				       ZXDH_PKT_CAP_RULE *rule_array,
+				       ZXIC_UINT32 *entry_num);
 
 /***********************************************************/
 /** 删除所有表项
@@ -211,7 +220,7 @@ ZXIC_UINT32 dpp_pkt_capture_table_dump(DPP_PF_INFO_T* pf_info, ZXDH_PKT_CAP_RULE
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_table_flush(DPP_PF_INFO_T* pf_info);
+ZXIC_UINT32 dpp_pkt_capture_table_flush(DPP_PF_INFO_T *pf_info);
 
 /***********************************************************/
 /** 设置镜像流速率
@@ -223,7 +232,8 @@ ZXIC_UINT32 dpp_pkt_capture_table_flush(DPP_PF_INFO_T* pf_info);
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_speed_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 speed_kbps);
+ZXIC_UINT32 dpp_pkt_capture_speed_set(DPP_PF_INFO_T *pf_info,
+				      ZXIC_UINT32 speed_kbps);
 
 /***********************************************************/
 /** 获取镜像流速率
@@ -235,6 +245,7 @@ ZXIC_UINT32 dpp_pkt_capture_speed_set(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 speed_
 * @see
 * @author  sl     @date  2024/10/28
 ************************************************************/
-ZXIC_UINT32 dpp_pkt_capture_speed_get(DPP_PF_INFO_T* pf_info, ZXIC_UINT32 *speed_kbps);
+ZXIC_UINT32 dpp_pkt_capture_speed_get(DPP_PF_INFO_T *pf_info,
+				      ZXIC_UINT32 *speed_kbps);
 
 #endif // !_DPP_PKT_CAP_TBL_H_

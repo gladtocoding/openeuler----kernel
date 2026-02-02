@@ -15,6 +15,6 @@
 #include <linux/dinghai/log.h>
 
 #define DEVICE_NAME "fuc_hp_ioctl"
-#define CLASS_NAME  "fuc_hp_class"
+#define CLASS_NAME "fuc_hp_class"
 
 #endif

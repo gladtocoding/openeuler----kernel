@@ -27,8 +27,10 @@ extern "C" {
 #include "dpp_dev.h"
 #include "dpp_module.h"
 
-ZXIC_UINT32 dpp_pci_write32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr, ZXIC_UINT32 *p_data);
-ZXIC_UINT32 dpp_pci_read32(DPP_DEV_T *dev, ZXIC_ADDR_T  abs_addr, ZXIC_UINT32 *p_data);
+ZXIC_UINT32 dpp_pci_write32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr,
+			    ZXIC_UINT32 *p_data);
+ZXIC_UINT32 dpp_pci_read32(DPP_DEV_T *dev, ZXIC_ADDR_T abs_addr,
+			   ZXIC_UINT32 *p_data);
 
 #ifdef __cplusplus
 }

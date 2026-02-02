@@ -25,17 +25,17 @@ extern "C" {
 #include <linux/errno.h>
 #include <linux/dinghai/log.h>
 
-#define FUC_HP_EVENT_ID       44
-#define BUF_SIZE              0x1000
+#define FUC_HP_EVENT_ID 44
+#define BUF_SIZE 0x1000
 
 /* bar消息通道使用pf信息 */
 #define FUC_HP_BAR_MSG_OFFSET (0x2000)
-#define FUC_HP_VENDOR_ID      (0x1cf2)
-#define FUC_HP_DEVICE_ID      (0x8044)
-#define FUC_HP_IOREMAP_SIZE   (0x3000)
+#define FUC_HP_VENDOR_ID (0x1cf2)
+#define FUC_HP_DEVICE_ID (0x8044)
+#define FUC_HP_IOREMAP_SIZE (0x3000)
 
-#define FUC_HP_POLLING_SPAN   100
-#define FUC_HP_TIMEOUT_TH     3000
+#define FUC_HP_POLLING_SPAN 100
+#define FUC_HP_TIMEOUT_TH 3000
 
 /* data type */
 typedef unsigned long long int u64;
@@ -51,8 +51,8 @@ typedef unsigned char u8;
 typedef signed char s8;
 
 struct func_sel {
-    unsigned int cmd;
-    int (*ioctl_func)(unsigned long long arg);
+	unsigned int cmd;
+	int (*ioctl_func)(unsigned long long arg);
 };
 
 #ifdef __cplusplus

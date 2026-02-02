@@ -14,10 +14,10 @@ void dh_pf_irq_table_destroy(struct dh_core_dev *dev);
 int32_t dh_pf_irq_table_init(struct dh_core_dev *dev);
 
 struct dh_pf_irq_table {
-    struct dh_irq_pool *sf_comp_pool;
-    struct dh_irq_pool *pf_async_pool;
-    struct dh_irq_pool *pf_rdma_pool;
-    struct dh_irq_pool *pf_vq_pool;
+	struct dh_irq_pool *sf_comp_pool;
+	struct dh_irq_pool *pf_async_pool;
+	struct dh_irq_pool *pf_rdma_pool;
+	struct dh_irq_pool *pf_vq_pool;
 };
 
 #ifdef __cplusplus

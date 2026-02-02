@@ -23,7 +23,7 @@
 #include "zxic_common.h"
 #include "dpp_type_api.h"
 
-#define VLAN_GROUP_NUM        (35)
-#define VLAN_ID_NUM_IN_GROUP  (120)
+#define VLAN_GROUP_NUM (35)
+#define VLAN_ID_NUM_IN_GROUP (120)
 
 #endif

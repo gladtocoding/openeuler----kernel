@@ -23,18 +23,16 @@
 #include "zxic_common.h"
 #include "dpp_type_api.h"
 
-#define PROMISC_GROUP_NUM                (4)
-#define PROMISC_MEMBER_NUM_IN_GROUP      (64)
+#define PROMISC_GROUP_NUM (4)
+#define PROMISC_MEMBER_NUM_IN_GROUP (64)
 
-typedef struct dpp_vport_promisc_info_t
-{
-    ZXIC_UINT32 pf_enable;
-    ZXIC_UINT64 bitmap[PROMISC_GROUP_NUM];
+typedef struct dpp_vport_promisc_info_t {
+	ZXIC_UINT32 pf_enable;
+	ZXIC_UINT64 bitmap[PROMISC_GROUP_NUM];
 } DPP_VPORT_PROMISC_INFO_T;
 
-typedef struct dpp_vport_uc_promisc_table_t
-{
-    DPP_VPORT_PROMISC_INFO_T promisc_info;
+typedef struct dpp_vport_uc_promisc_table_t {
+	DPP_VPORT_PROMISC_INFO_T promisc_info;
 } DPP_VPORT_PROMISC_TABLE_T;
 
 #endif

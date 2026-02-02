@@ -7,20 +7,20 @@
 
 static int __init msg_chan_init(void)
 {
-    BAR_LOG_INFO("enter\n");
-    zxdh_bar_msg_chan_init();
+	BAR_LOG_INFO("enter\n");
+	zxdh_bar_msg_chan_init();
 
 #ifdef TEST
-    BAR_TestApp();
+	BAR_TestApp();
 #endif
 
-    return 0;
+	return 0;
 }
 
 static void __exit msg_chan_exit(void)
 {
-    zxdh_bar_msg_chan_remove();
-    BAR_LOG_INFO("exit\n");
+	zxdh_bar_msg_chan_remove();
+	BAR_LOG_INFO("exit\n");
 }
 
 module_init(msg_chan_init);
