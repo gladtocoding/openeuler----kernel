@@ -1282,7 +1282,12 @@ static bool is_eid_match(const char *eid1, const char *eid2)
 		old_valid = is_agg_dev_valid(&old_topo_info->agg_devs[dev_id]);
 		if (old_valid && new_valid) {
 			// if both dev are valid, return error
-			continue;
+			if (memcpy(&old_topo_info->agg_devs[dev_id],
+				&new_topo_info->agg_devs[dev_id],
+				sizeof (struct ubagg_topo_agg_dev)) != 0){
+				ubagg_log_err("dev %d is not the same\n", dev_id);
+				return -1;
+			}
 		}
 		if (!old_valid && new_valid) {
 			// if old dev is not valid, update it
