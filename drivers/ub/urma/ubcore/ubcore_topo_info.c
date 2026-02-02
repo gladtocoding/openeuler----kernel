@@ -138,8 +138,13 @@ static int update_dev_info(struct ubcore_topo_node *new_topo_info,
 		new_valid = is_agg_dev_valid(&new_topo_info->agg_devs[dev_id]);
 		old_valid = is_agg_dev_valid(&old_topo_info->agg_devs[dev_id]);
 		if (old_valid && new_valid) {
-			// if both dev are valid, return error
-			continue;
+			// if both dev are valid, compare them
+			if (memcmp(&old_topo_info->agg_devs[dev_id],
+				&new_topo_info->agg_devs[dev_id],
+				sizeof (struct ubcore_topo_agg_dev)) != 0) {
+				ubcore_log_err("dev %d is not the same\n", dev_id);
+				return -1;
+			}
 		}
 		if (!old_valid && new_valid) {
 			// if old dev is not valid, update it
