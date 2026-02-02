@@ -798,9 +798,6 @@ struct task_struct {
 #endif
 	unsigned int			__state;
 
-	/* saved state for "spinlock sleepers" */
-	unsigned int			saved_state;
-
 	/*
 	 * This begins the randomizable portion of task_struct. Only
 	 * scheduling-critical items should be added above here.
@@ -1627,7 +1624,9 @@ struct task_struct {
 #else
 	KABI_RESERVE(1)
 #endif
-	KABI_RESERVE(2)
+
+	/* saved state for "spinlock sleepers" */
+	KABI_USE(2, unsigned int	saved_state)
 	KABI_RESERVE(3)
 	KABI_RESERVE(4)
 	KABI_RESERVE(5)
