@@ -456,6 +456,7 @@ static void kvm_loongarch_ipi_destroy(struct kvm_device *dev)
 	kvm_io_bus_unregister_dev(kvm, KVM_IOCSR_BUS, device);
 
 	kfree(ipi);
+	kfree(dev);
 }
 
 static int kvm_loongarch_ipi_create(struct kvm_device *dev, u32 type)
