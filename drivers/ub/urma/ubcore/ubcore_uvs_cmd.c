@@ -253,6 +253,7 @@ static int ubcore_cmd_set_topo(struct ubcore_global_file *file,
 		ubcore_log_err("Invalid set_topo_info param\n");
 		return -EINVAL;
 	}
+	ubcore_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, arg.in.topo_num);
 	topo_map = ubcore_get_global_topo_map();
 	if (topo_map == NULL) {
 		topo_map = ubcore_create_global_topo_map(arg.in.topo_info,
@@ -262,8 +263,10 @@ static int ubcore_cmd_set_topo(struct ubcore_global_file *file,
 			return -ENOMEM;
 		}
 	} else {
+		ubcore_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, topo_map->node_num);
 		new_topo_map = ubcore_create_topo_map_from_user(
 			arg.in.topo_info, arg.in.topo_num);
+		ubcore_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, topo_map->node_num);
 		if (ubcore_update_topo_map(new_topo_map, topo_map) != 0) {
 			ubcore_delete_topo_map(new_topo_map);
 			ubcore_log_err("Failed to update topo info\n");
@@ -272,13 +275,14 @@ static int ubcore_cmd_set_topo(struct ubcore_global_file *file,
 		ubcore_delete_topo_map(new_topo_map);
 	}
 	ubcore_show_topo_map(topo_map);
-
+	ubcore_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, topo_map->node_num);
 	ret = ubcore_create_jetty_rsrc(topo_map);
 	if (ret != 0) {
 		ubcore_log_err("Failed to create jetty rsrc\n");
 		ubcore_delete_global_topo_map();
 		return ret;
 	}
+	ubcore_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, topo_map->node_num);
 	return 0;
 }
 

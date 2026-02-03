@@ -42,7 +42,7 @@ create_ubagg_topo_map_from_user(struct ubagg_topo_node *user_topo_infos,
 {
 	struct ubagg_topo_map *topo_map = NULL;
 	int ret = 0;
-
+	ubagg_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, node_num);
 	if (user_topo_infos == NULL || node_num <= 0 ||
 	    node_num > MAX_NODE_NUM) {
 		ubagg_log_err("Invalid param\n");
@@ -51,6 +51,7 @@ create_ubagg_topo_map_from_user(struct ubagg_topo_node *user_topo_infos,
 	topo_map = kzalloc(sizeof(struct ubagg_topo_map), GFP_KERNEL);
 	if (topo_map == NULL)
 		return NULL;
+	ubagg_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, node_num);
 	ret = copy_from_user(topo_map->topo_infos,
 			     (void __user *)user_topo_infos,
 			     sizeof(struct ubagg_topo_node) * node_num);
@@ -60,6 +61,7 @@ create_ubagg_topo_map_from_user(struct ubagg_topo_node *user_topo_infos,
 		return NULL;
 	}
 	topo_map->node_num = node_num;
+	ubagg_log_err("%s | %u, topo_num:%u\n", __func__, __LINE__, topo_map->node_num);
 	return topo_map;
 }
 
