@@ -30,7 +30,18 @@
 #define UMMU_DRV_NAME "ummu"
 #define HISI_VENDOR_ID 0xCC08
 
+static bool iopf_disable;
+module_param(iopf_disable, bool, 0444);
+MODULE_PARM_DESC(
+	iopf_disable,
+	"The user-mode sva uses an independent page table, does not share a process page table.");
+
 static u16 ummu_chip_identifier;
+
+bool ummu_iopf_disabled(void)
+{
+	return iopf_disable == true;
+}
 
 int ummu_write_reg_sync(struct ummu_device *ummu, u32 val,
 			u32 reg_off, u32 ack_off)
