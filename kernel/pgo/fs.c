@@ -69,22 +69,32 @@ static void prf_fill_header(void **buffer)
 	struct llvm_prf_header *header = *(struct llvm_prf_header **)buffer;
 
 #ifdef CONFIG_64BIT
-	header->magic = LLVM_INSTR_PROF_RAW_MAGIC_64;
+	header->magic = INSTR_PROF_RAW_MAGIC_64;
 #else
-	header->magic = LLVM_INSTR_PROF_RAW_MAGIC_32;
+	header->magic = INSTR_PROF_RAW_MAGIC_32;
 #endif
-	header->version = LLVM_VARIANT_MASK_IR_PROF |
-			  LLVM_INSTR_PROF_RAW_VERSION;
+	header->version = VARIANT_MASK_IR_PROF | INSTR_PROF_RAW_VERSION;
 	header->binary_ids_size = prf_binary_id_size();
-	header->data_size = prf_data_count();
+	header->num_data = prf_data_count();
 	header->padding_bytes_before_counters = 0;
-	header->counters_size = prf_cnts_count();
+	header->num_counters = prf_cnts_count();
 	header->padding_bytes_after_counters = 0;
+#if (INSTR_PROF_RAW_VERSION >= 9)
+	header->num_bitmap_bytes = 0;
+	header->padding_bytes_after_bitmap_bytes = 0;
+#endif
 	header->names_size = prf_names_count();
 	header->counters_delta =
 		(u64)__llvm_prf_cnts_start - (u64)__llvm_prf_data_start;
+#if (INSTR_PROF_RAW_VERSION >= 9)
+	header->bitmap_delta = 0;
+#endif
 	header->names_delta = (u64)__llvm_prf_names_start;
-	header->value_kind_last = LLVM_INSTR_PROF_IPVK_LAST;
+#if (INSTR_PROF_RAW_VERSION >= 10)
+	header->num_vtables = 0;
+	header->vnames_size = 0;
+#endif
+	header->value_kind_last = IPVK_LAST;
 
 	*buffer += sizeof(*header);
 }
@@ -391,8 +401,7 @@ static ssize_t reset_write(struct file *file, const char __user *addr,
 		current_vsite_count = 0;
 		vnodes = (struct llvm_prf_value_node **)data->values;
 
-		for (i = LLVM_INSTR_PROF_IPVK_FIRST;
-		     i <= LLVM_INSTR_PROF_IPVK_LAST; i++)
+		for (i = IPVK_FIRST; i <= IPVK_LAST; i++)
 			current_vsite_count += data->num_value_sites[i];
 
 		for (i = 0; i < current_vsite_count; i++) {

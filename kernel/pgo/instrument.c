@@ -109,7 +109,7 @@ void __llvm_profile_instrument_target(u64 target_value, void *data, u32 index)
 		values++;
 	}
 
-	if (values >= LLVM_INSTR_PROF_MAX_NUM_VAL_PER_SITE) {
+	if (values >= INSTR_PROF_MAX_NUM_VAL_PER_SITE) {
 		if (!min->count || !(--min->count)) {
 			curr = min;
 			curr->value = target_value;
