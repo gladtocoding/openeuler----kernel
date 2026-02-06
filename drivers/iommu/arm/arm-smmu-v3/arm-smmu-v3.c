@@ -2751,7 +2751,7 @@ static int arm_smmu_domain_finalise(struct arm_smmu_domain *smmu_domain,
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_HISI_CCA_DA
+#ifdef CONFIG_HISI_CCADA_HOST
 	if (smmu_domain->realm)
 		fmt = CCA_REALM_S2;
 #endif
