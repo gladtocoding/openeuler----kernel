@@ -533,6 +533,42 @@ static inline int rmi_root_dev_delegate(unsigned long params_addr,
 
 	return regs.a0;
 }
+
+static inline int rmi_dev_delegate(unsigned long bdf, unsigned long root_bdf)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_DEV_DELEGATE,
+		bdf, root_bdf
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int rmi_dev_attach(unsigned long dev_bdf, unsigned long rd)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_DEV_ATTACH,
+		dev_bdf, rd
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int rmi_dev_exit(unsigned long bdf)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_DEV_EXIT,
+		bdf
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
 #endif
 
 #endif /* __ASM_RMI_CMDS_H */
