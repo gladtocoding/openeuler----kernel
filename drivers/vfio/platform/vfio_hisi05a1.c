@@ -85,8 +85,8 @@ static int vfio_hisi05a1_remove(struct platform_device *pdev)
     struct vfio_platform_device *vdev = dev_get_drvdata(&pdev->dev);
 
     vfio_unregister_group_dev(&vdev->vdev);
-    vfio_put_device(&vdev->vdev);
     pm_runtime_disable(&pdev->dev);
+    vfio_put_device(&vdev->vdev);
     return 0;
 }
 
