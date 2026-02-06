@@ -156,15 +156,101 @@ static int realm_config_strtab_l2(enum smmu_config config, unsigned long ioaddr,
 	return realm_smmu_config(config, ioaddr, (void *)&params, sizeof(params));
 }
 
+int realm_smmu_init_l2_strtab(struct arm_smmu_device *smmu, u32 sid)
+{
+	int ret;
+	size_t size;
+	struct arm_smmu_ste *l2ptr;
+	struct realm_smmu_strtab_cfg *cfg = &smmu->realm.strtab_cfg;
+	struct arm_smmu_strtab_l1_desc *desc = &cfg->l1_desc[sid >> STRTAB_SPLIT];
+
+	if (desc->l2ptr)
+		return 0;
+
+	size = (1 << STRTAB_SPLIT) * sizeof(struct arm_smmu_ste);
+	desc->span = STRTAB_SPLIT + 1;
+
+	l2ptr = dma_alloc_coherent(smmu->dev, size, &desc->l2ptr_dma, GFP_KERNEL);
+	if (!l2ptr)
+		return -ENOMEM;
+
+	ret = granule_delegate_range(desc->l2ptr_dma, size);
+	if (ret) {
+		dev_err(smmu->dev,
+			"failed to delegate realm l2 stream table for SID %u\n",
+			sid);
+		goto out_free;
+	}
+
+	ret = realm_config_strtab_l2(SMMU_STRTAB_L2_INIT, smmu->realm.ioaddr,
+				     cfg->strtab_dma, sid, desc->l2ptr_dma,
+				     desc->span);
+	if (ret) {
+		dev_err(smmu->dev,
+			"failed to init realm l2 stream table for SID %u\n",
+			sid);
+		goto out_undelegate;
+	}
+	desc->l2ptr = l2ptr;
+	return 0;
+
+out_undelegate:
+	if (WARN_ON(granule_undelegate_range(desc->l2ptr_dma, size)))
+		return ret;
+out_free:
+	dma_free_coherent(smmu->dev, size, l2ptr, desc->l2ptr_dma);
+	return ret;
+}
+
+void realm_smmu_write_ste(struct arm_smmu_master *master, u32 sid,
+			  const struct arm_smmu_ste *target)
+{
+	u64 ns_vttbr;
+	bool lvl_strtab;
+	struct arm_smmu_ste *rste;
+	struct arm_smmu_device *smmu = master->smmu;
+
+	if (!arm_smmu_support_rme(smmu))
+		return;
+
+	if (!rme_is_pcipc_ns_dev(master->dev))
+		return;
+
+	if (realm_smmu_init_l2_strtab(smmu, sid))
+		return;
+
+	rste = (struct arm_smmu_ste *)get_zeroed_page(GFP_KERNEL);
+	if (!rste) {
+		dev_err(smmu->dev, "failed to allocate realm ste page\n");
+		return;
+	}
+
+	lvl_strtab = !!(smmu->features & ARM_SMMU_FEAT_2_LVL_STRTAB);
+	memcpy(rste, target, sizeof(struct arm_smmu_ste));
+
+	if (rste->data[3] & STRTAB_STE_3_S2TTB_MASK) {
+		ns_vttbr = rme_get_ns_vttbr(master->dev);
+		rste->data[3] =  ns_vttbr & STRTAB_STE_3_S2TTB_MASK;
+	}
+
+	if (rmi_smmu_ste_write(smmu->realm.ioaddr, sid, virt_to_phys(rste),
+			       lvl_strtab))
+		dev_err(smmu->dev, "failed to write realm ste\n");
+
+	free_page((unsigned long)rste);
+}
+
 static bool is_realm_dev_attach(struct arm_smmu_domain *smmu_domain)
 {
-	return smmu_domain->realm;
+	return smmu_domain->realm || smmu_domain->pcipc_ns;
 }
 
 static bool is_realm_dev_detach(struct arm_smmu_domain *smmu_domain,
 				struct arm_smmu_master *master)
 {
 	if (!smmu_domain->realm && rme_is_realm_dev(master->dev))
+		return true;
+	else if (!smmu_domain->pcipc_ns && rme_is_pcipc_ns_dev(master->dev))
 		return true;
 	else
 		return false;
@@ -175,7 +261,7 @@ void realm_smmu_attach_dev(struct arm_smmu_domain *smmu_domain,
 {
 	int i, j;
 	bool attach;
-	u64 vttbr;
+	u64 vttbr, ns_vttbr;
 	struct arm_smmu_device *smmu = master->smmu;
 	struct realm_smmu_device *realm = &smmu->realm;
 	const struct io_pgtable_cfg *pgtbl_cfg =
@@ -195,10 +281,12 @@ void realm_smmu_attach_dev(struct arm_smmu_domain *smmu_domain,
 	else
 		return;
 
-	vttbr = pgtbl_cfg->arm_lpae_s2_cfg.vttbr;
+	vttbr = pgtbl_cfg->realm_s2_cfg.vttbr;
+	ns_vttbr = pgtbl_cfg->realm_s2_cfg.ns_vttbr;
 
 	if (attach)
-		rme_add_dev_entry(dev, vttbr, smmu_domain->realm);
+		rme_add_dev_entry(dev, vttbr, smmu_domain->realm, ns_vttbr,
+				  smmu_domain->pcipc_ns);
 	else
 		rme_remove_dev_entry(dev);
 
