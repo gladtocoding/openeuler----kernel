@@ -224,6 +224,10 @@ struct rec_enter {
 #define RMI_EXIT_RIPAS_CHANGE		0x04
 #define RMI_EXIT_HOST_CALL		0x05
 #define RMI_EXIT_SERROR			0x06
+#ifdef CONFIG_HISI_CCADA_HOST
+#define RMI_EXIT_DEV_VALIDATE		0xB
+#define RMI_EXIT_DEV_START		0xC
+#endif
 
 struct rec_exit {
 	union { /* 0x000 */
@@ -276,7 +280,15 @@ struct rec_exit {
 		struct {
 			u8 pmu_ovf_status;
 		};
-		u8 padding7[0x100];
+		u8 padding7[0x80];
+	};
+	union { /* 0x780 */
+		struct {
+			u16 guest_dev_bdf;
+			u16 dev_bdf;
+			bool valid;
+		};
+		u8 padding8[0x20];
 	};
 };
 
