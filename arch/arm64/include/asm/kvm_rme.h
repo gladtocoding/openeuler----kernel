@@ -64,6 +64,11 @@ struct realm {
 	unsigned long num_aux;
 	unsigned int vmid;
 	unsigned int ia_bits;
+#ifndef __GENKSYMS__
+#ifdef CONFIG_HISI_CCADA_HOST
+	struct list_head rdev_list;
+#endif
+#endif
 };
 
 /**
