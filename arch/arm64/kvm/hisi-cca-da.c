@@ -546,3 +546,93 @@ err_detach:
 
 	return ret;
 }
+
+static struct pci_dev *find_pdev_by_bdf(u16 dev_bdf)
+{
+	unsigned int bus, slot, fn;
+
+	bus = (dev_bdf >> 8) & 0xff;
+	slot = (dev_bdf >> 3) & 0x1f;
+	fn = dev_bdf & 0x7;
+
+	/* Only support domain 0 */
+	return pci_get_domain_bus_and_slot(0, bus, PCI_DEVFN(slot, fn));
+}
+
+static void complete_dev_validate(unsigned long rd_phys, unsigned long rec_phys,
+				  unsigned long dev_bdf, unsigned long guest_dev_bdf)
+{
+	int ret;
+
+	ret = rmi_dev_validate(rd_phys, rec_phys, dev_bdf, guest_dev_bdf);
+	/*
+	 * if ret == RMI_ERROR_DEV_INFO, it means the device is not found in RMM,
+	 * which is definitely not realm
+	 */
+	WARN_ON(ret && ret != RMI_ERROR_DEV_INFO);
+}
+
+int kvm_arm_vcpu_rme_dev_validate(struct kvm_vcpu *vcpu,
+				  struct kvm_arm_rme_dev_validate *args)
+{
+	if (!vcpu || !args || !_vcpu_is_rec(vcpu))
+		return -EINVAL;
+
+	/* Host dev bdf does not refer to a VFIO dev, no need to validate */
+	if (!args->vfio_dev)
+		return 0;
+
+	/* Record host pdev bdf in rec, complete dev validate in rec pre enter */
+	vcpu->arch.rec->run->exit.dev_bdf = args->dev_bdf;
+	vcpu->arch.rec->run->exit.valid = true;
+
+	return 0;
+}
+
+static void complete_dev_start(unsigned long rd_phys, unsigned long rec_phys,
+			       unsigned long dev_bdf, unsigned long guest_dev_bdf,
+			       struct pci_dev *pdev)
+{
+	WARN_ON(rmi_dev_start(rd_phys, rec_phys, dev_bdf, guest_dev_bdf));
+}
+
+void kvm_complete_dev_op(struct kvm_vcpu *vcpu, int op)
+{
+	phys_addr_t rd_phys, rec_phys;
+	u16 dev_bdf, guest_dev_bdf;
+	struct realm_rec *rec;
+	struct pci_dev *pdev;
+	struct realm *realm;
+	struct kvm *kvm;
+
+	if (!vcpu || !_vcpu_is_rec(vcpu) ||
+	    kvm_realm_state(vcpu->kvm) != REALM_STATE_ACTIVE ||
+	    (op != RMI_EXIT_DEV_VALIDATE && op != RMI_EXIT_DEV_START))
+		return;
+
+	kvm = vcpu->kvm;
+	realm = &kvm->arch.realm;
+	rec = vcpu->arch.rec;
+
+	/* Host dev bdf is invalid, not a vfio dev */
+	if (!rec->run->exit.valid)
+		return;
+
+	pdev = find_pdev_by_bdf(rec->run->exit.dev_bdf);
+	if (!pdev) {
+		pr_err("Invalid host dev bdf %#x\n", rec->run->exit.dev_bdf);
+		return;
+	}
+
+	dev_bdf = rec->run->exit.dev_bdf;
+	guest_dev_bdf = rec->run->exit.guest_dev_bdf;
+	rec_phys = virt_to_phys(rec->rec_page);
+	rd_phys = virt_to_phys(realm->rd);
+
+	if (op == RMI_EXIT_DEV_VALIDATE)
+		complete_dev_validate(rd_phys, rec_phys, dev_bdf, guest_dev_bdf);
+	else if (op == RMI_EXIT_DEV_START)
+		complete_dev_start(rd_phys, rec_phys, dev_bdf, guest_dev_bdf, pdev);
+
+	pci_dev_put(pdev);
+}

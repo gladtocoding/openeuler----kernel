@@ -569,6 +569,32 @@ static inline int rmi_dev_exit(unsigned long bdf)
 
 	return regs.a0;
 }
+
+static inline int rmi_dev_validate(unsigned long rd_phys, unsigned long rec_phys,
+				   unsigned long dev_bdf, unsigned long guest_dev_bdf)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_DEV_VALIDATE,
+		rd_phys, rec_phys, dev_bdf, guest_dev_bdf
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int rmi_dev_start(unsigned long rd_phys, unsigned long rec_phys,
+				unsigned long dev_bdf, unsigned long guest_dev_bdf)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_DEV_START,
+		rd_phys, rec_phys, dev_bdf, guest_dev_bdf
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
 #endif
 
 #endif /* __ASM_RMI_CMDS_H */
