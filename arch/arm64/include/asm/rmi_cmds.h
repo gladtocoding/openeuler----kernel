@@ -582,11 +582,13 @@ static inline int rmi_dev_delegate(unsigned long bdf, unsigned long root_bdf)
 	return regs.a0;
 }
 
-static inline int rmi_dev_attach(unsigned long dev_bdf, unsigned long rd)
+static inline int rmi_dev_attach(unsigned long dev_bdf, unsigned long rd,
+				 unsigned long smmu_addr, unsigned long s2_vmid,
+				 unsigned long lvl_strtab)
 {
 	struct arm_smccc_1_2_regs regs = {
 		SMC_RMI_HISI_EXT, CCADA_DEV_ATTACH,
-		dev_bdf, rd
+		dev_bdf, rd, smmu_addr, s2_vmid, lvl_strtab
 	};
 
 	arm_smccc_1_2_smc(&regs, &regs);
@@ -620,11 +622,12 @@ static inline int rmi_dev_validate(unsigned long rd_phys, unsigned long rec_phys
 }
 
 static inline int rmi_dev_start(unsigned long rd_phys, unsigned long rec_phys,
-				unsigned long dev_bdf, unsigned long guest_dev_bdf)
+				unsigned long dev_bdf, unsigned long guest_dev_bdf,
+				unsigned long smmu_addr)
 {
 	struct arm_smccc_1_2_regs regs = {
 		SMC_RMI_HISI_EXT, CCADA_DEV_START,
-		rd_phys, rec_phys, dev_bdf, guest_dev_bdf
+		rd_phys, rec_phys, dev_bdf, guest_dev_bdf, smmu_addr
 	};
 
 	arm_smccc_1_2_smc(&regs, &regs);
