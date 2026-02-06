@@ -19,6 +19,7 @@
 #include "ubcore_connect_bonding.h"
 #include "ubcore_genl.h"
 #include "ubcm/ub_cm.h"
+#include "ubmgr/ubmgr.h"
 
 #define UBCORE_LOG_FILE_PERMISSION (0644)
 
@@ -56,19 +57,27 @@ static int __init ubcore_init(void)
 
 	ret = ubcore_create_workqueues();
 	if (ret != 0) {
-		ubcore_log_err("Failed to create all the workqueues, ret = %d\n", ret);
+		ubcore_log_err("Failed to create workqueues, ret:%d\n", ret);
 		goto create_wq;
 	}
 
 	ret = ubcm_init();
 	if (ret != 0) {
-		pr_err("Failed to init ubcm, ret: %d.\n", ret);
+		pr_err("Failed to init ubcm, ret:%d.\n", ret);
 		goto ubcm;
+	}
+
+	ret = ubmgr_init();
+	if (ret != 0) {
+		pr_err("Failed to init ubmgr, ret:%d.\n", ret);
+		goto ubmgr;
 	}
 
 	ubcore_log_info("ubcore module init success.\n");
 	return 0;
 
+ubmgr:
+	ubcm_uninit();
 ubcm:
 	ubcore_destroy_workqueues();
 create_wq:
@@ -97,6 +106,7 @@ static void __exit ubcore_exit(void)
 module_init(ubcore_init);
 module_exit(ubcore_exit);
 
-MODULE_DESCRIPTION("URMA memory semantic kernel module for direct remote memory access.");
+MODULE_DESCRIPTION("URMA memory semantic kernel module for "
+		   "direct remote memory access.");
 MODULE_AUTHOR("huawei");
 MODULE_LICENSE("GPL");
