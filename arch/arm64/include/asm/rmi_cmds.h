@@ -142,6 +142,42 @@ static inline int rmi_granule_undelegate(unsigned long phys)
 	return res.a0;
 }
 
+#define GRANULE_DELEGATE_SIZE 4096
+
+static inline int granule_undelegate_range(unsigned long phys, size_t size)
+{
+	size_t off;
+	int ret;
+
+	if (!phys)
+		return -EINVAL;
+
+	for (off = 0; off < size; off += GRANULE_DELEGATE_SIZE) {
+		ret = rmi_granule_undelegate(phys + off);
+		if (ret)
+			return ret;
+	}
+
+	return 0;
+}
+
+static inline int granule_delegate_range(unsigned long phys, size_t size)
+{
+	size_t off;
+	int ret = 0;
+
+	for (off = 0; off < size; off += GRANULE_DELEGATE_SIZE) {
+		ret = rmi_granule_delegate(phys + off);
+		if (ret)
+			break;
+	}
+
+	if (ret)
+		granule_undelegate_range(phys, off - GRANULE_DELEGATE_SIZE);
+
+	return ret;
+}
+
 /**
  * rmi_psci_complete() - Complete pending PSCI command
  * @calling_rec: PA of the calling REC
@@ -738,6 +774,20 @@ static inline int rmi_smmu_reg_write64(unsigned long ioaddr, unsigned long reg,
 {
 	return rmi_smmu_reg_write(ioaddr, reg, SMMU_R_REG_64_BIT, value);
 }
+
+static inline int rmi_smmu_config(unsigned long config, unsigned long ioaddr,
+				  unsigned long ns_params)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_SMMU_CONFIG,
+		config, ioaddr, ns_params
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
 #endif
 
 #endif /* __ASM_RMI_CMDS_H */
