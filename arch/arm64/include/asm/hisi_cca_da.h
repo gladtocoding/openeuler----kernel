@@ -22,8 +22,10 @@ struct rdev_node {
 struct realm_dev_entry {
 	struct device *dev;
 	u64 vttbr;
+	u64 ns_vttbr;
 	u64 msi_iova;
 	bool realm;
+	bool pcipc_ns;
 	struct hlist_node node;
 };
 
@@ -39,10 +41,18 @@ int kvm_arm_vcpu_rme_dev_validate(struct kvm_vcpu *vcpu,
 				  struct kvm_arm_rme_dev_validate *args);
 void kvm_complete_dev_op(struct kvm_vcpu *vcpu, int op);
 
+void hisi_pcipc_ns_add(const struct pci_device_id *id_table);
+void hisi_pcipc_ns_remove(const struct pci_device_id *id_table);
+bool is_hisi_pcipc_ns(struct device *dev);
+
 struct realm *rme_get_realm(u64 vttbr);
-void rme_add_dev_entry(struct device *dev, u64 vttbr, bool realm);
+void rme_add_dev_entry(struct device *dev, u64 vttbr, bool realm, u64 ns_vttbr,
+		       bool pcipc_ns);
+u64 rme_get_ns_vttbr(struct device *dev);
 void rme_update_msi_iova(u64 vttbr, u64 msi_iova);
 bool rme_is_realm_dev(struct device *dev);
+bool rme_is_pcipc_ns_dev(struct device *dev);
+
 void rme_remove_dev_entry(struct device *dev);
 
 #endif
