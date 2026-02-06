@@ -526,6 +526,7 @@ static int virtio_pci_probe(struct pci_dev *pci_dev,
 	int rc;
 
 	enable_swiotlb_for_cvm_dev(&pci_dev->dev, true);
+	enable_swiotlb_for_realm_dev(&pci_dev->dev, true);
 
 	/* allocate our structure and fill it out */
 	vp_dev = kzalloc(sizeof(struct virtio_pci_device), GFP_KERNEL);

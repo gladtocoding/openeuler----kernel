@@ -30,6 +30,7 @@
 #include <linux/highmem.h>
 #include <linux/spinlock.h>
 #include <linux/virtcca_cvm_domain.h>
+#include <asm/realm_guest.h>
 
 struct virtio_pci_vq_info {
 	/* the actual virtqueue */
