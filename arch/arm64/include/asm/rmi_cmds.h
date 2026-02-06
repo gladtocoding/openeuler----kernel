@@ -805,6 +805,21 @@ static inline int rmi_smmu_read_event(unsigned long ioaddr, u64 *evt)
 	return regs.a0;
 }
 
+static inline int rmi_smmu_send_cmdlist(unsigned long ioaddr,
+					unsigned long rcmds,
+					unsigned long n,
+					unsigned long sync)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_SMMU_SEND_CMDLIST,
+		ioaddr, rcmds, n, sync
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
 #endif
 
 #endif /* __ASM_RMI_CMDS_H */
