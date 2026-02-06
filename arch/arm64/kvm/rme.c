@@ -1520,6 +1520,12 @@ int _kvm_rec_pre_enter(struct kvm_vcpu *vcpu)
 	case RMI_EXIT_RIPAS_CHANGE:
 		kvm_complete_ripas_change(vcpu);
 		break;
+#ifdef CONFIG_HISI_CCADA_HOST
+	case RMI_EXIT_DEV_VALIDATE:
+	case RMI_EXIT_DEV_START:
+		kvm_complete_dev_op(vcpu, rec->run->exit.exit_reason);
+		break;
+#endif
 	}
 
 	return 1;
