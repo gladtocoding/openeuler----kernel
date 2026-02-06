@@ -55,4 +55,20 @@ bool rme_is_pcipc_ns_dev(struct device *dev);
 
 void rme_remove_dev_entry(struct device *dev);
 
+bool rme_dev_pci_read_msi_msg(struct msi_desc *desc, struct msi_msg *msg);
+bool rme_dev_pci_write_msg_msi(struct msi_desc *desc, struct msi_msg *msg);
+void rme_dev_fix_msi_address(struct msi_desc *desc, struct msi_msg *msg);
+bool rme_dev_msix_prepare_msi_desc(struct pci_dev *dev, struct msi_desc *desc);
+bool rme_dev_pci_msix_write_vector_ctrl(struct msi_desc *desc, u32 ctrl);
+bool rme_dev_pci_msix_mask(struct msi_desc *desc);
+bool rme_dev_msix_mask_all(struct pci_dev *dev, int tsize);
+bool ccada_pci_generic_config_read(void __iomem *addr, unsigned char bus_num,
+				   unsigned int devfn, int size, u32 *val);
+bool ccada_pci_generic_config_write(void __iomem *addr, unsigned char bus_num,
+				    unsigned int devfn, int size, u32 val);
+
+u32 readl_hook(void __iomem *addr, struct pci_dev *pdev);
+void writel_hook(u32 val, void __iomem *addr, struct pci_dev *pdev);
+void __raw_writel_hook(u32 val, void __iomem *addr, struct pci_dev *pdev);
+
 #endif
