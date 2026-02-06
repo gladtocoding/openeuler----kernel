@@ -2671,7 +2671,11 @@ void vfio_pci_core_set_params(bool is_nointxmask, bool is_disable_vga,
 {
 	nointxmask = is_nointxmask;
 	disable_vga = is_disable_vga;
+#ifdef CONFIG_HISI_CCADA_HOST
+	disable_idle_d3 = true;
+#else
 	disable_idle_d3 = is_disable_idle_d3;
+#endif
 }
 EXPORT_SYMBOL_GPL(vfio_pci_core_set_params);
 
