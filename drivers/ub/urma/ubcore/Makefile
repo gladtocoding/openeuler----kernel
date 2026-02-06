@@ -36,6 +36,11 @@ ubcm/ubcm_genl.o \
 ubcm/ub_cm.o \
 ubcm/ubmad_datapath.o \
 ubcore_umem.o \
+<<<<<<< HEAD
+=======
+ubmgr/ubmgr.o \
+ubmgr/ubmgr_ping.o \
+>>>>>>> aeb72789796e... urma: add ping server
 ubmgr/ubmgr_topo.o
 
 obj-$(CONFIG_UB_URMA) += ubcore.o
