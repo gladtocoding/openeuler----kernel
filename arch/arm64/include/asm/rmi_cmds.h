@@ -505,4 +505,34 @@ static inline int rmi_rtt_unmap_unprotected(unsigned long rd,
 	return res.a0;
 }
 
+#ifdef CONFIG_HISI_CCADA_HOST
+static inline int rmi_dev_init(unsigned long dev_bdf, unsigned long pa)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_DEV_INIT,
+		dev_bdf, pa
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int rmi_root_dev_delegate(unsigned long params_addr,
+					unsigned long *out_dev_bdf)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCADA_ROOT_DEV_DELEGATE,
+		params_addr
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	if (regs.a0 == RMI_ERROR_DEV_INFO)
+		*out_dev_bdf = regs.a1;
+
+	return regs.a0;
+}
+#endif
+
 #endif /* __ASM_RMI_CMDS_H */
