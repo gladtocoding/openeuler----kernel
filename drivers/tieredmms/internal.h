@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 #include <linux/kallsyms.h>
 #include <linux/kprobes.h>
 
@@ -11,7 +12,6 @@ typedef struct mem_cgroup *(*mem_cgroup_iter_ptr)(
 typedef void (*lru_add_drain_ptr)(void);
 typedef void (*mem_cgroup_calculate_protection_ptr)(struct mem_cgroup *root,
 						    struct mem_cgroup *memcg);
-#if KERNEL_VERSION(6, 6, 0) == LINUX_VERSION_CODE
 typedef int (*__isolate_lru_folio_prepare_ptr)(struct folio *folio,
 					       isolate_mode_t mode);
 struct uncharge_gather {
@@ -25,14 +25,11 @@ typedef int (*uncharge_folio_ptr)(struct folio *folio,
 				  struct uncharge_gather *ug);
 typedef void (*uncharge_batch_ptr)(const struct uncharge_gather *ug);
 void mem_cgroup_uncharge_list(struct list_head *folio_list);
-#endif
 
-#if KERNEL_VERSION(6, 6, 0) == LINUX_VERSION_CODE
 typedef int (*migrate_pages_ptr)(struct list_head *l, new_folio_t new,
 				 free_folio_t free, unsigned long private,
 				 enum migrate_mode mode, int reason,
-				 unsigned int *ret_succeeded);
-#endif
+				 unsigned *ret_succeeded);
 
 typedef void (*__mod_lruvec_state_ptr)(struct lruvec *lruvec,
 				       enum node_stat_item idx, int val);
