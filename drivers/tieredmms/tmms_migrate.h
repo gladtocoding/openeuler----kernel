@@ -63,6 +63,3 @@ extern void buff_kworker_stop(mmap_info *info);
 extern int init_kallsyms(void);
 extern void mark_direct_demotion(void);
 extern void cooling(void);
-/*extern int kmigraterd_init(void);
-extern void kmigraterd_stop(void); */
-//extern unsigned long get_total_pgnum(void);
