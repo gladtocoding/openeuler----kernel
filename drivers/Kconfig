@@ -256,4 +256,6 @@ source "drivers/coda/Kconfig"
 
 source "drivers/arm/Kconfig"
 
+source "drivers/tieredmms/Kconfig"
+
 endmenu
