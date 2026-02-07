@@ -1,0 +1,3 @@
+config TIEREDMMS
+	tristate "Tiered Memory Management Support"
+	default m
