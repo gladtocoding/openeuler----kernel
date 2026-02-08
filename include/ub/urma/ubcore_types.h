@@ -2113,6 +2113,13 @@ struct ubcore_ops {
 	 */
 	int (*unregister_seg)(struct ubcore_target_seg *tseg);
 
+	/** quiesce memory region (hardware silence)
+	 * @param[in] dev: the ub device handle;
+	 * @param[in] lkey: the memory region key to quiesce;
+	 * @return: 0 on success, other value on error
+	 */
+	int (*quiesce_mr)(struct ubcore_device *dev, u32 lkey);
+
 	/** import a remote segment to ubep
 	 * @param[in] dev: the ub device handle;
 	 * @param[in] cfg: segment attributes and import configurations
@@ -3044,6 +3051,15 @@ struct ubcore_umem {
 	union ubcore_umem_flag flag;
 	struct sg_table sg_head;
 	uint32_t nmap;
+	/* DMA managed memory fields */
+	struct kref refcount;		/* Kernel reference count */
+	struct page **pages;		/* Physical pages array (kernel owned) */
+	int npages;			/* Number of pages */
+	u32 lkey;			/* Hardware registration handle (LKey) */
+	struct work_struct free_work;	/* Async release work */
+	struct list_head vma_list;	/* VMA mapping list */
+	struct mutex vma_mutex;		/* Protect vma_list */
+	bool kernel_owned;		/* True if pages are kernel allocated */
 };
 
 enum ubcore_net_addr_op {
