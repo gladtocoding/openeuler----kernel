@@ -595,6 +595,6 @@ bool mpam_cpbm_hisi_check_invalid(struct rdt_resource *r, unsigned long val);
 int mpam_resctrl_prepare_offline(void);
 
 u32 req2intpartid(u32 reqpartid);
-u32 get_num_reqpartid_per_closid(void);
+u32 get_num_reqpartid(void);
 
 #endif /* MPAM_INTERNAL_H */
