@@ -1465,7 +1465,16 @@ u32 resctrl_arch_get_config(struct rdt_resource *r, struct rdt_domain *d,
 	dom = container_of(d, struct mpam_resctrl_dom, resctrl_dom);
 	cprops = &res->class->props;
 
-	partid = resctrl_get_config_index(closid, type);
+	/*
+	 * When CDP is enabled, but the resource doesn't support it, we
+	 * need to get the configuration from the CDP_DATA resctrl_conf_type
+	 * which is same as the CDP_CODE one.
+	 */
+	if (mpam_resctrl_hide_cdp(r->rid))
+		partid = resctrl_get_config_index(closid, CDP_DATA);
+	else
+		partid = resctrl_get_config_index(closid, type);
+
 	cfg = &dom->comp->cfg[partid];
 
 	switch (r->rid) {
@@ -1581,7 +1590,16 @@ int resctrl_arch_update_one(struct rdt_resource *r, struct rdt_domain *d,
 	dom = container_of(d, struct mpam_resctrl_dom, resctrl_dom);
 	cprops = &res->class->props;
 
-	partid = resctrl_get_config_index(closid, t);
+	/*
+	 * When CDP is enabled, but the resource doesn't support it, we
+	 * need to get the configuration from the CDP_DATA resctrl_conf_type
+	 * which is same as the CDP_CODE one.
+	 */
+	if (mpam_resctrl_hide_cdp(r->rid))
+		partid = resctrl_get_config_index(closid, CDP_DATA);
+	else
+		partid = resctrl_get_config_index(closid, t);
+
 	if (!r->alloc_capable || partid >= resctrl_arch_get_num_closid(r))
 		return -EINVAL;
 
