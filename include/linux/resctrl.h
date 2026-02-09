@@ -438,6 +438,24 @@ void resctrl_arch_reset_rmid_all(struct rdt_resource *r, struct rdt_domain *d);
 extern unsigned int resctrl_rmid_realloc_threshold;
 extern unsigned int resctrl_rmid_realloc_limit;
 
+/**
+ * rmid_is_occupied() - Check whether the specified rmid has been allocated
+ *			and is in use.
+ * @closid:	Specify the closid that matches the rmid.
+ * @rmid:	Specify the rmid entry to check status.
+ *
+ * Return:
+ * True if the specified rmid is still in use.
+ */
+bool rmid_is_occupied(u32 closid, u32 rmid);
+
+/**
+ * update_rmid_entry() - Update rmid entry content.
+ * @closid:	Specify the closid that matches the rmid.
+ * @rmid:	Specify the rmid entry to update content.
+ */
+void update_rmid_entry(u32 closid, u32 rmid);
+
 extern bool resctrl_mounted;
 
 int resctrl_init(void);

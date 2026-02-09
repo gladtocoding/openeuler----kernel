@@ -181,6 +181,13 @@ static inline bool resctrl_arch_match_rmid(struct task_struct *tsk, u32 ignored,
 	return READ_ONCE(tsk->rmid) == rmid;
 }
 
+static inline int resctrl_arch_expand_rmid(u32 closid)
+{
+	return -ENOSPC;
+}
+
+static inline void resctrl_arch_shrink_rmid(u32 closid, u32 rmid) {}
+
 static inline void resctrl_sched_in(struct task_struct *tsk)
 {
 	if (static_branch_likely(&rdt_enable_key))
@@ -224,10 +231,6 @@ void resctrl_cpu_detect(struct cpuinfo_x86 *c);
 
 bool resctrl_arch_get_cdp_enabled(enum resctrl_res_level l);
 int resctrl_arch_set_cdp_enabled(enum resctrl_res_level l, bool enable);
-static inline bool resctrl_arch_hide_cdp(enum resctrl_res_level rid)
-{
-	return false;
-};
 
 #else
 

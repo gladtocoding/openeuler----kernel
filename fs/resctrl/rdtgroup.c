@@ -2693,10 +2693,6 @@ static int rdt_get_tree(struct fs_context *fc)
 		goto out;
 	}
 
-	ret = rdtgroup_setup_root(ctx);
-	if (ret)
-		goto out;
-
 	ret = rdt_enable_ctx(ctx);
 	if (ret)
 		goto out_root;
@@ -2708,6 +2704,14 @@ static int rdt_get_tree(struct fs_context *fc)
 	ret = closid_init();
 	if (ret)
 		goto out_schemata_free;
+
+	/*
+	 * Should be called after schemata_list_create() and
+	 * closid_init().
+	 */
+	ret = rdtgroup_setup_root(ctx);
+	if (ret)
+		goto out;
 
 	if (resctrl_arch_mon_capable())
 		flags |= RFTYPE_MON;
@@ -2989,17 +2993,37 @@ static void rmdir_all_sub(void)
 	kernfs_remove(kn_mondata);
 }
 
+static void rdt_destroy_limbo(void)
+{
+	struct rdt_resource *r = resctrl_arch_get_resource(RDT_RESOURCE_L3);
+	struct rdt_domain *d;
+
+	if (!IS_ENABLED(CONFIG_RESCTRL_RMID_DEPENDS_ON_CLOSID))
+		return;
+
+	if (!resctrl_arch_is_llc_occupancy_enabled())
+		return;
+
+	list_for_each_entry(d, &r->domains, list) {
+		if (has_busy_rmid(d)) {
+			__check_limbo(d, true);
+			cancel_delayed_work(&d->cqm_limbo);
+		}
+	}
+}
+
 static void rdt_kill_sb(struct super_block *sb)
 {
 	cpus_read_lock();
 	mutex_lock(&rdtgroup_mutex);
 
-	rdt_disable_ctx();
-
 	/* Put everything back to default values. */
 	resctrl_arch_reset_resources();
 
 	rmdir_all_sub();
+	rdt_destroy_limbo();
+	rdt_disable_ctx();
+
 	if (IS_ENABLED(CONFIG_RESCTRL_FS_PSEUDO_LOCK))
 		rdt_pseudo_lock_release();
 	rdtgroup_default.mode = RDT_MODE_SHAREABLE;
@@ -3981,7 +4005,7 @@ static int rdtgroup_setup_root(struct rdt_fs_context *ctx)
 	ctx->kfc.root = rdt_root;
 	rdtgroup_default.kn = kernfs_root_to_node(rdt_root);
 
-	return 0;
+	return rdtgroup_init_alloc(&rdtgroup_default);
 }
 
 static void rdtgroup_destroy_root(void)

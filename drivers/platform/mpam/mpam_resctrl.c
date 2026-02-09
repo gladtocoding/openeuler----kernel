@@ -136,7 +136,7 @@ int resctrl_arch_set_cdp_enabled(enum resctrl_res_level ignored, bool enable)
 	return 0;
 }
 
-bool resctrl_arch_hide_cdp(enum resctrl_res_level rid)
+static bool mpam_resctrl_hide_cdp(enum resctrl_res_level rid)
 {
 	return cdp_enabled && !resctrl_arch_get_cdp_enabled(rid);
 }
@@ -148,35 +148,114 @@ bool resctrl_arch_hide_cdp(enum resctrl_res_level rid)
  */
 u32 resctrl_arch_get_num_closid(struct rdt_resource *ignored)
 {
+	return mpam_intpartid_max + 1;
+}
+
+u32 get_num_reqpartid(void)
+{
 	return mpam_partid_max + 1;
 }
 
 u32 resctrl_arch_system_num_rmid_idx(void)
 {
 	u8 closid_shift = fls(mpam_pmg_max);
-	u32 num_partid = resctrl_arch_get_num_closid(NULL);
+	u32 num_reqpartid = get_num_reqpartid();
 
-	return num_partid << closid_shift;
+	return num_reqpartid << closid_shift;
 }
 
+static u32 rmid2reqpartid(u32 rmid)
+{
+	u8 pmg_shift = fls(mpam_pmg_max);
+	u32 reqpartid;
+
+	WARN_ON_ONCE(pmg_shift > 8);
+
+	rmid >>= pmg_shift;
+
+	if (cdp_enabled)
+		reqpartid = resctrl_get_config_index(rmid, CDP_DATA);
+	else
+		reqpartid = resctrl_get_config_index(rmid, CDP_NONE);
+
+	return reqpartid;
+}
+
+static u32 rmid2pmg(u32 rmid)
+{
+	u8 pmg_shift = fls(mpam_pmg_max);
+	u32 pmg_mask = ~(~0 << pmg_shift);
+
+	return rmid & pmg_mask;
+}
+
+static u32 partid2closid(u32 partid)
+{
+	if (cdp_enabled)
+		partid >>= 1;
+
+	return partid;
+}
+
+static u32 req_pmg2rmid(u32 reqpartid, u32 pmg)
+{
+	u32 rmid;
+	u8 pmg_shift = fls(mpam_pmg_max);
+	u32 pmg_mask = ~(~0 << pmg_shift);
+
+	rmid = partid2closid(reqpartid);
+
+	return (rmid << pmg_shift) | (pmg & pmg_mask);
+}
+
+static u32 *reqpartid_map;
+
+u32 req2intpartid(u32 reqpartid)
+{
+	WARN_ON_ONCE(reqpartid >= get_num_reqpartid());
+
+	/*
+	 * Directly return intPartid in case that mpam_reset_ris() access
+	 * NULL pointer.
+	 */
+	if (reqpartid < resctrl_arch_get_num_closid(NULL))
+		return reqpartid;
+
+	return reqpartid_map[reqpartid];
+}
+
+/*
+ * To avoid the reuse of rmid across multiple control groups, check
+ * the incoming closid to prevent rmid from being reallocated by
+ * resctrl_find_free_rmid().
+ *
+ * If the closid and rmid do not match upon inspection, immediately
+ * returns an invalid rmid. A valid rmid must not exceed 24 bits.
+ */
 u32 resctrl_arch_rmid_idx_encode(u32 closid, u32 rmid)
 {
-	u8 closid_shift = fls(mpam_pmg_max);
+	u32 reqpartid = rmid2reqpartid(rmid);
 
-	BUG_ON(closid_shift > 8);
+	/* When enable CDP mode, needs to filter invalid rmid entry out */
+	if (reqpartid >= get_num_reqpartid())
+		return U32_MAX;
 
-	return (closid << closid_shift) | rmid;
+	if (closid != partid2closid(req2intpartid(reqpartid)))
+		return U32_MAX;
+
+	return rmid;
 }
 
 void resctrl_arch_rmid_idx_decode(u32 idx, u32 *closid, u32 *rmid)
 {
-	u8 closid_shift = fls(mpam_pmg_max);
-	u32 pmg_mask = ~(~0 << closid_shift);
+	u32 reqpartid = rmid2reqpartid(idx);
+	u32 intpartid = req2intpartid(reqpartid);
 
-	BUG_ON(closid_shift > 8);
+	if (rmid)
+		*rmid = idx;
 
-	*closid = idx >> closid_shift;
-	*rmid = idx & pmg_mask;
+	if (closid)
+		*closid = partid2closid(intpartid);
 }
 
 void resctrl_sched_in(struct task_struct *tsk)
@@ -186,23 +265,22 @@ void resctrl_sched_in(struct task_struct *tsk)
 	mpam_thread_switch(tsk);
 }
 
-void resctrl_arch_set_cpu_default_closid_rmid(int cpu, u32 closid, u32 pmg)
+void resctrl_arch_set_cpu_default_closid_rmid(int cpu, u32 closid, u32 rmid)
 {
-	BUG_ON(closid > U16_MAX);
-	BUG_ON(pmg > U8_MAX);
+	u32 reqpartid = rmid2reqpartid(rmid);
+	u32 pmg = rmid2pmg(rmid);
 
-	if (!cdp_enabled) {
-		mpam_set_cpu_defaults(cpu, closid, closid, pmg, pmg);
-	} else {
+	WARN_ON_ONCE(reqpartid > U16_MAX);
+	WARN_ON_ONCE(pmg > U8_MAX);
+
+	if (!cdp_enabled)
+		mpam_set_cpu_defaults(cpu, reqpartid, reqpartid, pmg, pmg);
+	else
 		/*
 		 * When CDP is enabled, resctrl halves the closid range and we
 		 * use odd/even partid for one closid.
 		 */
-		u32 partid_d = resctrl_get_config_index(closid, CDP_DATA);
-		u32 partid_i = resctrl_get_config_index(closid, CDP_CODE);
-
-		mpam_set_cpu_defaults(cpu, partid_d, partid_i, pmg, pmg);
-	}
+		mpam_set_cpu_defaults(cpu, reqpartid, reqpartid + 1, pmg, pmg);
 }
 
 void resctrl_arch_sync_cpu_defaults(void *info)
@@ -221,43 +299,40 @@ void resctrl_arch_sync_cpu_defaults(void *info)
 
 void resctrl_arch_set_closid_rmid(struct task_struct *tsk, u32 closid, u32 rmid)
 {
+	u32 reqpartid = rmid2reqpartid(rmid);
+	u32 pmg = rmid2pmg(rmid);
 
+	WARN_ON_ONCE(reqpartid > U16_MAX);
+	WARN_ON_ONCE(pmg > U8_MAX);
 
-	BUG_ON(closid > U16_MAX);
-	BUG_ON(rmid > U8_MAX);
-
-	if (!cdp_enabled) {
-		mpam_set_task_partid_pmg(tsk, closid, closid, rmid, rmid);
-	} else {
-		u32 partid_d = resctrl_get_config_index(closid, CDP_DATA);
-		u32 partid_i = resctrl_get_config_index(closid, CDP_CODE);
-
-		mpam_set_task_partid_pmg(tsk, partid_d, partid_i, rmid, rmid);
-	}
+	if (!cdp_enabled)
+		mpam_set_task_partid_pmg(tsk, reqpartid, reqpartid, pmg, pmg);
+	else
+		mpam_set_task_partid_pmg(tsk, reqpartid, reqpartid + 1, pmg, pmg);
 }
 
 bool resctrl_arch_match_closid(struct task_struct *tsk, u32 closid)
 {
 	u64 regval = mpam_get_regval(tsk);
-	u32 tsk_closid = FIELD_GET(MPAM_SYSREG_PARTID_D, regval);
+	u32 tsk_partid = FIELD_GET(MPAM1_EL1_PARTID_D, regval);
+
+	tsk_partid = req2intpartid(tsk_partid);
 
 	if (cdp_enabled)
-		tsk_closid >>= 1;
+		tsk_partid >>= 1;
 
-	return tsk_closid == closid;
+	return tsk_partid == closid;
 }
 
 /* The task's pmg is not unique, the partid must be considered too */
 bool resctrl_arch_match_rmid(struct task_struct *tsk, u32 closid, u32 rmid)
 {
 	u64 regval = mpam_get_regval(tsk);
-	u32 tsk_closid = FIELD_GET(MPAM_SYSREG_PARTID_D, regval);
-	u32 tsk_rmid = FIELD_GET(MPAM_SYSREG_PMG_D, regval);
+	u32 tsk_partid = FIELD_GET(MPAM1_EL1_PARTID_D, regval);
+	u32 tsk_pmg = FIELD_GET(MPAM1_EL1_PMG_D, regval);
 
-	if (cdp_enabled)
-		tsk_closid >>= 1;
-
-	return (tsk_closid == closid) && (tsk_rmid == rmid);
+	return (tsk_partid == rmid2reqpartid(rmid)) &&
+	       (tsk_pmg == rmid2pmg(rmid));
 }
 
 #ifdef CONFIG_RESCTRL_IOMMU
@@ -403,29 +478,24 @@ int resctrl_arch_rmid_read(struct rdt_resource	*r, struct rdt_domain *d,
 		num_mon = res->class->props.num_csu_mon;
 
 	cfg.match_pmg = true;
-	cfg.pmg = rmid;
+	cfg.pmg = rmid2pmg(rmid);
 	cfg.opts = resctrl_evt_config_to_mpam(dom->mbm_local_evt_cfg);
+	cfg.partid = rmid2reqpartid(rmid);
+
+	cfg.mon = cfg.partid % num_mon;
+	err = mpam_msmon_read(dom->comp, &cfg, type, val);
+	if (err)
+		return err;
 
 	if (cdp_enabled) {
-		cfg.partid = resctrl_get_config_index(closid, CDP_DATA);
-		cfg.mon = cfg.partid % num_mon;
-		err = mpam_msmon_read(dom->comp, &cfg, type, val);
-		if (err)
-			return err;
-
-		cfg.partid = resctrl_get_config_index(closid, CDP_CODE);
+		cfg.partid += 1;
 		cfg.mon = cfg.partid % num_mon;
 		err = mpam_msmon_read(dom->comp, &cfg, type, &cdp_val);
 		if (!err) {
-			pr_debug("read monitor rmid %u %s:%u CODE/DATA: %lld/%lld\n",
-				resctrl_arch_rmid_idx_encode(closid, rmid),
-				r->name, dom->comp->comp_id, cdp_val, *val);
+			pr_debug("read monitor closid %u rmid %u %s:%u CODE/DATA: %lld/%lld\n",
+				  closid, rmid, r->name, dom->comp->comp_id, cdp_val, *val);
 			*val += cdp_val;
 		}
-	} else {
-		cfg.partid = closid;
-		cfg.mon = cfg.partid % num_mon;
-		err = mpam_msmon_read(dom->comp, &cfg, type, val);
 	}
 
 	return err;
@@ -447,18 +517,14 @@ void resctrl_arch_reset_rmid(struct rdt_resource *r, struct rdt_domain *d,
 	num_mbwu_mon = res->class->props.num_mbwu_mon;
 	cfg.mon = resctrl_arch_rmid_idx_encode(closid, rmid) % num_mbwu_mon;
 	cfg.match_pmg = true;
-	cfg.pmg = rmid;
+	cfg.pmg = rmid2pmg(rmid);
+	cfg.partid = rmid2reqpartid(rmid);
 
 	dom = container_of(d, struct mpam_resctrl_dom, resctrl_dom);
+	mpam_msmon_reset_mbwu(dom->comp, &cfg);
 
 	if (cdp_enabled) {
-		cfg.partid = closid << 1;
-		mpam_msmon_reset_mbwu(dom->comp, &cfg);
-
 		cfg.partid += 1;
-		mpam_msmon_reset_mbwu(dom->comp, &cfg);
-	} else {
-		cfg.partid = closid;
 		mpam_msmon_reset_mbwu(dom->comp, &cfg);
 	}
 }
@@ -1164,6 +1230,154 @@ static int mpam_resctrl_resource_init(struct mpam_resctrl_res *res)
 	return 0;
 }
 
+static int reqpartid_init(void)
+{
+	int req_num, idx;
+
+	req_num = get_num_reqpartid();
+	reqpartid_map = kcalloc(req_num, sizeof(u32), GFP_KERNEL);
+	if (!reqpartid_map)
+		return -ENOMEM;
+
+	for (idx = 0; idx < req_num; idx++)
+		reqpartid_map[idx] = idx;
+
+	return 0;
+}
+
+void reqpartid_exit(void)
+{
+	kfree(reqpartid_map);
+}
+
+void update_rmid_entries_for_reqpartid(u32 reqpartid)
+{
+	int pmg;
+	u32 intpartid = reqpartid_map[reqpartid];
+	u32 closid = partid2closid(intpartid);
+
+	for (pmg = 0; pmg <= mpam_pmg_max; pmg++)
+		update_rmid_entry(closid, req_pmg2rmid(reqpartid, pmg));
+}
+
+static int check_narrow_mkdir_limit(u32 closid)
+{
+	u32 intpartid;
+	struct rdt_domain *d;
+	struct mpam_props *cprops;
+	struct mpam_resctrl_res *res;
+	struct mpam_resctrl_dom *dom;
+	struct rdt_resource *r = resctrl_arch_get_resource(RDT_RESOURCE_MBA);
+	struct rdt_resource *r_min = resctrl_arch_get_resource(RDT_RESOURCE_MB_MIN);
+
+	if (cdp_enabled)
+		intpartid = resctrl_get_config_index(closid, CDP_DATA);
+	else
+		intpartid = resctrl_get_config_index(closid, CDP_NONE);
+
+	res = container_of(r, struct mpam_resctrl_res, resctrl_res);
+	cprops = &res->class->props;
+
+	if (mpam_has_feature(mpam_feat_partid_nrw, cprops))
+		return 0;
+
+	if (get_num_reqpartid() == resctrl_arch_get_num_closid(NULL))
+		return 0;
+
+	/* Config has changed */
+	list_for_each_entry(d, &r->domains, list) {
+		dom = container_of(d, struct mpam_resctrl_dom, resctrl_dom);
+
+		if (dom->comp->cfg[intpartid].mbw_max !=
+		    percent_to_mbw_max(r->default_ctrl, cprops->bwa_wd))
+			return -ENOSPC;
+
+		if (dom->comp->cfg[intpartid].mbw_min !=
+		    percent_to_mbw_max(r_min->default_ctrl, cprops->bwa_wd))
+			return -ENOSPC;
+	}
+
+	return 0;
+}
+
+static int mpam_sync_config(u32 reqpartid)
+{
+	struct mpam_component *comp;
+	struct mpam_class *class;
+	int err;
+
+	list_for_each_entry(class, &mpam_classes, classes_list) {
+		list_for_each_entry(comp, &class->components, class_list) {
+			err = mpam_apply_config(comp, reqpartid, NULL, true);
+			if (err)
+				return err;
+		}
+	}
+
+	return 0;
+}
+
+int resctrl_arch_expand_rmid(u32 closid)
+{
+	int i, err;
+
+	err = check_narrow_mkdir_limit(closid);
+	if (err)
+		return err;
+
+	for (i = resctrl_arch_get_num_closid(NULL);
+	     i < get_num_reqpartid(); i++) {
+		if (reqpartid_map[i] >= resctrl_arch_get_num_closid(NULL)) {
+			if (cdp_enabled) {
+				reqpartid_map[i] = resctrl_get_config_index(closid, CDP_DATA);
+				mpam_sync_config(i);
+
+				reqpartid_map[i + 1] = resctrl_get_config_index(closid, CDP_CODE);
+				mpam_sync_config(i + 1);
+
+			} else {
+				reqpartid_map[i] = resctrl_get_config_index(closid, CDP_NONE);
+				mpam_sync_config(i);
+			}
+
+			update_rmid_entries_for_reqpartid(i);
+			return i;
+		}
+	}
+
+	return -ENOSPC;
+}
+
+void resctrl_arch_shrink_rmid(u32 closid, u32 rmid)
+{
+	int pmg;
+	u32 intpartid;
+	int reqpartid = rmid2reqpartid(rmid);
+
+	if (reqpartid < resctrl_arch_get_num_closid(NULL))
+		return;
+
+	if (cdp_enabled)
+		intpartid = resctrl_get_config_index(closid, CDP_DATA);
+	else
+		intpartid = resctrl_get_config_index(closid, CDP_NONE);
+
+	WARN_ON_ONCE(intpartid != req2intpartid(reqpartid));
+
+	for (pmg = 0; pmg <= mpam_pmg_max; pmg++) {
+		if (rmid_is_occupied(closid, req_pmg2rmid(reqpartid, pmg)))
+			break;
+	}
+
+	if (pmg > mpam_pmg_max) {
+		reqpartid_map[reqpartid] = reqpartid;
+		if (cdp_enabled)
+			reqpartid_map[reqpartid + 1] = reqpartid + 1;
+
+		update_rmid_entries_for_reqpartid(reqpartid);
+	}
+}
+
 int mpam_resctrl_setup(void)
 {
 	int err = 0;
@@ -1195,24 +1409,35 @@ int mpam_resctrl_setup(void)
 	}
 	cpus_read_unlock();
 
-	if (!err && !exposed_alloc_capable && !exposed_mon_capable)
-		err = -EOPNOTSUPP;
+	if (err)
+		return err;
 
-	if (!err) {
-		if (!is_power_of_2(mpam_pmg_max + 1)) {
-			/*
-			 * If not all the partid*pmg values are valid indexes,
-			 * resctrl may allocate pmg that don't exist. This
-			 * should cause an error interrupt.
-			 */
-			pr_warn("Number of PMG is not a power of 2! resctrl may misbehave");
-		}
+	if (!exposed_alloc_capable && !exposed_mon_capable)
+		return -EOPNOTSUPP;
 
-		err = resctrl_init();
-		if (!err)
-			WRITE_ONCE(resctrl_enabled, true);
+	err = reqpartid_init();
+	if (err)
+		return err;
+
+	if (!is_power_of_2(mpam_pmg_max + 1)) {
+		/*
+		 * If not all the partid*pmg values are valid indexes,
+		 * resctrl may allocate pmg that don't exist. This
+		 * should cause an error interrupt.
+		 */
+		pr_warn("Number of PMG is not a power of 2! resctrl may misbehave");
 	}
 
+	err = resctrl_init();
+	if (err)
+		goto err;
+
+	WRITE_ONCE(resctrl_enabled, true);
+
+	return 0;
+
+err:
+	reqpartid_exit();
 	return err;
 }
 
@@ -1223,6 +1448,7 @@ void mpam_resctrl_exit(void)
 
 	WRITE_ONCE(resctrl_enabled, false);
 	resctrl_exit();
+	reqpartid_exit();
 }
 
 u32 resctrl_arch_get_config(struct rdt_resource *r, struct rdt_domain *d,
@@ -1246,11 +1472,11 @@ u32 resctrl_arch_get_config(struct rdt_resource *r, struct rdt_domain *d,
 
 	/*
 	 * When CDP is enabled, but the resource doesn't support it, we
-	 * need to get the configuration from the CDP_CODE resctrl_conf_type
-	 * which is same as the CDP_DATA one.
+	 * need to get the configuration from the CDP_DATA resctrl_conf_type
+	 * which is same as the CDP_CODE one.
 	 */
-	if (resctrl_arch_hide_cdp(r->rid))
-		partid = resctrl_get_config_index(closid, CDP_CODE);
+	if (mpam_resctrl_hide_cdp(r->rid))
+		partid = resctrl_get_config_index(closid, CDP_DATA);
 	else
 		partid = resctrl_get_config_index(closid, type);
 
@@ -1325,9 +1551,35 @@ u32 resctrl_arch_get_config(struct rdt_resource *r, struct rdt_domain *d,
 	}
 }
 
+static int check_narrow_config_limit(struct rdt_resource *r, u32 intpartid,
+				     struct mpam_props *cprops, u32 cfg_val)
+{
+	int reqpartid;
+	int req_num = get_num_reqpartid();
+	int closid_num = resctrl_arch_get_num_closid(NULL);
+
+	if (mpam_has_feature(mpam_feat_partid_nrw, cprops))
+		return 0;
+
+	if (req_num == closid_num)
+		return 0;
+
+	if (cfg_val == r->default_ctrl)
+		return 0;
+
+	/* Already deploys reqPartid */
+	for (reqpartid = closid_num; reqpartid < req_num; reqpartid++) {
+		if (req2intpartid(reqpartid) == intpartid)
+			return -EPERM;
+	}
+
+	return 0;
+}
+
 int resctrl_arch_update_one(struct rdt_resource *r, struct rdt_domain *d,
 			    u32 closid, enum resctrl_conf_type t, u32 cfg_val)
 {
+	int err;
 	u32 partid;
 	struct mpam_config cfg;
 	struct mpam_props *cprops;
@@ -1343,7 +1595,16 @@ int resctrl_arch_update_one(struct rdt_resource *r, struct rdt_domain *d,
 	dom = container_of(d, struct mpam_resctrl_dom, resctrl_dom);
 	cprops = &res->class->props;
 
-	partid = resctrl_get_config_index(closid, t);
+	/*
+	 * When CDP is enabled, but the resource doesn't support it, we
+	 * need to get the configuration from the CDP_DATA resctrl_conf_type
+	 * which is same as the CDP_CODE one.
+	 */
+	if (mpam_resctrl_hide_cdp(r->rid))
+		partid = resctrl_get_config_index(closid, CDP_DATA);
+	else
+		partid = resctrl_get_config_index(closid, t);
+
 	if (!r->alloc_capable || partid >= resctrl_arch_get_num_closid(r))
 		return -EINVAL;
 
@@ -1381,12 +1642,20 @@ int resctrl_arch_update_one(struct rdt_resource *r, struct rdt_domain *d,
 			mpam_set_feature(mpam_feat_mbw_part, &cfg);
 			break;
 		} else if (mpam_has_feature(mpam_feat_mbw_max, cprops)) {
+			err = check_narrow_config_limit(r, partid, cprops, cfg_val);
+			if (err)
+				return err;
+
 			cfg.mbw_max = percent_to_mbw_max(cfg_val, cprops->bwa_wd);
 			mpam_set_feature(mpam_feat_mbw_max, &cfg);
 			break;
 		}
 		return -EINVAL;
 	case RDT_RESOURCE_MB_MIN:
+		err = check_narrow_config_limit(r, partid, cprops, cfg_val);
+		if (err)
+			return err;
+
 		cfg.mbw_min = percent_to_mbw_max(cfg_val, cprops->bwa_wd);
 		mpam_set_feature(mpam_feat_mbw_min, &cfg);
 		break;
@@ -1398,7 +1667,22 @@ int resctrl_arch_update_one(struct rdt_resource *r, struct rdt_domain *d,
 		return -EINVAL;
 	}
 
-	return mpam_apply_config(dom->comp, partid, &cfg);
+	/*
+	 * When CDP is enabled, but the resource doesn't support it, we need to
+	 * apply the same configuration to the other partid.
+	 */
+	if (mpam_resctrl_hide_cdp(r->rid)) {
+		partid = resctrl_get_config_index(closid, CDP_CODE);
+		err = mpam_apply_config(dom->comp, partid, &cfg, false);
+		if (err)
+			return err;
+
+		partid = resctrl_get_config_index(closid, CDP_DATA);
+		return mpam_apply_config(dom->comp, partid, &cfg, false);
+
+	} else {
+		return mpam_apply_config(dom->comp, partid, &cfg, false);
+	}
 }
 
 /* TODO: this is IPI heavy */

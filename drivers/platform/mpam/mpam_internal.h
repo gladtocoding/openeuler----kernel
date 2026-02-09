@@ -58,6 +58,7 @@ struct mpam_msc
 	bool			error_irq_requested;
 	bool			error_irq_hw_enabled;
 	u16			partid_max;
+	u16			intpartid_max;
 	u8			pmg_max;
 	unsigned long		ris_idxs[128 / BITS_PER_LONG];
 	u32			ris_max;
@@ -303,6 +304,7 @@ extern struct srcu_struct mpam_srcu;
 
 /* System wide partid/pmg values */
 extern u16 mpam_partid_max;
+extern u16 mpam_intpartid_max;
 extern u8 mpam_pmg_max;
 
 /* Scheduled work callback to enable mpam once all MSC have been probed */
@@ -312,7 +314,7 @@ void mpam_disable(struct work_struct *work);
 void mpam_reset_class(struct mpam_class *class);
 
 int mpam_apply_config(struct mpam_component *comp, u16 partid,
-		      struct mpam_config *cfg);
+		      struct mpam_config *cfg, bool force);
 
 int mpam_msmon_read(struct mpam_component *comp, struct mon_cfg *ctx,
 		    enum mpam_device_features, u64 *val);
@@ -591,5 +593,8 @@ bool mpam_cpbm_hisi_check_invalid(struct rdt_resource *r, unsigned long val);
 #define MSMON_CAPT_EVNT_NOW    BIT(0)
 
 int mpam_resctrl_prepare_offline(void);
+
+u32 req2intpartid(u32 reqpartid);
+u32 get_num_reqpartid(void);
 
 #endif /* MPAM_INTERNAL_H */
