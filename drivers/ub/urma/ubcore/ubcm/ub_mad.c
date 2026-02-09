@@ -349,13 +349,14 @@ ubmad_create_jetty(struct ubmad_device_priv *dev_priv, struct ubcore_jfc *jfc_s,
 		   uint32_t jetty_id)
 {
 	struct ubcore_jetty_cfg jetty_cfg = { 0 };
+	const uint8_t ctp_priority = 6;
 
 	jetty_cfg.id = jetty_id;
 	jetty_cfg.flag.bs.share_jfr = 1;
 	jetty_cfg.trans_mode = UBCORE_TP_RM;
 	jetty_cfg.eid_index = dev_priv->eid_info.eid_index;
 	jetty_cfg.jfs_depth = UBMAD_JFS_DEPTH;
-	jetty_cfg.priority = 0; /* Highest priority */
+	jetty_cfg.priority = ctp_priority; /* Highest priority */
 	jetty_cfg.max_send_sge = UBMAD_JFS_MAX_SGE_NUM;
 	jetty_cfg.max_send_rsge = UBMAD_JFS_MAX_SGE_NUM;
 	jetty_cfg.jfr_depth = UBMAD_JFR_DEPTH;
