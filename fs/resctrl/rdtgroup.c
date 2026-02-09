@@ -2693,10 +2693,6 @@ static int rdt_get_tree(struct fs_context *fc)
 		goto out;
 	}
 
-	ret = rdtgroup_setup_root(ctx);
-	if (ret)
-		goto out;
-
 	ret = rdt_enable_ctx(ctx);
 	if (ret)
 		goto out_root;
@@ -2708,6 +2704,14 @@ static int rdt_get_tree(struct fs_context *fc)
 	ret = closid_init();
 	if (ret)
 		goto out_schemata_free;
+
+	/*
+	 * Should be called after schemata_list_create() and
+	 * closid_init().
+	 */
+	ret = rdtgroup_setup_root(ctx);
+	if (ret)
+		goto out;
 
 	if (resctrl_arch_mon_capable())
 		flags |= RFTYPE_MON;
@@ -3981,7 +3985,7 @@ static int rdtgroup_setup_root(struct rdt_fs_context *ctx)
 	ctx->kfc.root = rdt_root;
 	rdtgroup_default.kn = kernfs_root_to_node(rdt_root);
 
-	return 0;
+	return rdtgroup_init_alloc(&rdtgroup_default);
 }
 
 static void rdtgroup_destroy_root(void)
