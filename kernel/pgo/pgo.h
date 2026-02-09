@@ -19,68 +19,70 @@
 #ifndef _PGO_H
 #define _PGO_H
 
-/*
- * Note: These internal LLVM definitions must match the compiler version.
- * See llvm/include/llvm/ProfileData/InstrProfData.inc in LLVM's source code.
- */
+#include <profile/InstrProfData.inc>
 
-#define LLVM_INSTR_PROF_RAW_MAGIC_64    \
-		((u64)255 << 56 |       \
-		 (u64)'l' << 48 |       \
-		 (u64)'p' << 40 |       \
-		 (u64)'r' << 32 |       \
-		 (u64)'o' << 24 |       \
-		 (u64)'f' << 16 |       \
-		 (u64)'r' << 8  |       \
-		 (u64)129)
-#define LLVM_INSTR_PROF_RAW_MAGIC_32    \
-		((u64)255 << 56 |       \
-		 (u64)'l' << 48 |       \
-		 (u64)'p' << 40 |       \
-		 (u64)'r' << 32 |       \
-		 (u64)'o' << 24 |       \
-		 (u64)'f' << 16 |       \
-		 (u64)'R' << 8  |       \
-		 (u64)129)
+static_assert(INSTR_PROF_RAW_VERSION >= 8 && INSTR_PROF_RAW_VERSION <= 10);
 
-#define LLVM_INSTR_PROF_RAW_VERSION             8
-#define LLVM_INSTR_PROF_DATA_ALIGNMENT          8
-#define LLVM_INSTR_PROF_IPVK_FIRST              0
-#define LLVM_INSTR_PROF_IPVK_LAST               1
-#define LLVM_INSTR_PROF_MAX_NUM_VAL_PER_SITE    255
+#define INSTR_PROF_MAX_NUM_VAL_PER_SITE 255
 
-#define LLVM_VARIANT_MASK_IR_PROF       (0x1ULL << 56)
-#define LLVM_VARIANT_MASK_CSIR_PROF     (0x1ULL << 57)
+enum llvm_prof_kind {
+	IPVK_INDIRECT_CALL_TARGET = 0,
+	IPVK_MEM_OP_SIZE = 1,
+	IPVK_VTABLE_TARGET = 2,
+	IPVK_FIRST = IPVK_INDIRECT_CALL_TARGET,
+#if (INSTR_PROF_RAW_VERSION >= 10)
+	IPVK_LAST = IPVK_VTABLE_TARGET,
+#else
+	IPVK_LAST = IPVK_MEM_OP_SIZE,
+#endif
+};
 
 /**
  * struct llvm_prf_header - represents the raw profile header data structure.
  * @magic: the magic token for the file format.
  * @version: the version of the file format.
  * @binary_ids_size: the size in bytes of the binary id section.
- * @data_size: the number of entries in the profile data section.
+ * @num_data: the number of entries in the profile data section.
  * @padding_bytes_before_counters: the number of padding bytes before the
  *   counters.
- * @counters_size: the size in bytes of the LLVM profile section containing the
+ * @num_counters: the size in bytes of the LLVM profile section containing the
  *   counters.
  * @padding_bytes_after_counters: the number of padding bytes after the
  *   counters.
+ * @num_bitmap_bytes: the number of the bytes in the profile bitmap section
+ * @padding_bytes_after_bitmap_bytes: the number of padding bytes after bitmap
+ *   bytes
  * @names_size: the size in bytes of the LLVM profile section containing the
  *   counters' names.
- * @counters_delta: the beginning of the LLMV profile counters section.
- * @names_delta: the beginning of the LLMV profile names section.
+ * @counters_delta: the beginning of the LLVM profile counters section.
+ * @bitmap_delta: the beginning of the LLVM profile bitmap section.
+ * @names_delta: the beginning of the LLVM profile names section.
+ * @num_vtables: the number of instrumented vtable entries in the binary.
+ * @vnames_size: the byte size in th virtual table names section.
  * @value_kind_last: the last profile value kind.
  */
 struct llvm_prf_header {
 	u64 magic;
 	u64 version;
 	u64 binary_ids_size;
-	u64 data_size;
+	u64 num_data;
 	u64 padding_bytes_before_counters;
-	u64 counters_size;
+	u64 num_counters;
 	u64 padding_bytes_after_counters;
+#if (INSTR_PROF_RAW_VERSION >= 9)
+	u64 num_bitmap_bytes;
+	u64 padding_bytes_after_bitmap_bytes;
+#endif
 	u64 names_size;
 	u64 counters_delta;
+#if (INSTR_PROF_RAW_VERSION >= 9)
+	u64 bitmap_delta;
+#endif
 	u64 names_delta;
+#if (INSTR_PROF_RAW_VERSION >= 10)
+	u64 num_vtables;
+	u64 vnames_size;
+#endif
 	u64 value_kind_last;
 };
 
@@ -89,20 +91,28 @@ struct llvm_prf_header {
  * @name_ref: the reference to the function's name.
  * @func_hash: the hash value of the function.
  * @counter_ptr: a pointer to the profile counter.
+ * @bitmap_ptr: a pointer to the bitmap.
  * @function_ptr: a pointer to the function.
  * @values: the profiling values associated with this function.
  * @num_counters: the number of counters in the function.
  * @num_value_sites: the number of value profile sites.
+ * @num_bitmap_bytes: the number of bitmap bytes for the function.
  */
 struct llvm_prf_data {
 	const u64 name_ref;
 	const u64 func_hash;
 	const void *counter_ptr;
+#if (INSTR_PROF_RAW_VERSION >= 9)
+	const void *bitmap_ptr;
+#endif
 	const void *function_ptr;
 	void *values;
 	const u32 num_counters;
-	const u16 num_value_sites[LLVM_INSTR_PROF_IPVK_LAST + 1];
-} __aligned(LLVM_INSTR_PROF_DATA_ALIGNMENT);
+	const u16 num_value_sites[IPVK_LAST + 1];
+#if (INSTR_PROF_RAW_VERSION >= 9)
+	const u32 num_bitmap_bytes;
+#endif
+} __aligned(INSTR_PROF_DATA_ALIGNMENT);
 
 /**
  * structure llvm_prf_value_node_data - represents the data part of the struct
