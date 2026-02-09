@@ -2574,6 +2574,7 @@ struct mpam_write_config_arg {
 	struct mpam_msc_ris *ris;
 	struct mpam_component *comp;
 	u16 partid;
+	bool sync;
 };
 
 static int __write_config(void *arg)
@@ -2582,8 +2583,20 @@ static int __write_config(void *arg)
 	struct mpam_write_config_arg *c = arg;
 	u32 reqpartid;
 
+	if (c->sync) {
+		/* This partid should be in the range of reqPARTIDs */
+		WARN_ON_ONCE(c->partid < closid_num);
+
+		mpam_reprogram_ris_partid(c->ris, c->partid,
+					 &c->comp->cfg[req2intpartid(c->partid)]);
+		return 0;
+	}
+
 	/* This partid should be in the range of intPARTIDs */
 	WARN_ON_ONCE(c->partid >= closid_num);
+
+	mpam_reprogram_ris_partid(c->ris, c->partid,
+				 &c->comp->cfg[c->partid]);
 
 	/* Synchronize the configuration to each sub-monitoring group. */
 	for (reqpartid = closid_num;
@@ -2599,7 +2612,7 @@ static int __write_config(void *arg)
 /* TODO: split into write_config/sync_config */
 /* TODO: add config_dirty bitmap to drive sync_config */
 int mpam_apply_config(struct mpam_component *comp, u16 partid,
-		      struct mpam_config *cfg)
+		      struct mpam_config *cfg, bool sync)
 {
 	struct mpam_write_config_arg arg;
 	struct mpam_msc_ris *ris;
@@ -2607,12 +2620,16 @@ int mpam_apply_config(struct mpam_component *comp, u16 partid,
 
 	lockdep_assert_cpus_held();
 
-	if (!memcmp(&comp->cfg[partid], cfg, sizeof(*cfg)))
-		return 0;
+	if (!sync) {
+		if (!memcmp(&comp->cfg[partid], cfg, sizeof(*cfg)))
+			return 0;
 
-	comp->cfg[partid] = *cfg;
+		comp->cfg[partid] = *cfg;
+	}
+
 	arg.comp = comp;
 	arg.partid = partid;
+	arg.sync = sync;
 
 	idx = srcu_read_lock(&mpam_srcu);
 	list_for_each_entry_rcu(ris, &comp->ris, comp_list) {
