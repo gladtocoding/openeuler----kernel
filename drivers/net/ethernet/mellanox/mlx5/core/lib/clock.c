@@ -38,10 +38,13 @@
 #include "lib/eq.h"
 #include "en.h"
 #include "clock.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 enum {
-	MLX5_PIN_MODE_IN		= 0x0,
-	MLX5_PIN_MODE_OUT		= 0x1,
+	MLX5_PIN_MODE_IN = 0x0,
+	MLX5_PIN_MODE_OUT = 0x1,
 };
 
 enum {
@@ -154,19 +157,24 @@ static u64 mlx5_read_time(struct mlx5_core_dev *dev,
 {
 	u32 timer_h, timer_h1, timer_l;
 
-	timer_h = ioread32be(real_time ? &dev->iseg->real_time_h :
-			     &dev->iseg->internal_timer_h);
+	timer_h = rme_read32be_hook(real_time ? &dev->iseg->real_time_h :
+						&dev->iseg->internal_timer_h,
+				    dev->pdev);
 	ptp_read_system_prets(sts);
-	timer_l = ioread32be(real_time ? &dev->iseg->real_time_l :
-			     &dev->iseg->internal_timer_l);
+	timer_l = rme_read32be_hook(real_time ? &dev->iseg->real_time_l :
+						&dev->iseg->internal_timer_l,
+				    dev->pdev);
 	ptp_read_system_postts(sts);
-	timer_h1 = ioread32be(real_time ? &dev->iseg->real_time_h :
-			      &dev->iseg->internal_timer_h);
+	timer_h1 = rme_read32be_hook(real_time ? &dev->iseg->real_time_h :
+						 &dev->iseg->internal_timer_h,
+				     dev->pdev);
 	if (timer_h != timer_h1) {
 		/* wrap around */
 		ptp_read_system_prets(sts);
-		timer_l = ioread32be(real_time ? &dev->iseg->real_time_l :
-				     &dev->iseg->internal_timer_l);
+		timer_l = rme_read32be_hook(
+			real_time ? &dev->iseg->real_time_l :
+				    &dev->iseg->internal_timer_l,
+			dev->pdev);
 		ptp_read_system_postts(sts);
 	}
 

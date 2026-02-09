@@ -4,6 +4,9 @@
  */
 
 #include "cmd.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 enum { CQ_OK = 0, CQ_EMPTY = -1, CQ_POLL_ERR = -2 };
 
@@ -999,8 +1002,8 @@ static int mlx5vf_create_cq(struct mlx5_core_dev *mdev,
 	if (err)
 		goto err_vec;
 
-	mlx5_cq_arm(&cq->mcq, MLX5_CQ_DB_REQ_NOT, tracker->uar->map,
-		    cq->mcq.cons_index);
+	mlx5_cq_arm_hook(&cq->mcq, MLX5_CQ_DB_REQ_NOT, tracker->uar->map,
+			 cq->mcq.cons_index, mdev->pdev);
 	kvfree(in);
 	return 0;
 
@@ -1620,8 +1623,9 @@ int mlx5vf_tracker_read_and_clear(struct vfio_device *vdev, unsigned long iova,
 		poll_err = mlx5vf_cq_poll_one(cq, tracker->host_qp, dirty,
 					      &tracker->status);
 		if (poll_err == CQ_EMPTY) {
-			mlx5_cq_arm(&cq->mcq, MLX5_CQ_DB_REQ_NOT, tracker->uar->map,
-				    cq->mcq.cons_index);
+			mlx5_cq_arm_hook(&cq->mcq, MLX5_CQ_DB_REQ_NOT,
+					 tracker->uar->map, cq->mcq.cons_index,
+					 mdev->pdev);
 			poll_err = mlx5vf_cq_poll_one(cq, tracker->host_qp,
 						      dirty, &tracker->status);
 			if (poll_err == CQ_EMPTY) {

@@ -420,6 +420,15 @@ config ARM_SMMU_V3_SVA
 	  Say Y here if your system supports SVA extensions such as PCIe PASID
 	  and PRI.
 
+config HISI_CCA_DA
+    bool "Support for hisilicon CCA device assignment"
+    depends on ARM_SMMU_V3
+    default y
+    help
+      Support for hisilicon CCA device assignment
+
+      If unsure, say Y.
+
 config ARM_SMMU_V3_PM
 	bool "Add arm_smmu_v3  suspend and resume support"
 	depends on ARM_SMMU_V3 && PM_SLEEP

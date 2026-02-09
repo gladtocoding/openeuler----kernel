@@ -19,17 +19,20 @@
 #include "hinic3_prof_adap.h"
 #include "hinic3_common.h"
 #include "hinic3_mbox.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
-#define HINIC3_MBOX_USEC_50	50
+#define HINIC3_MBOX_USEC_50 50
 
-#define HINIC3_MBOX_INT_DST_AEQN_SHIFT		10
-#define HINIC3_MBOX_INT_SRC_RESP_AEQN_SHIFT	12
-#define HINIC3_MBOX_INT_STAT_DMA_SHIFT		14
+#define HINIC3_MBOX_INT_DST_AEQN_SHIFT 10
+#define HINIC3_MBOX_INT_SRC_RESP_AEQN_SHIFT 12
+#define HINIC3_MBOX_INT_STAT_DMA_SHIFT 14
 /* The size of data to be send (unit of 4 bytes) */
-#define HINIC3_MBOX_INT_TX_SIZE_SHIFT		20
+#define HINIC3_MBOX_INT_TX_SIZE_SHIFT 20
 /* SO_RO(strong order, relax order) */
-#define HINIC3_MBOX_INT_STAT_DMA_SO_RO_SHIFT	25
-#define HINIC3_MBOX_INT_WB_EN_SHIFT		28
+#define HINIC3_MBOX_INT_STAT_DMA_SO_RO_SHIFT 25
+#define HINIC3_MBOX_INT_WB_EN_SHIFT 28
 
 #define HINIC3_MBOX_INT_DST_AEQN_MASK		0x3
 #define HINIC3_MBOX_INT_SRC_RESP_AEQN_MASK	0x3
@@ -903,8 +906,14 @@ static void mbox_copy_header(struct hinic3_hwdev *hwdev,
 	u32 i, idx_max = MBOX_HEADER_SZ / sizeof(u32);
 
 	for (i = 0; i < idx_max; i++) {
+#ifdef CONFIG_HISI_CCA_DA
+		__rme_raw_writel_hook(cpu_to_be32(*(data + i)),
+				      mbox->data + i * sizeof(u32),
+				      (struct pci_dev *)hwdev->hwif->pdev);
+#else
 		__raw_writel(cpu_to_be32(*(data + i)),
 			     mbox->data + i * sizeof(u32));
+#endif
 	}
 }
 
@@ -926,8 +935,15 @@ static int mbox_copy_send_data(struct hinic3_hwdev *hwdev,
 	idx_max = ALIGN(data_len, chk_sz) / chk_sz;
 
 	for (i = 0; i < idx_max; i++) {
+#ifdef CONFIG_HISI_CCA_DA
+		__rme_raw_writel_hook(cpu_to_be32(*(data + i)),
+				      mbox->data + MBOX_HEADER_SZ +
+					      i * sizeof(u32),
+				      (struct pci_dev *)hwdev->hwif->pdev);
+#else
 		__raw_writel(cpu_to_be32(*(data + i)),
 			     mbox->data + MBOX_HEADER_SZ + i * sizeof(u32));
+#endif
 	}
 
 	return 0;

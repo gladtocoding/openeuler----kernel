@@ -65,4 +65,27 @@ static inline int rsi_set_memory_range_shared(phys_addr_t start,
 	return rsi_set_memory_range(start, end, RSI_RIPAS_EMPTY,
 				    RSI_CHANGE_DESTROYED);
 }
+
+#ifdef CONFIG_HISI_CCA_DA
+/*
+ * Convert the specified range to DEV.
+ */
+static inline int rsi_set_mmio_range_protected(phys_addr_t addr, size_t len)
+{
+	return rsi_set_memory_range(addr, addr + len, RSI_RIPAS_DEV,
+				    RSI_CHANGE_DESTROYED);
+}
+
+static inline bool is_device_realm(unsigned short device_id)
+{
+	unsigned long ret;
+	bool realm_dev = false;
+
+	ret = rsi_validate_rdev(device_id, &realm_dev);
+	WARN_ON(ret);
+
+	return realm_dev;
+}
+#endif /* CONFIG_HISI_CCA_DA */
+
 #endif /* __ASM_RSI_H_ */

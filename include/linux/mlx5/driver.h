@@ -57,6 +57,9 @@
 #include <linux/timecounter.h>
 #include <linux/ptp_clock_kernel.h>
 #include <net/devlink.h>
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 #define MLX5_ADEV_NAME "mlx5_core"
 
@@ -909,17 +912,18 @@ extern struct dentry *mlx5_debugfs_root;
 
 static inline u16 fw_rev_maj(struct mlx5_core_dev *dev)
 {
-	return ioread32be(&dev->iseg->fw_rev) & 0xffff;
+	return rme_read32be_hook(&dev->iseg->fw_rev, dev->pdev) & 0xffff;
 }
 
 static inline u16 fw_rev_min(struct mlx5_core_dev *dev)
 {
-	return ioread32be(&dev->iseg->fw_rev) >> 16;
+	return rme_read32be_hook(&dev->iseg->fw_rev, dev->pdev) >> 16;
 }
 
 static inline u16 fw_rev_sub(struct mlx5_core_dev *dev)
 {
-	return ioread32be(&dev->iseg->cmdif_rev_fw_sub) & 0xffff;
+	return rme_read32be_hook(&dev->iseg->cmdif_rev_fw_sub, dev->pdev) &
+	       0xffff;
 }
 
 static inline u32 mlx5_base_mkey(const u32 key)

@@ -29,6 +29,9 @@ struct iommufd_ctx {
 	u8 account_mode;
 	/* Compatibility with VFIO no iommu */
 	u8 no_iommu_mode;
+#ifdef CONFIG_HISI_CCA_DA
+	u8 realm;
+#endif
 	struct iommufd_ioas *vfio_ioas;
 	/* Associated KVM pointer */
 	struct kvm *kvm;

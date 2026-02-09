@@ -37,6 +37,10 @@
 #include "hinic3_devlink.h"
 #include "vram_common.h"
 
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
+
 enum partition_dev_type {
 	PARTITION_DEV_NONE = 0,
 	PARTITION_DEV_SHARED,
@@ -2431,6 +2435,10 @@ int hinic3_lld_init(void)
 	pr_info("%s - version %s\n", HINIC3_DRV_DESC, HINIC3_DRV_VERSION);
 	memset(g_uld_info, 0, sizeof(g_uld_info));
 
+#ifdef CONFIG_HISI_CCA_DA
+	realm_pcipc_ns_add(hinic3_pci_table);
+#endif
+
 	hinic3_lld_lock_init();
 	hinic3_uld_lock_init();
 
@@ -2456,8 +2464,10 @@ module_pre_init_err:
 
 void hinic3_lld_exit(void)
 {
+#ifdef CONFIG_HISI_CCA_DA
+	realm_pcipc_ns_remove(hinic3_pci_table);
+#endif
 	pci_unregister_driver(&hinic3_driver);
 
 	hinic3_module_post_exit();
 }
-

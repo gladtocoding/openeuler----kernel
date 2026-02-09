@@ -188,6 +188,18 @@ struct realm_config {
  * arg1 == IPA of host call structure
  * ret0 == Status / error
  */
-#define SMC_RSI_HOST_CALL			SMC_RSI_FID(0x199)
+#define SMC_RSI_HOST_CALL SMC_RSI_FID(0x199)
+
+#ifdef CONFIG_HISI_CCA_DA
+
+/*
+ * arg1 == Device id
+ * ret0 == Status / error
+ * ret1 == if realm device
+ */
+
+#define SMC_RSI_VALIDATE_RDEV SMC_RSI_FID(0x19a)
+
+#endif
 
 #endif /* __ASM_RSI_SMC_H_ */

@@ -83,7 +83,10 @@ struct vfio_iommu {
 	struct list_head	emulated_iommu_groups;
 	bool			dirty_log_get_no_clear;
 #ifdef CONFIG_HISI_VIRTCCA_CODA
-	bool            secure;	/* Whether the vfio iommu is secure or not */
+	bool secure; /* Whether the vfio iommu is secure or not */
+#endif
+#ifdef CONFIG_HISI_CCA_DA
+	bool rme;
 #endif
 };
 
@@ -1287,6 +1290,9 @@ static long vfio_unmap_unpin(struct vfio_iommu *iommu, struct vfio_dma *dma,
 			if (WARN_ON(!unmapped))
 				break;
 		}
+
+		/* CCA SMMU unmap can take a long time, need to resched. */
+		cond_resched();
 	}
 
 	dma->iommu_mapped = false;
@@ -2645,6 +2651,14 @@ static int vfio_iommu_type1_attach_group(void *iommu_data,
 		domain->domain->secure = true;
 #endif
 
+#ifdef CONFIG_HISI_CCA_DA
+	if (iommu->rme) {
+		ret = iommu_enable_rme(domain->domain);
+		if (ret)
+			goto out_domain;
+	}
+#endif
+
 	ret = iommu_attach_group(domain->domain, group->iommu_group);
 	if (ret)
 		goto out_domain;
@@ -3020,6 +3034,12 @@ static void *vfio_iommu_type1_open(unsigned long arg)
 		iommu->secure = true;
 		break;
 #endif
+#ifdef CONFIG_HISI_CCA_DA
+	case VFIO_TYPE1_IOMMU_RME:
+		iommu->v2 = true;
+		iommu->rme = true;
+		break;
+#endif
 	default:
 		kfree(iommu);
 		return ERR_PTR(-EINVAL);
@@ -3113,6 +3133,9 @@ static int vfio_iommu_type1_check_extension(struct vfio_iommu *iommu,
 	case VFIO_TYPE1v2_IOMMU:
 #ifdef CONFIG_HISI_VIRTCCA_CODA
 	case VFIO_TYPE1v2_S_IOMMU:
+#endif
+#ifdef CONFIG_HISI_CCA_DA
+	case VFIO_TYPE1_IOMMU_RME:
 #endif
 	case VFIO_UNMAP_ALL:
 		return 1;

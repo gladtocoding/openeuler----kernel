@@ -37,6 +37,9 @@
 #include "mlx5_ib.h"
 #include "srq.h"
 #include "qp.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 static void mlx5_ib_cq_comp(struct mlx5_core_cq *cq, struct mlx5_eqe *eqe)
 {
@@ -657,10 +660,11 @@ int mlx5_ib_arm_cq(struct ib_cq *ibcq, enum ib_cq_notify_flags flags)
 		ret = 1;
 	spin_unlock_irqrestore(&cq->lock, irq_flags);
 
-	mlx5_cq_arm(&cq->mcq,
-		    (flags & IB_CQ_SOLICITED_MASK) == IB_CQ_SOLICITED ?
-		    MLX5_CQ_DB_REQ_NOT_SOL : MLX5_CQ_DB_REQ_NOT,
-		    uar_page, to_mcq(ibcq)->mcq.cons_index);
+	mlx5_cq_arm_hook(&cq->mcq,
+			 (flags & IB_CQ_SOLICITED_MASK) == IB_CQ_SOLICITED ?
+				 MLX5_CQ_DB_REQ_NOT_SOL :
+				 MLX5_CQ_DB_REQ_NOT,
+			 uar_page, to_mcq(ibcq)->mcq.cons_index, mdev->pdev);
 
 	return ret;
 }

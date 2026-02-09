@@ -2786,8 +2786,19 @@ static int __init iommu_init(void)
 }
 core_initcall(iommu_init);
 
-int iommu_set_pgtable_quirks(struct iommu_domain *domain,
-		unsigned long quirk)
+#ifdef CONFIG_HISI_CCA_DA
+int iommu_enable_rme(struct iommu_domain *domain)
+{
+	if (domain->type != IOMMU_DOMAIN_UNMANAGED)
+		return -EINVAL;
+	if (!domain->ops->enable_rme)
+		return -EINVAL;
+	return domain->ops->enable_rme(domain);
+}
+EXPORT_SYMBOL_GPL(iommu_enable_rme);
+#endif
+
+int iommu_set_pgtable_quirks(struct iommu_domain *domain, unsigned long quirk)
 {
 	if (domain->type != IOMMU_DOMAIN_UNMANAGED)
 		return -EINVAL;

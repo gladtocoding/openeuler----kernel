@@ -29,6 +29,8 @@
 #include <linux/pinctrl/devinfo.h>
 #include <linux/slab.h>
 #include <linux/virtcca_cvm_domain.h>
+#include <linux/pci.h>
+#include <asm/kvm_rme_da.h>
 
 #include "base.h"
 #include "power/power.h"
@@ -609,6 +611,11 @@ static int really_probe(struct device *dev, struct device_driver *drv)
 
 	/* Prevent seure VF probe its own driver */
 	if (is_virtcca_secure_vf(dev, drv))
+		return 0;
+
+	if (dev_is_pci(dev) && is_support_rme() &&
+	    is_dev_assigned_realm(to_pci_dev(dev)) &&
+	    strcmp(drv->name, "vfio-pci"))
 		return 0;
 
 	if (defer_all_probes) {

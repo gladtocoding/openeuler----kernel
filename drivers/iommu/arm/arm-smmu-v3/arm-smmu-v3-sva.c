@@ -255,6 +255,11 @@ bool arm_smmu_master_iopf_supported(struct arm_smmu_master *master)
 	if (master->num_streams != 1)
 		return false;
 
+#ifdef CONFIG_HISI_CCA_DA
+	if (is_realm_world())
+		return true;
+#endif
+
 	return master->stall_enabled;
 }
 

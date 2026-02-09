@@ -8,22 +8,25 @@
 #include <linux/mlx5/driver.h>
 #include "wr.h"
 #include "umr.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 static const u32 mlx5_ib_opcode[] = {
-	[IB_WR_SEND]				= MLX5_OPCODE_SEND,
-	[IB_WR_LSO]				= MLX5_OPCODE_LSO,
-	[IB_WR_SEND_WITH_IMM]			= MLX5_OPCODE_SEND_IMM,
-	[IB_WR_RDMA_WRITE]			= MLX5_OPCODE_RDMA_WRITE,
-	[IB_WR_RDMA_WRITE_WITH_IMM]		= MLX5_OPCODE_RDMA_WRITE_IMM,
-	[IB_WR_RDMA_READ]			= MLX5_OPCODE_RDMA_READ,
-	[IB_WR_ATOMIC_CMP_AND_SWP]		= MLX5_OPCODE_ATOMIC_CS,
-	[IB_WR_ATOMIC_FETCH_AND_ADD]		= MLX5_OPCODE_ATOMIC_FA,
-	[IB_WR_SEND_WITH_INV]			= MLX5_OPCODE_SEND_INVAL,
-	[IB_WR_LOCAL_INV]			= MLX5_OPCODE_UMR,
-	[IB_WR_REG_MR]				= MLX5_OPCODE_UMR,
-	[IB_WR_MASKED_ATOMIC_CMP_AND_SWP]	= MLX5_OPCODE_ATOMIC_MASKED_CS,
-	[IB_WR_MASKED_ATOMIC_FETCH_AND_ADD]	= MLX5_OPCODE_ATOMIC_MASKED_FA,
-	[MLX5_IB_WR_UMR]			= MLX5_OPCODE_UMR,
+	[IB_WR_SEND] = MLX5_OPCODE_SEND,
+	[IB_WR_LSO] = MLX5_OPCODE_LSO,
+	[IB_WR_SEND_WITH_IMM] = MLX5_OPCODE_SEND_IMM,
+	[IB_WR_RDMA_WRITE] = MLX5_OPCODE_RDMA_WRITE,
+	[IB_WR_RDMA_WRITE_WITH_IMM] = MLX5_OPCODE_RDMA_WRITE_IMM,
+	[IB_WR_RDMA_READ] = MLX5_OPCODE_RDMA_READ,
+	[IB_WR_ATOMIC_CMP_AND_SWP] = MLX5_OPCODE_ATOMIC_CS,
+	[IB_WR_ATOMIC_FETCH_AND_ADD] = MLX5_OPCODE_ATOMIC_FA,
+	[IB_WR_SEND_WITH_INV] = MLX5_OPCODE_SEND_INVAL,
+	[IB_WR_LOCAL_INV] = MLX5_OPCODE_UMR,
+	[IB_WR_REG_MR] = MLX5_OPCODE_UMR,
+	[IB_WR_MASKED_ATOMIC_CMP_AND_SWP] = MLX5_OPCODE_ATOMIC_MASKED_CS,
+	[IB_WR_MASKED_ATOMIC_FETCH_AND_ADD] = MLX5_OPCODE_ATOMIC_MASKED_FA,
+	[MLX5_IB_WR_UMR] = MLX5_OPCODE_UMR,
 };
 
 int mlx5r_wq_overflow(struct mlx5_ib_wq *wq, int nreq, struct ib_cq *ib_cq)
@@ -1041,7 +1044,8 @@ void mlx5r_ring_db(struct mlx5_ib_qp *qp, unsigned int nreq,
 	 */
 	wmb();
 
-	mlx5_write64((__be32 *)ctrl, bf->bfreg->map + bf->offset);
+	mlx5_write64_hook((__be32 *)ctrl, bf->bfreg->map + bf->offset,
+			  to_mdev(qp->ibqp.device)->mdev->pdev);
 	/* Make sure doorbells don't leak out of SQ spinlock
 	 * and reach the HCA out of order.
 	 */

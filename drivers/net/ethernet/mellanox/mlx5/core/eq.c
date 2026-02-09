@@ -21,9 +21,12 @@
 #include "pci_irq.h"
 #include "devlink.h"
 #include "en_accel/ipsec.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 enum {
-	MLX5_EQE_OWNER_INIT_VAL	= 0x1,
+	MLX5_EQE_OWNER_INIT_VAL = 0x1,
 };
 
 enum {
@@ -809,7 +812,8 @@ void mlx5_eq_update_ci(struct mlx5_eq *eq, u32 cc, bool arm)
 	eq->cons_index += cc;
 	val = (eq->cons_index & 0xffffff) | (eq->eqn << 24);
 
-	__raw_writel((__force u32)cpu_to_be32(val), addr);
+	__rme_raw_writel_hook((__force u32)cpu_to_be32(val), addr,
+			      eq->dev->pdev);
 	/* We still want ordering, just not swabbing, so add a barrier */
 	wmb();
 }

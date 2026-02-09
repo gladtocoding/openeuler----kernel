@@ -878,9 +878,13 @@ struct iommu_domain_ops {
 			       unsigned long bitmap_pgshift);
 	void (*free)(struct iommu_domain *domain);
 
-	KABI_USE(1, struct iommu_domain *
-			(*get_msi_mapping_domain)(struct iommu_domain *domain))
+	KABI_USE(1, struct iommu_domain *(*get_msi_mapping_domain)(
+			    struct iommu_domain *domain))
+#ifdef CONFIG_HISI_CCA_DA
+	KABI_USE(2, int (*enable_rme)(struct iommu_domain *domain))
+#else
 	KABI_RESERVE(2)
+#endif
 	KABI_RESERVE(3)
 	KABI_RESERVE(4)
 	KABI_RESERVE(5)
@@ -1752,6 +1756,10 @@ static inline int iommu_group_get_qos_params(struct iommu_group *group,
 	return -ENODEV;
 }
 #endif /* CONFIG_IOMMU_API */
+
+#ifdef CONFIG_HISI_CCA_DA
+int iommu_enable_rme(struct iommu_domain *domain);
+#endif
 
 #if IS_ENABLED(CONFIG_LOCKDEP) && IS_ENABLED(CONFIG_IOMMU_API)
 void iommu_group_mutex_assert(struct device *dev);

@@ -31,6 +31,9 @@
 #include <linux/io-64-nonatomic-hi-lo.h>
 #include <linux/sed-opal.h>
 #include <linux/pci-p2pdma.h>
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 #include "trace.h"
 #include "nvme.h"
@@ -483,9 +486,10 @@ static inline void nvme_write_sq_db(struct nvme_queue *nvmeq, bool write_sq)
 			return;
 	}
 
-	if (nvme_dbbuf_update_and_check_event(nvmeq->sq_tail,
-			nvmeq->dbbuf_sq_db, nvmeq->dbbuf_sq_ei))
-		writel(nvmeq->sq_tail, nvmeq->q_db);
+	if (nvme_dbbuf_update_and_check_event(
+		    nvmeq->sq_tail, nvmeq->dbbuf_sq_db, nvmeq->dbbuf_sq_ei))
+		rme_writel_hook(nvmeq->sq_tail, nvmeq->q_db,
+				to_pci_dev(nvmeq->dev->dev));
 	nvmeq->last_sq_tail = nvmeq->sq_tail;
 }
 
@@ -1000,7 +1004,8 @@ static inline void nvme_ring_cq_doorbell(struct nvme_queue *nvmeq)
 
 	if (nvme_dbbuf_update_and_check_event(head, nvmeq->dbbuf_cq_db,
 					      nvmeq->dbbuf_cq_ei))
-		writel(head, nvmeq->q_db + nvmeq->dev->db_stride);
+		rme_writel_hook(head, nvmeq->q_db + nvmeq->dev->db_stride,
+				to_pci_dev(nvmeq->dev->dev));
 }
 
 static inline struct blk_mq_tags *nvme_queue_tagset(struct nvme_queue *nvmeq)
@@ -1294,9 +1299,10 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req)
 	struct nvme_queue *nvmeq = req->mq_hctx->driver_data;
 	struct nvme_dev *dev = nvmeq->dev;
 	struct request *abort_req;
-	struct nvme_command cmd = { };
+	struct nvme_command cmd = {};
 	struct pci_dev *pdev = to_pci_dev(dev->dev);
-	u32 csts = readl(dev->bar + NVME_REG_CSTS);
+	u32 csts =
+		rme_readl_hook(dev->bar + NVME_REG_CSTS, to_pci_dev(dev->dev));
 
 	/*
 	 * Shutdown the device immediately if we see it is disconnected. This
@@ -1751,12 +1757,17 @@ static int nvme_pci_configure_admin_queue(struct nvme_dev *dev)
 	if (result < 0)
 		return result;
 
-	dev->subsystem = readl(dev->bar + NVME_REG_VS) >= NVME_VS(1, 1, 0) ?
-				NVME_CAP_NSSRC(dev->ctrl.cap) : 0;
+	dev->subsystem =
+		rme_readl_hook(dev->bar + NVME_REG_VS, to_pci_dev(dev->dev)) >=
+				NVME_VS(1, 1, 0) ?
+			NVME_CAP_NSSRC(dev->ctrl.cap) :
+			0;
 
 	if (dev->subsystem &&
-	    (readl(dev->bar + NVME_REG_CSTS) & NVME_CSTS_NSSRO))
-		writel(NVME_CSTS_NSSRO, dev->bar + NVME_REG_CSTS);
+	    (rme_readl_hook(dev->bar + NVME_REG_CSTS, to_pci_dev(dev->dev)) &
+	     NVME_CSTS_NSSRO))
+		rme_writel_hook(NVME_CSTS_NSSRO, dev->bar + NVME_REG_CSTS,
+				to_pci_dev(dev->dev));
 
 	/*
 	 * If the device has been passed off to us in an enabled state, just
@@ -1799,9 +1810,11 @@ static int nvme_pci_configure_admin_queue(struct nvme_dev *dev)
 	aqa = nvmeq->q_depth - 1;
 	aqa |= aqa << 16;
 
-	writel(aqa, dev->bar + NVME_REG_AQA);
-	lo_hi_writeq(nvmeq->sq_dma_addr, dev->bar + NVME_REG_ASQ);
-	lo_hi_writeq(nvmeq->cq_dma_addr, dev->bar + NVME_REG_ACQ);
+	rme_writel_hook(aqa, dev->bar + NVME_REG_AQA, to_pci_dev(dev->dev));
+	rme_lo_hi_writeq_hook(nvmeq->sq_dma_addr, dev->bar + NVME_REG_ASQ,
+			      to_pci_dev(dev->dev));
+	rme_lo_hi_writeq_hook(nvmeq->cq_dma_addr, dev->bar + NVME_REG_ACQ,
+			      to_pci_dev(dev->dev));
 
 	result = nvme_enable_ctrl(&dev->ctrl);
 	if (result)
@@ -1879,12 +1892,13 @@ static void nvme_map_cmb(struct nvme_dev *dev)
 		return;
 
 	if (NVME_CAP_CMBS(dev->ctrl.cap))
-		writel(NVME_CMBMSC_CRE, dev->bar + NVME_REG_CMBMSC);
+		rme_writel_hook(NVME_CMBMSC_CRE, dev->bar + NVME_REG_CMBMSC,
+				pdev);
 
-	dev->cmbsz = readl(dev->bar + NVME_REG_CMBSZ);
+	dev->cmbsz = rme_readl_hook(dev->bar + NVME_REG_CMBSZ, pdev);
 	if (!dev->cmbsz)
 		return;
-	dev->cmbloc = readl(dev->bar + NVME_REG_CMBLOC);
+	dev->cmbloc = rme_readl_hook(dev->bar + NVME_REG_CMBLOC, pdev);
 
 	size = nvme_cmb_size_unit(dev) * nvme_cmb_size(dev);
 	offset = nvme_cmb_size_unit(dev) * NVME_CMB_OFST(dev->cmbloc);
@@ -1911,9 +1925,10 @@ static void nvme_map_cmb(struct nvme_dev *dev)
 	 * and enable CMB decoding for the NVMe 1.4+ scheme:
 	 */
 	if (NVME_CAP_CMBS(dev->ctrl.cap)) {
-		hi_lo_writeq(NVME_CMBMSC_CRE | NVME_CMBMSC_CMSE |
-			     (pci_bus_address(pdev, bar) + offset),
-			     dev->bar + NVME_REG_CMBMSC);
+		rme_hi_lo_writeq_hook(
+			NVME_CMBMSC_CRE | NVME_CMBMSC_CMSE |
+				(pci_bus_address(pdev, bar) + offset),
+			dev->bar + NVME_REG_CMBMSC, pdev);
 	}
 
 	if (pci_p2pdma_add_resource(pdev, bar, size, offset)) {
@@ -2550,8 +2565,7 @@ static int nvme_pci_enable(struct nvme_dev *dev)
 		return result;
 
 	pci_set_master(pdev);
-
-	if (readl(dev->bar + NVME_REG_CSTS) == -1) {
+	if (rme_readl_hook(dev->bar + NVME_REG_CSTS, pdev) == -1) {
 		result = -ENODEV;
 		goto disable;
 	}
@@ -2567,10 +2581,10 @@ static int nvme_pci_enable(struct nvme_dev *dev)
 	if (result < 0)
 		goto disable;
 
-	dev->ctrl.cap = lo_hi_readq(dev->bar + NVME_REG_CAP);
+	dev->ctrl.cap = rme_lo_hi_readq_hook(dev->bar + NVME_REG_CAP, pdev);
 
-	dev->q_depth = min_t(u32, NVME_CAP_MQES(dev->ctrl.cap) + 1,
-				io_queue_depth);
+	dev->q_depth =
+		min_t(u32, NVME_CAP_MQES(dev->ctrl.cap) + 1, io_queue_depth);
 	dev->db_stride = 1 << NVME_CAP_STRIDE(dev->ctrl.cap);
 	dev->dbs = dev->bar + 4096;
 
@@ -2639,7 +2653,7 @@ static bool nvme_pci_ctrl_is_dead(struct nvme_dev *dev)
 	if (pdev->error_state != pci_channel_io_normal)
 		return true;
 
-	csts = readl(dev->bar + NVME_REG_CSTS);
+	csts = rme_readl_hook(dev->bar + NVME_REG_CSTS, pdev);
 	return (csts & NVME_CSTS_CFS) || !(csts & NVME_CSTS_RDY);
 }
 
@@ -2867,19 +2881,22 @@ static void nvme_reset_work(struct work_struct *work)
 
 static int nvme_pci_reg_read32(struct nvme_ctrl *ctrl, u32 off, u32 *val)
 {
-	*val = readl(to_nvme_dev(ctrl)->bar + off);
+	*val = rme_readl_hook(to_nvme_dev(ctrl)->bar + off,
+			      to_pci_dev(to_nvme_dev(ctrl)->dev));
 	return 0;
 }
 
 static int nvme_pci_reg_write32(struct nvme_ctrl *ctrl, u32 off, u32 val)
 {
-	writel(val, to_nvme_dev(ctrl)->bar + off);
+	rme_writel_hook(val, to_nvme_dev(ctrl)->bar + off,
+			to_pci_dev(to_nvme_dev(ctrl)->dev));
 	return 0;
 }
 
 static int nvme_pci_reg_read64(struct nvme_ctrl *ctrl, u32 off, u64 *val)
 {
-	*val = lo_hi_readq(to_nvme_dev(ctrl)->bar + off);
+	*val = rme_lo_hi_readq_hook(to_nvme_dev(ctrl)->bar + off,
+				    to_pci_dev(to_nvme_dev(ctrl)->dev));
 	return 0;
 }
 
@@ -3645,12 +3662,17 @@ static int __init nvme_init(void)
 	BUILD_BUG_ON(NVME_MAX_SEGS > SGES_PER_PAGE);
 	BUILD_BUG_ON(sizeof(struct scatterlist) * NVME_MAX_SEGS > PAGE_SIZE);
 	BUILD_BUG_ON(nvme_pci_npages_prp() > NVME_MAX_NR_ALLOCATIONS);
-
+#ifdef CONFIG_HISI_CCA_DA
+	realm_pcipc_ns_add(nvme_id_table);
+#endif
 	return pci_register_driver(&nvme_driver);
 }
 
 static void __exit nvme_exit(void)
 {
+#ifdef CONFIG_HISI_CCA_DA
+	realm_pcipc_ns_remove(nvme_id_table);
+#endif
 	pci_unregister_driver(&nvme_driver);
 	flush_workqueue(nvme_wq);
 }

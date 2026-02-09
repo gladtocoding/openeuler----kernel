@@ -159,4 +159,19 @@ static inline unsigned long rsi_attestation_token_continue(phys_addr_t granule,
 	return res.a0;
 }
 
+#ifdef CONFIG_HISI_CCA_DA
+
+static inline unsigned long rsi_validate_rdev(unsigned short device_bdf,
+					      bool *realm_dev)
+{
+	struct arm_smccc_1_2_regs regs = { SMC_RSI_VALIDATE_RDEV, device_bdf };
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	*realm_dev = !!regs.a1;
+	return regs.a0;
+}
+
+#endif // CONFIG_HISI_CCA_DA
+
 #endif /* __ASM_RSI_CMDS_H */

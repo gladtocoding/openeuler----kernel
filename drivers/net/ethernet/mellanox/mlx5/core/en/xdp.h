@@ -147,7 +147,8 @@ static inline bool mlx5e_xdp_is_active(struct mlx5e_priv *priv)
 static inline void mlx5e_xmit_xdp_doorbell(struct mlx5e_xdpsq *sq)
 {
 	if (sq->doorbell_cseg) {
-		mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, sq->doorbell_cseg);
+		mlx5e_notify_hw_hook(&sq->wq, sq->pc, sq->uar_map,
+				     sq->doorbell_cseg, sq->wq_ctrl.mdev->pdev);
 		sq->doorbell_cseg = NULL;
 	}
 }

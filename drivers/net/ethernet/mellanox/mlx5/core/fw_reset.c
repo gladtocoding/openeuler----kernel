@@ -6,6 +6,9 @@
 #include "fw_reset.h"
 #include "diag/fw_tracer.h"
 #include "lib/tout.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 enum {
 	MLX5_FW_RESET_FLAGS_RESET_REQUESTED,
@@ -45,16 +48,20 @@ enum {
 
 static u8 mlx5_get_fw_rst_state(struct mlx5_core_dev *dev)
 {
-	return (ioread32be(&dev->iseg->initializing) >> MLX5_RST_STATE_BIT_NUM) & 0xF;
+	return (rme_read32be_hook(&dev->iseg->initializing, dev->pdev) >>
+		MLX5_RST_STATE_BIT_NUM) &
+	       0xF;
 }
 
 static void mlx5_set_fw_rst_ack(struct mlx5_core_dev *dev)
 {
-	iowrite32be(BIT(MLX5_RST_ACK_BIT_NUM), &dev->iseg->initializing);
+	rme_write32be_hook(BIT(MLX5_RST_ACK_BIT_NUM), &dev->iseg->initializing,
+			   dev->pdev);
 }
 
-static int mlx5_fw_reset_enable_remote_dev_reset_set(struct devlink *devlink, u32 id,
-						     struct devlink_param_gset_ctx *ctx)
+static int
+mlx5_fw_reset_enable_remote_dev_reset_set(struct devlink *devlink, u32 id,
+					  struct devlink_param_gset_ctx *ctx)
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct mlx5_fw_reset *fw_reset;

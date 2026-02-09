@@ -19,6 +19,7 @@
 #include <asm/kvm_asm.h>
 #include <asm/kvm_emulate.h>
 #include <asm/virt.h>
+#include <asm/rmi_cmds.h>
 #ifdef CONFIG_HISI_VIRTCCA_CODA
 #include <asm/kvm_tmi.h>
 #endif
@@ -1457,6 +1458,12 @@ static int realm_map_ipa(struct kvm *kvm, phys_addr_t ipa,
 		return realm_map_non_secure(realm, ipa, pfn, map_size,
 					    memcache);
 
+#ifdef CONFIG_HISI_CCA_DA
+	if (kvm_is_device_pfn(pfn))
+		return realm_map_mmio_protected(realm, ipa, pfn, map_size,
+						memcache);
+#endif
+
 	return realm_map_protected(realm, ipa, pfn, map_size, memcache);
 }
 
@@ -1536,7 +1543,6 @@ static int user_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa,
 		force_pte = true;
 		vma_shift = PAGE_SHIFT;
 	} else if (_vcpu_is_rec(vcpu)) {
-		// Force PTE level mappings for realms
 		force_pte = true;
 		vma_shift = PAGE_SHIFT;
 	} else {
@@ -1620,16 +1626,6 @@ static int user_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa,
 	if (exec_fault && device)
 		return -ENOEXEC;
 
-	/*
-	 * Adapted from cca-v8
-	 * Since OLK-6.6 does not implement the private_memslot_fault()
-	 * that depends on the higher version feature guest memfd.
-	 * Here we should handle protected addresses fault expect protected devices.
-	 */
-	if (device && _vcpu_is_rec(vcpu) &&
-	    kvm_gpa_from_fault(kvm, fault_ipa) == fault_ipa)
-		return -EINVAL;
-
 	read_lock(&kvm->mmu_lock);
 	pgt = vcpu->arch.hw_mmu->pgt;
 	if (mmu_invalidate_retry(kvm, mmu_seq))
@@ -1679,6 +1675,17 @@ static int user_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa,
 		prot |= KVM_PGTABLE_PROT_DEVICE;
 	else if (cpus_have_const_cap(ARM64_HAS_CACHE_DIC))
 		prot |= KVM_PGTABLE_PROT_X;
+
+#ifndef CONFIG_HISI_CCA_DA
+	/*
+     * For now we shouldn't be hitting protected addresses because they are
+     * handled in private_memslot_fault(). In the future this check may be
+     * relaxed to support e.g. protected devices.
+     */
+	if (device && _vcpu_is_rec(vcpu) &&
+	    kvm_gpa_from_fault(kvm, fault_ipa) == fault_ipa)
+		return -EINVAL;
+#endif
 
 	/*
 	 * Under the premise of getting a FSC_PERM fault, we just need to relax

@@ -44,10 +44,13 @@
 #include "lib/tout.h"
 #include "diag/fw_tracer.h"
 #include "diag/reporter_vnic.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 #if defined(CONFIG_OPTIMIZE_INLINING)
 static inline void mlx5_printk(struct mlx5_core_dev *dev, int level,
-				const char *format, ...)
+			       const char *format, ...)
 #else
 static void mlx5_printk(struct mlx5_core_dev *dev, int level,
 				const char *format, ...)
@@ -99,17 +102,19 @@ enum {
 
 u8 mlx5_get_nic_state(struct mlx5_core_dev *dev)
 {
-	return (ioread32be(&dev->iseg->cmdq_addr_l_sz) >> 8) & 7;
+	return (rme_read32be_hook(&dev->iseg->cmdq_addr_l_sz, dev->pdev) >> 8) &
+	       7;
 }
 
 void mlx5_set_nic_state(struct mlx5_core_dev *dev, u8 state)
 {
 	u32 cur_cmdq_addr_l_sz;
 
-	cur_cmdq_addr_l_sz = ioread32be(&dev->iseg->cmdq_addr_l_sz);
-	iowrite32be((cur_cmdq_addr_l_sz & 0xFFFFF000) |
-		    state << MLX5_NIC_IFC_OFFSET,
-		    &dev->iseg->cmdq_addr_l_sz);
+	cur_cmdq_addr_l_sz =
+		rme_read32be_hook(&dev->iseg->cmdq_addr_l_sz, dev->pdev);
+	rme_write32be_hook((cur_cmdq_addr_l_sz & 0xFFFFF000) |
+				   state << MLX5_NIC_IFC_OFFSET,
+			   &dev->iseg->cmdq_addr_l_sz, dev->pdev);
 }
 
 static bool sensor_pci_not_working(struct mlx5_core_dev *dev)
@@ -118,7 +123,7 @@ static bool sensor_pci_not_working(struct mlx5_core_dev *dev)
 	struct health_buffer __iomem *h = health->health;
 
 	/* Offline PCI reads return 0xffffffff */
-	return (ioread32be(&h->fw_ver) == 0xffffffff);
+	return (rme_read32be_hook(&h->fw_ver, dev->pdev) == 0xffffffff);
 }
 
 static int mlx5_health_get_rfr(u8 rfr_severity)
@@ -130,10 +135,10 @@ static bool sensor_fw_synd_rfr(struct mlx5_core_dev *dev)
 {
 	struct mlx5_core_health *health = &dev->priv.health;
 	struct health_buffer __iomem *h = health->health;
-	u8 synd = ioread8(&h->synd);
+	u8 synd = rme_read8_hook(&h->synd, dev->pdev);
 	u8 rfr;
 
-	rfr = mlx5_health_get_rfr(ioread8(&h->rfr_severity));
+	rfr = mlx5_health_get_rfr(rme_read8_hook(&h->rfr_severity, dev->pdev));
 
 	if (rfr && synd)
 		mlx5_core_dbg(dev, "FW requests reset, synd: %d\n", synd);
@@ -191,8 +196,10 @@ static int lock_sem_sw_reset(struct mlx5_core_dev *dev, bool lock)
 
 static bool reset_fw_if_needed(struct mlx5_core_dev *dev)
 {
-	bool supported = (ioread32be(&dev->iseg->initializing) >>
-			  MLX5_FW_RESET_SUPPORTED_OFFSET) & 1;
+	bool supported =
+		(rme_read32be_hook(&dev->iseg->initializing, dev->pdev) >>
+		 MLX5_FW_RESET_SUPPORTED_OFFSET) &
+		1;
 	u32 fatal_error;
 
 	if (!supported)
@@ -446,42 +453,51 @@ static void print_health_info(struct mlx5_core_dev *dev)
 	int i;
 
 	/* If the syndrome is 0, the device is OK and no need to print buffer */
-	if (!ioread8(&h->synd))
+	if (!rme_read8_hook(&h->synd, dev->pdev))
 		return;
 
-	if (ioread32be(&h->fw_ver) == 0xFFFFFFFF) {
+	if (rme_read32be_hook(&h->fw_ver, dev->pdev) == 0xFFFFFFFF) {
 		mlx5_log(dev, LOGLEVEL_ERR, "PCI slot is unavailable\n");
 		return;
 	}
 
-	rfr_severity = ioread8(&h->rfr_severity);
-	severity  = mlx5_health_get_severity(rfr_severity);
+	rfr_severity = rme_read8_hook(&h->rfr_severity, dev->pdev);
+	severity = mlx5_health_get_severity(rfr_severity);
 	mlx5_log(dev, severity, "Health issue observed, %s, severity(%d) %s:\n",
-		 hsynd_str(ioread8(&h->synd)), severity, mlx5_loglevel_str(severity));
+		 hsynd_str(rme_read8_hook(&h->synd, dev->pdev)), severity,
+		 mlx5_loglevel_str(severity));
 
 	for (i = 0; i < ARRAY_SIZE(h->assert_var); i++)
 		mlx5_log(dev, severity, "assert_var[%d] 0x%08x\n", i,
-			 ioread32be(h->assert_var + i));
+			 rme_read32be_hook(h->assert_var + i, dev->pdev));
 
-	mlx5_log(dev, severity, "assert_exit_ptr 0x%08x\n", ioread32be(&h->assert_exit_ptr));
-	mlx5_log(dev, severity, "assert_callra 0x%08x\n", ioread32be(&h->assert_callra));
-	mlx5_log(dev, severity, "fw_ver %d.%d.%d", fw_rev_maj(dev), fw_rev_min(dev),
-		 fw_rev_sub(dev));
-	mlx5_log(dev, severity, "time %u\n", ioread32be(&h->time));
-	mlx5_log(dev, severity, "hw_id 0x%08x\n", ioread32be(&h->hw_id));
+	mlx5_log(dev, severity, "assert_exit_ptr 0x%08x\n",
+		 rme_read32be_hook(&h->assert_exit_ptr, dev->pdev));
+	mlx5_log(dev, severity, "assert_callra 0x%08x\n",
+		 rme_read32be_hook(&h->assert_callra, dev->pdev));
+	mlx5_log(dev, severity, "fw_ver %d.%d.%d", fw_rev_maj(dev),
+		 fw_rev_min(dev), fw_rev_sub(dev));
+	mlx5_log(dev, severity, "time %u\n",
+		 rme_read32be_hook(&h->time, dev->pdev));
+	mlx5_log(dev, severity, "hw_id 0x%08x\n",
+		 rme_read32be_hook(&h->hw_id, dev->pdev));
 	mlx5_log(dev, severity, "rfr %d\n", mlx5_health_get_rfr(rfr_severity));
-	mlx5_log(dev, severity, "severity %d (%s)\n", severity, mlx5_loglevel_str(severity));
-	mlx5_log(dev, severity, "irisc_index %d\n", ioread8(&h->irisc_index));
-	mlx5_log(dev, severity, "synd 0x%x: %s\n", ioread8(&h->synd),
-		 hsynd_str(ioread8(&h->synd)));
-	mlx5_log(dev, severity, "ext_synd 0x%04x\n", ioread16be(&h->ext_synd));
-	mlx5_log(dev, severity, "raw fw_ver 0x%08x\n", ioread32be(&h->fw_ver));
+	mlx5_log(dev, severity, "severity %d (%s)\n", severity,
+		 mlx5_loglevel_str(severity));
+	mlx5_log(dev, severity, "irisc_index %d\n",
+		 rme_read8_hook(&h->irisc_index, dev->pdev));
+	mlx5_log(dev, severity, "synd 0x%x: %s\n",
+		 rme_read8_hook(&h->synd, dev->pdev),
+		 hsynd_str(rme_read8_hook(&h->synd, dev->pdev)));
+	mlx5_log(dev, severity, "ext_synd 0x%04x\n",
+		 rme_read16be_hook(&h->ext_synd, dev->pdev));
+	mlx5_log(dev, severity, "raw fw_ver 0x%08x\n",
+		 rme_read32be_hook(&h->fw_ver, dev->pdev));
 }
 
-static int
-mlx5_fw_reporter_diagnose(struct devlink_health_reporter *reporter,
-			  struct devlink_fmsg *fmsg,
-			  struct netlink_ext_ack *extack)
+static int mlx5_fw_reporter_diagnose(struct devlink_health_reporter *reporter,
+				     struct devlink_fmsg *fmsg,
+				     struct netlink_ext_ack *extack)
 {
 	struct mlx5_core_dev *dev = devlink_health_reporter_priv(reporter);
 	struct mlx5_core_health *health = &dev->priv.health;
@@ -489,7 +505,7 @@ mlx5_fw_reporter_diagnose(struct devlink_health_reporter *reporter,
 	u8 synd;
 	int err;
 
-	synd = ioread8(&h->synd);
+	synd = rme_read8_hook(&h->synd, dev->pdev);
 	err = devlink_fmsg_u8_pair_put(fmsg, "Syndrome", synd);
 	if (err || !synd)
 		return err;
@@ -528,7 +544,7 @@ mlx5_fw_reporter_heath_buffer_data_put(struct mlx5_core_dev *dev,
 	int err;
 	int i;
 
-	if (!ioread8(&h->synd))
+	if (!rme_read8_hook(&h->synd, dev->pdev))
 		return 0;
 
 	err = devlink_fmsg_pair_nest_start(fmsg, "health buffer");
@@ -542,7 +558,8 @@ mlx5_fw_reporter_heath_buffer_data_put(struct mlx5_core_dev *dev,
 		return err;
 
 	for (i = 0; i < ARRAY_SIZE(h->assert_var); i++) {
-		err = devlink_fmsg_u32_put(fmsg, ioread32be(h->assert_var + i));
+		err = devlink_fmsg_u32_put(
+			fmsg, rme_read32be_hook(h->assert_var + i, dev->pdev));
 		if (err)
 			return err;
 	}
@@ -550,39 +567,46 @@ mlx5_fw_reporter_heath_buffer_data_put(struct mlx5_core_dev *dev,
 	if (err)
 		return err;
 	err = devlink_fmsg_u32_pair_put(fmsg, "assert_exit_ptr",
-					ioread32be(&h->assert_exit_ptr));
+					rme_read32be_hook(&h->assert_exit_ptr,
+							  dev->pdev));
 	if (err)
 		return err;
 	err = devlink_fmsg_u32_pair_put(fmsg, "assert_callra",
-					ioread32be(&h->assert_callra));
+					rme_read32be_hook(&h->assert_callra,
+							  dev->pdev));
 	if (err)
 		return err;
-	err = devlink_fmsg_u32_pair_put(fmsg, "time", ioread32be(&h->time));
+	err = devlink_fmsg_u32_pair_put(fmsg, "time",
+					rme_read32be_hook(&h->time, dev->pdev));
 	if (err)
 		return err;
-	err = devlink_fmsg_u32_pair_put(fmsg, "hw_id", ioread32be(&h->hw_id));
+	err = devlink_fmsg_u32_pair_put(
+		fmsg, "hw_id", rme_read32be_hook(&h->hw_id, dev->pdev));
 	if (err)
 		return err;
-	rfr_severity = ioread8(&h->rfr_severity);
-	err = devlink_fmsg_u8_pair_put(fmsg, "rfr", mlx5_health_get_rfr(rfr_severity));
+	rfr_severity = rme_read8_hook(&h->rfr_severity, dev->pdev);
+	err = devlink_fmsg_u8_pair_put(fmsg, "rfr",
+				       mlx5_health_get_rfr(rfr_severity));
 	if (err)
 		return err;
 	err = devlink_fmsg_u8_pair_put(fmsg, "severity", mlx5_health_get_severity(rfr_severity));
 	if (err)
 		return err;
 	err = devlink_fmsg_u8_pair_put(fmsg, "irisc_index",
-				       ioread8(&h->irisc_index));
+				       rme_read8_hook(&h->irisc_index,
+						      dev->pdev));
 	if (err)
 		return err;
-	err = devlink_fmsg_u8_pair_put(fmsg, "synd", ioread8(&h->synd));
+	err = devlink_fmsg_u8_pair_put(fmsg, "synd",
+				       rme_read8_hook(&h->synd, dev->pdev));
 	if (err)
 		return err;
-	err = devlink_fmsg_u32_pair_put(fmsg, "ext_synd",
-					ioread16be(&h->ext_synd));
+	err = devlink_fmsg_u32_pair_put(
+		fmsg, "ext_synd", rme_read16be_hook(&h->ext_synd, dev->pdev));
 	if (err)
 		return err;
-	err = devlink_fmsg_u32_pair_put(fmsg, "raw_fw_ver",
-					ioread32be(&h->fw_ver));
+	err = devlink_fmsg_u32_pair_put(
+		fmsg, "raw_fw_ver", rme_read32be_hook(&h->fw_ver, dev->pdev));
 	if (err)
 		return err;
 	err = devlink_fmsg_obj_nest_end(fmsg);
@@ -854,7 +878,7 @@ static void poll_health(struct timer_list *t)
 		return;
 	}
 
-	count = ioread32be(health->health_counter);
+	count = rme_read32be_hook(health->health_counter, dev->pdev);
 	if (count == health->prev)
 		++health->miss_counter;
 	else
@@ -869,7 +893,7 @@ static void poll_health(struct timer_list *t)
 	}
 
 	prev_synd = health->synd;
-	health->synd = ioread8(&h->synd);
+	health->synd = rme_read8_hook(&h->synd, dev->pdev);
 	if (health->synd && health->synd != prev_synd)
 		queue_work(health->wq, &health->report_work);
 

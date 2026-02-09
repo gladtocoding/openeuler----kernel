@@ -7,17 +7,20 @@
 #include "hinic3_crm.h"
 #include "hinic3_common.h"
 #include "hinic3_wq.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
-#define HINIC3_MAX_TX_QUEUE_DEPTH	65536
-#define HINIC3_MAX_RX_QUEUE_DEPTH	16384
+#define HINIC3_MAX_TX_QUEUE_DEPTH 65536
+#define HINIC3_MAX_RX_QUEUE_DEPTH 16384
 
-#define HINIC3_MIN_QUEUE_DEPTH		128
+#define HINIC3_MIN_QUEUE_DEPTH 128
 
-#define HINIC3_SQ_WQEBB_SHIFT		4
-#define HINIC3_RQ_WQEBB_SHIFT		3
+#define HINIC3_SQ_WQEBB_SHIFT 4
+#define HINIC3_RQ_WQEBB_SHIFT 3
 
-#define HINIC3_SQ_WQEBB_SIZE		BIT(HINIC3_SQ_WQEBB_SHIFT)
-#define HINIC3_CQE_SIZE_SHIFT		4
+#define HINIC3_SQ_WQEBB_SIZE BIT(HINIC3_SQ_WQEBB_SHIFT)
+#define HINIC3_CQE_SIZE_SHIFT 4
 
 enum hinic3_rq_wqe_type {
 	HINIC3_COMPACT_RQ_WQE,
@@ -317,7 +320,12 @@ static inline void hinic3_write_db(struct hinic3_io_queue *queue, int cos,
 
 	wmb(); /* Write all before the doorbell */
 
+#ifdef CONFIG_HISI_CCA_DA
+	rme_writeq_hook(*((u64 *)(u8 *)&db), DB_ADDR(queue, pi),
+			to_pci_dev((struct device *)queue->wq.dev_hdl));
+#else
 	writeq(*((u64 *)(u8 *)&db), DB_ADDR(queue, pi));
+#endif
 }
 
 struct hinic3_dyna_qp_params {

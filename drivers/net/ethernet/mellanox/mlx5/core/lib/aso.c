@@ -6,6 +6,9 @@
 #include "clock.h"
 #include "aso.h"
 #include "wq.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <linux/mlx5/coda_mlx5.h>
+#endif
 
 struct mlx5_aso_cq {
 	/* data path - accessed per cqe */
@@ -382,7 +385,8 @@ void mlx5_aso_post_wqe(struct mlx5_aso *aso, bool with_data,
 	 */
 	wmb();
 
-	mlx5_write64((__be32 *)doorbell_cseg, aso->uar_map);
+	mlx5_write64_hook((__be32 *)doorbell_cseg, aso->uar_map,
+			  aso->wq_ctrl.mdev->pdev);
 
 	/* Ensure doorbell is written on uar_page before poll_cq */
 	WRITE_ONCE(doorbell_cseg, NULL);

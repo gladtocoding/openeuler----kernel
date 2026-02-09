@@ -3,6 +3,9 @@
 
 #include <linux/mlx5/driver.h>
 #include "lib/tout.h"
+#ifdef CONFIG_HISI_CCA_DA
+#include <asm/kvm_rme_da.h>
+#endif
 
 struct mlx5_timeouts {
 	u64 to[MAX_TIMEOUT_TYPES];
@@ -81,7 +84,7 @@ static u64 tout_convert_iseg_to_ms(u32 iseg_to)
 
 static bool tout_is_supported(struct mlx5_core_dev *dev)
 {
-	return !!ioread32be(&dev->iseg->cmd_q_init_to);
+	return !!rme_read32be_hook(&dev->iseg->cmd_q_init_to, dev->pdev);
 }
 
 void mlx5_tout_query_iseg(struct mlx5_core_dev *dev)
@@ -91,10 +94,10 @@ void mlx5_tout_query_iseg(struct mlx5_core_dev *dev)
 	if (!tout_is_supported(dev))
 		return;
 
-	to = ioread32be(&dev->iseg->cmd_q_init_to);
+	to = rme_read32be_hook(&dev->iseg->cmd_q_init_to, dev->pdev);
 	tout_set(dev, tout_convert_iseg_to_ms(to), MLX5_TO_FW_INIT_MS);
 
-	to = ioread32be(&dev->iseg->cmd_exec_to);
+	to = rme_read32be_hook(&dev->iseg->cmd_exec_to, dev->pdev);
 	tout_set(dev, tout_convert_iseg_to_ms(to), MLX5_TO_CMD_MS);
 }
 
