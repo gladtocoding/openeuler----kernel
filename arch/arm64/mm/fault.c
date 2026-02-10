@@ -901,20 +901,28 @@ static int do_tag_check_fault(unsigned long far, unsigned long esr,
 
 static int do_gpf_ptw(unsigned long far, unsigned long esr, struct pt_regs *regs)
 {
+#ifndef CONFIG_HISI_CCA
 	const struct fault_info *inf = esr_to_fault_info(esr);
 
 	die_kernel_fault(inf->name, far, esr, regs);
+#else
+	regs->pc += sizeof(uint32_t);
+#endif
 	return 0;
 }
 
 static int do_gpf(unsigned long far, unsigned long esr, struct pt_regs *regs)
 {
+#ifndef CONFIG_HISI_CCA
 	const struct fault_info *inf = esr_to_fault_info(esr);
 
 	if (!is_el1_instruction_abort(esr) && fixup_exception(regs))
 		return 0;
 
 	arm64_notify_die(inf->name, regs, inf->sig, inf->code, far, esr);
+#else
+	regs->pc += sizeof(uint32_t);
+#endif
 	return 0;
 }
 
