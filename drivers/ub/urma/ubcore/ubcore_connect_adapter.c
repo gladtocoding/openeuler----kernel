@@ -318,10 +318,9 @@ int ubcore_exchange_tp_info(struct ubcore_device *dev,
 	ubcore_session_ref_release(session);
 
 	ret = ubcore_add_ex_tp_info(dev, tp_handle);
-	ubcore_log_info("[EXCHANGE_TP_INFO] Exchange_tp_info:dev_name is %s, "
-		"local_tp_handle is %llu, peer_tp_handle is %llu, "
-		"local eid " EID_FMT ", peer eid " EID_FMT ".\n",
-		dev->dev_name, tp_handle, *peer_tp_handle,
+	ubcore_log_info("[EXCHANGE_TP_INFO] dev:%s tp_handle:%llu peer_tp:%llu",
+		dev->dev_name, tp_handle, *peer_tp_handle);
+	ubcore_log_info("  local_eid " EID_FMT " peer_eid " EID_FMT,
 		EID_ARGS(cfg->local_eid), EID_ARGS(cfg->peer_eid));
 	/* ubcore_add_ex_tp_info result will not have effect on excange_tp_info result */
 	return ret;
@@ -562,13 +561,10 @@ struct ubcore_tjetty *ubcore_import_jfr_compat(struct ubcore_device *dev,
 			&active_tp_cfg.peer_tp_handle.value,
 			&active_tp_cfg.tp_attr.rx_psn, udata);
 		if (ret != 0) {
-			ubcore_log_err(
-				"Exchange_tp_info Failed: "
-				"dev_name is %s, local_tp_handle is %llu, "
-				"local eid " EID_FMT ", peer eid " EID_FMT ".\n",
-				dev->dev_name, tp_list.tp_handle.value,
-				EID_ARGS(get_tp_cfg.local_eid), EID_ARGS(get_tp_cfg.peer_eid)
-			);
+			ubcore_log_err("Exchange_tp_info Failed: dev_name is %s, local_tp_handle is %llu",
+						dev->dev_name, tp_list.tp_handle.value);
+			ubcore_log_err("  local eid " EID_FMT ", peer eid " EID_FMT,
+						EID_ARGS(get_tp_cfg.local_eid), EID_ARGS(get_tp_cfg.peer_eid));
 			return NULL;
 		}
 	}
@@ -614,13 +610,10 @@ struct ubcore_tjetty *ubcore_import_jetty_compat(struct ubcore_device *dev,
 				&active_tp_cfg.peer_tp_handle.value,
 				&active_tp_cfg.tp_attr.rx_psn, udata);
 			if (ret != 0) {
-				ubcore_log_err(
-					"Exchange_tp_info Failed: "
-					"dev_name is %s, local_tp_handle is %llu, "
-					"local eid " EID_FMT ", peer eid " EID_FMT ".\n",
-					dev->dev_name, tp_list.tp_handle.value,
-					EID_ARGS(get_tp_cfg.local_eid), EID_ARGS(get_tp_cfg.peer_eid)
-				);
+				ubcore_log_err("Exchange_tp_info Failed: dev_name is %s, local_tp_handle is %llu",
+							dev->dev_name, tp_list.tp_handle.value);
+				ubcore_log_err("local eid " EID_FMT ", peer eid " EID_FMT,
+							EID_ARGS(get_tp_cfg.local_eid), EID_ARGS(get_tp_cfg.peer_eid));
 				return NULL;
 			}
 		}
@@ -665,12 +658,10 @@ int ubcore_bind_jetty_compat(struct ubcore_jetty *jetty,
 					&active_tp_cfg.peer_tp_handle.value,
 					&active_tp_cfg.tp_attr.rx_psn, udata);
 		if (ret != 0) {
-			ubcore_log_err(
-				"Exchange_tp_info Failed: dev_name is %s, local_tp_handle is %llu, "
-				"local eid " EID_FMT ", peer eid " EID_FMT ".\n",
-				dev->dev_name, tp_list.tp_handle.value,
-				EID_ARGS(get_tp_cfg.local_eid), EID_ARGS(get_tp_cfg.peer_eid)
-			);
+			ubcore_log_err("Exchange_tp_info Failed: dev_name is %s, local_tp_handle is %llu",
+						dev->dev_name, tp_list.tp_handle.value);
+			ubcore_log_err("local eid " EID_FMT ", peer eid " EID_FMT,
+						EID_ARGS(get_tp_cfg.local_eid), EID_ARGS(get_tp_cfg.peer_eid));
 			return ret;
 		}
 	}
