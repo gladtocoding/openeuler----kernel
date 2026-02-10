@@ -3,6 +3,7 @@
 #define __ASM_HISI_CCA_DA_H
 
 #include <asm/kvm_host.h>
+#include "../../../../drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.h"
 
 #define MAX_DEV_PER_PORT 256
 struct rmi_dev_delegate_params {
@@ -52,8 +53,9 @@ u64 rme_get_ns_vttbr(struct device *dev);
 void rme_update_msi_iova(u64 vttbr, u64 msi_iova);
 bool rme_is_realm_dev(struct device *dev);
 bool rme_is_pcipc_ns_dev(struct device *dev);
-
 void rme_remove_dev_entry(struct device *dev);
+
+int realm_smmu_init_l2_strtab(struct arm_smmu_device *smmu, u32 sid);
 
 bool rme_dev_pci_read_msi_msg(struct msi_desc *desc, struct msi_msg *msg);
 bool rme_dev_pci_write_msg_msi(struct msi_desc *desc, struct msi_msg *msg);
