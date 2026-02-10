@@ -17,6 +17,10 @@ struct rtt_entry {
 	int ripas;
 };
 
+bool folio_isolate_lru(struct folio *folio);
+
+bool rme_isolate_hugetlb(struct folio *folio);
+
 /**
  * rmi_data_create() - Create a data granule
  * @rd: PA of the RD
@@ -36,9 +40,23 @@ static inline int rmi_data_create(unsigned long rd, unsigned long data,
 	struct arm_smccc_res res;
 
 	arm_smccc_1_1_invoke(SMC_RMI_DATA_CREATE, rd, data, ipa, src,
-			     flags, &res);
+				 flags, &res);
 
 	return res.a0;
+}
+
+static inline int rmi_enhanced_data_create(unsigned long rd, unsigned long data,
+				unsigned long ipa, unsigned long src,
+				unsigned long flags, unsigned long level)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE,
+		rd, data, ipa, src, flags, level
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
 }
 
 /**
@@ -107,22 +125,7 @@ static inline int rmi_features(unsigned long index, unsigned long *out)
 	return res.a0;
 }
 
-/**
- * rmi_granule_delegate() - Delegate a granule
- * @phys: PA of the granule
- *
- * Delegate a granule for use by the realm world.
- *
- * Return: RMI return code
- */
-static inline int rmi_granule_delegate(unsigned long phys)
-{
-	struct arm_smccc_res res;
-
-	arm_smccc_1_1_invoke(SMC_RMI_GRANULE_DELEGATE, phys, &res);
-
-	return res.a0;
-}
+int rmi_granule_delegate(unsigned long phys);
 
 /**
  * rmi_granule_undelegate() - Undelegate a granule
@@ -133,13 +136,49 @@ static inline int rmi_granule_delegate(unsigned long phys)
  *
  * Return: RMI return code
  */
-static inline int rmi_granule_undelegate(unsigned long phys)
+static int rmi_granule_undelegate(unsigned long phys)
 {
 	struct arm_smccc_res res;
 
 	arm_smccc_1_1_invoke(SMC_RMI_GRANULE_UNDELEGATE, phys, &res);
 
 	return res.a0;
+}
+
+#define GRANULE_DELEGATE_SIZE 4096
+
+static inline int granule_undelegate_range(unsigned long phys, size_t size)
+{
+	size_t off;
+	int ret;
+
+	if (!phys)
+		return -EINVAL;
+
+	for (off = 0; off < size; off += GRANULE_DELEGATE_SIZE) {
+		ret = rmi_granule_undelegate(phys + off);
+		if (ret)
+			return ret;
+	}
+
+	return 0;
+}
+
+static inline int granule_delegate_range(unsigned long phys, size_t size)
+{
+	size_t off;
+	int ret = 0;
+
+	for (off = 0; off < size; off += GRANULE_DELEGATE_SIZE) {
+		ret = rmi_granule_delegate(phys + off);
+		if (ret)
+			break;
+	}
+
+	if (ret)
+		granule_undelegate_range(phys, off - GRANULE_DELEGATE_SIZE);
+
+	return ret;
 }
 
 /**
@@ -154,13 +193,13 @@ static inline int rmi_granule_undelegate(unsigned long phys)
  * Return: RMI return code
  */
 static inline int rmi_psci_complete(unsigned long calling_rec,
-				    unsigned long target_rec,
-				    unsigned long status)
+					unsigned long target_rec,
+					unsigned long status)
 {
 	struct arm_smccc_res res;
 
 	arm_smccc_1_1_invoke(SMC_RMI_PSCI_COMPLETE, calling_rec, target_rec,
-			     status, &res);
+				 status, &res);
 
 	return res.a0;
 }
@@ -362,7 +401,7 @@ static inline int rmi_rtt_destroy(unsigned long rd,
  * Return: RMI return code
  */
 static inline int rmi_rtt_fold(unsigned long rd, unsigned long ipa,
-			       long level, unsigned long *out_rtt)
+				   long level, unsigned long *out_rtt)
 {
 	struct arm_smccc_res res;
 
@@ -386,7 +425,7 @@ static inline int rmi_rtt_fold(unsigned long rd, unsigned long ipa,
  * Return: RMI return code
  */
 static inline int rmi_rtt_init_ripas(unsigned long rd, unsigned long base,
-				     unsigned long top, unsigned long *out_top)
+					 unsigned long top, unsigned long *out_top)
 {
 	struct arm_smccc_res res;
 
@@ -417,7 +456,7 @@ static inline int rmi_rtt_map_unprotected(unsigned long rd,
 	struct arm_smccc_res res;
 
 	arm_smccc_1_1_invoke(SMC_RMI_RTT_MAP_UNPROTECTED, rd, ipa, level,
-			     desc, &res);
+				 desc, &res);
 
 	return res.a0;
 }
@@ -434,7 +473,7 @@ static inline int rmi_rtt_map_unprotected(unsigned long rd,
  * Return: RMI return code
  */
 static inline int rmi_rtt_read_entry(unsigned long rd, unsigned long ipa,
-				     long level, struct rtt_entry *rtt)
+					 long level, struct rtt_entry *rtt)
 {
 	struct arm_smccc_1_2_regs regs = {
 		SMC_RMI_RTT_READ_ENTRY,
@@ -465,8 +504,8 @@ static inline int rmi_rtt_read_entry(unsigned long rd, unsigned long ipa,
  * Return: RMI return code
  */
 static inline int rmi_rtt_set_ripas(unsigned long rd, unsigned long rec,
-				    unsigned long base, unsigned long top,
-				    unsigned long *out_top)
+					unsigned long base, unsigned long top,
+					unsigned long *out_top)
 {
 	struct arm_smccc_res res;
 
@@ -490,14 +529,14 @@ static inline int rmi_rtt_set_ripas(unsigned long rd, unsigned long rec,
  * Return: RMI return code
  */
 static inline int rmi_rtt_unmap_unprotected(unsigned long rd,
-					    unsigned long ipa,
-					    long level,
-					    unsigned long *out_top)
+						unsigned long ipa,
+						long level,
+						unsigned long *out_top)
 {
 	struct arm_smccc_res res;
 
 	arm_smccc_1_1_invoke(SMC_RMI_RTT_UNMAP_UNPROTECTED, rd, ipa,
-			     level, &res);
+				 level, &res);
 
 	if (out_top)
 		*out_top = res.a1;
@@ -505,4 +544,121 @@ static inline int rmi_rtt_unmap_unprotected(unsigned long rd,
 	return res.a0;
 }
 
+#ifdef CONFIG_HISI_CCA
+static inline int _rmi_cca_hisi_granule_delegate(unsigned long start_addr,
+					  unsigned long level)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_DELEGATE,
+		start_addr, level
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int _rmi_cca_hisi_granule_undelegate(unsigned long start_addr,
+						unsigned long level)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_GRANULE_UNDELEGATE,
+		start_addr, level
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+int rmi_cca_hisi_granule_delegate(unsigned long start_addr, unsigned long level);
+int rmi_cca_hisi_granule_undelegate(unsigned long start_addr, unsigned long level);
+
+static inline int rmi_cca_hisi_data_create(unsigned long rd, unsigned long data,
+					unsigned long ipa, unsigned long src,
+					unsigned long flags, unsigned long level)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE,
+		rd, data, ipa, src, flags, level
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int rmi_cca_hisi_data_create_unknown(unsigned long rd,
+						unsigned long data,
+						unsigned long ipa, unsigned long level)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE_UNKNOWN,
+		rd, data, ipa, level
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int rmi_cca_hisi_data_destroy(unsigned long rd, unsigned long ipa,
+					unsigned long *pa, unsigned long *size,
+					unsigned long *granule_type,
+					unsigned long *top_ipa)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_DESTROY,
+		rd, ipa
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	*pa = regs.a1;
+	*size = regs.a2;
+	*granule_type = regs.a3;
+	*top_ipa = regs.a4;
+
+	return regs.a0;
+}
+
+static inline int rmi_enhanced_data_create_unknown(unsigned long rd,
+					unsigned long data,
+					unsigned long ipa,
+					unsigned long level)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_CREATE_UNKNOWN,
+		rd, data, ipa, level
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	return regs.a0;
+}
+
+static inline int rmi_enhanced_data_destroy(unsigned long rd, unsigned long ipa,
+					unsigned long *data_out,
+					unsigned long *top_out,
+					unsigned long *level)
+{
+	struct arm_smccc_1_2_regs regs = {
+		SMC_RMI_HISI_EXT, CCA_HISI_DATA_DESTROY,
+		rd, ipa
+	};
+
+	arm_smccc_1_2_smc(&regs, &regs);
+
+	if (data_out)
+		*data_out = regs.a1;
+	if (top_out)
+		*top_out = regs.a2;
+	if (level)
+		*level = regs.a3;
+
+	return regs.a0;
+}
+#endif
+
 #endif /* __ASM_RMI_CMDS_H */
+

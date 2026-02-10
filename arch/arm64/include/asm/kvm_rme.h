@@ -64,6 +64,11 @@ struct realm {
 	unsigned long num_aux;
 	unsigned int vmid;
 	unsigned int ia_bits;
+#ifndef __GENKSYMS__
+#ifdef CONFIG_HISI_CCA
+	bool hisi_cca_enable;
+#endif
+#endif
 };
 
 /**
@@ -121,6 +126,7 @@ int realm_map_protected(struct realm *realm,
 			kvm_pfn_t pfn,
 			unsigned long size,
 			struct kvm_mmu_memory_cache *memcache);
+
 int realm_map_non_secure(struct realm *realm,
 			 unsigned long ipa,
 			 kvm_pfn_t pfn,
@@ -130,10 +136,27 @@ int _realm_psci_complete(struct kvm_vcpu *source,
 			struct kvm_vcpu *target,
 			unsigned long status);
 
+int realm_create_protected_data_page(struct realm *realm,
+				     unsigned long ipa,
+				     struct page *dst_page,
+				     struct page *src_page,
+				     unsigned long flags);
+int realm_create_rtt_levels(struct realm *realm, unsigned long ipa, int level,
+			    int max_level, struct kvm_mmu_memory_cache *mc);
+int fold_rtt(struct realm *realm, unsigned long addr, int level);
+
 static inline bool kvm_realm_is_private_address(struct realm *realm,
 						unsigned long addr)
 {
 	return !(addr & BIT(realm->ia_bits - 1));
 }
 
+#ifdef CONFIG_HISI_CCA
+static inline bool kvm_realm_supports_hisi_cca(struct realm *realm)
+{
+	return realm->hisi_cca_enable;
+}
+#endif
+
 #endif /* __ASM_KVM_RME_H */
+

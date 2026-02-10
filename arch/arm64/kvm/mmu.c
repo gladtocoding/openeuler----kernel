@@ -2415,3 +2415,4 @@ int kvm_mmu_mark_touched_log(struct kvm *kvm)
 
 	return 0;
 }
+
