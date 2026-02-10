@@ -9,9 +9,6 @@
 #include <asm/kvm_emulate.h>
 #include <asm/hisi_cca_da.h>
 
-#include "../../../../drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.h"
-#include "../../../../drivers/iommu/arm/arm-smmu-v3/arm-r-smmu-v3.h"
-
 #define MAX_REALM_DEV_NUM_ORDER		8
 #define PCI_DEVICE_ID_HUAWEI_ZIP_PF	0xa250
 #define PCI_DEVICE_ID_HUAWEI_SEC_PF	0xa255
@@ -242,6 +239,52 @@ void rme_remove_dev_entry(struct device *dev)
 	spin_unlock(&g_realm_dev_lock);
 }
 EXPORT_SYMBOL_GPL(rme_remove_dev_entry);
+
+int realm_smmu_init_l2_strtab(struct arm_smmu_device *smmu, u32 sid)
+{
+	int ret;
+	size_t size;
+	struct arm_smmu_ste *l2ptr;
+	struct realm_smmu_strtab_cfg *cfg = &smmu->realm.strtab_cfg;
+	struct arm_smmu_strtab_l1_desc *desc = &cfg->l1_desc[sid >> STRTAB_SPLIT];
+
+	if (desc->l2ptr)
+		return 0;
+
+	size = (1 << STRTAB_SPLIT) * sizeof(struct arm_smmu_ste);
+	desc->span = STRTAB_SPLIT + 1;
+
+	l2ptr = dma_alloc_coherent(smmu->dev, size, &desc->l2ptr_dma, GFP_KERNEL);
+	if (!l2ptr)
+		return -ENOMEM;
+
+	ret = granule_delegate_range(desc->l2ptr_dma, size);
+	if (ret) {
+		dev_err(smmu->dev,
+			"failed to delegate realm l2 stream table for SID %u\n",
+			sid);
+		goto out_free;
+	}
+
+	ret = realm_config_strtab_l2(SMMU_STRTAB_L2_INIT, smmu->realm.ioaddr,
+				     cfg->strtab_dma, sid, desc->l2ptr_dma,
+				     desc->span);
+	if (ret) {
+		dev_err(smmu->dev,
+			"failed to init realm l2 stream table for SID %u\n",
+			sid);
+		goto out_undelegate;
+	}
+	desc->l2ptr = l2ptr;
+	return 0;
+
+out_undelegate:
+	if (WARN_ON(granule_undelegate_range(desc->l2ptr_dma, size)))
+		return ret;
+out_free:
+	dma_free_coherent(smmu->dev, size, l2ptr, desc->l2ptr_dma);
+	return ret;
+}
 
 /**
  * get_child_devices_rec - Traverse pcie topology to find child devices
@@ -766,12 +809,14 @@ int realm_attach_devs(struct realm *realm)
 		smmu = smmu_domain->smmu;
 		smmu_addr = smmu->realm.ioaddr;
 
-		ret = realm_smmu_init_l2_strtab(smmu, dev->dev_bdf);
-		if (ret)
-			goto err_detach;
+		lvl_strtab = !!(smmu->features & ARM_SMMU_FEAT_2_LVL_STRTAB);
+		if (lvl_strtab) {
+			ret = realm_smmu_init_l2_strtab(smmu, dev->dev_bdf);
+			if (ret)
+				goto err_detach;
+		}
 
 		s2_cfg = &smmu_domain->s2_cfg;
-		lvl_strtab = !!(smmu->features & ARM_SMMU_FEAT_2_LVL_STRTAB);
 		ret = rmi_dev_attach(dev->dev_bdf, rd, smmu_addr, s2_cfg->vmid,
 				     lvl_strtab);
 		if (ret)
