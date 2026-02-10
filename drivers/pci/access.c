@@ -14,6 +14,12 @@
 #endif
 #endif
 
+#ifdef CONFIG_HISI_CCADA_HOST
+#ifndef __GENKSYMS__
+#include <asm/hisi_cca_da.h>
+#endif
+#endif
+
 #include "pci.h"
 
 /*
@@ -102,6 +108,11 @@ int pci_generic_config_read(struct pci_bus *bus, unsigned int devfn,
 		return virtcca_pci_generic_config_read(addr, bus->number, devfn, size, val);
 #endif
 
+#ifdef CONFIG_HISI_CCADA_HOST
+	if (ccada_pci_generic_config_read(addr, bus->number, devfn, size, val))
+		return PCIBIOS_SUCCESSFUL;
+#endif
+
 	if (size == 1)
 		*val = readb(addr);
 	else if (size == 2)
@@ -127,6 +138,11 @@ int pci_generic_config_write(struct pci_bus *bus, unsigned int devfn,
 	    (is_cc_dev(PCI_DEVID(bus->number, devfn)) ||
 	     is_cc_root_bd((PCI_DEVID(bus->number, devfn)))))
 		return virtcca_pci_generic_config_write(addr, bus->number, devfn, size, val);
+#endif
+
+#ifdef CONFIG_HISI_CCADA_HOST
+	if (ccada_pci_generic_config_write(addr, bus->number, devfn, size, val))
+		return PCIBIOS_SUCCESSFUL;
 #endif
 
 	if (size == 1)
