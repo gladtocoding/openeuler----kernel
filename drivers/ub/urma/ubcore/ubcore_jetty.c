@@ -386,7 +386,7 @@ struct ubcore_jfs *ubcore_create_jfs(struct ubcore_device *dev,
 		(void)dev->ops->destroy_jfs(jfs);
 		return ERR_PTR(ret);
 	}
-	ubcore_log_info("[JFS CREATE] Created JFS: id: %u, dev_name: %s, eid_idx: %u.\n", 
+	ubcore_log_info("[JFS CREATE] Created JFS: id: %u, dev_name: %s, eid_idx: %u.\n",
 		jfs->jfs_id.id, dev->dev_name, jfs->uctx->eid_index);
 	atomic_inc(&cfg->jfc->use_cnt);
 	return jfs;
@@ -638,7 +638,8 @@ struct ubcore_jfr *ubcore_create_jfr(struct ubcore_device *dev,
 		(void)dev->ops->destroy_jfr(jfr);
 		return ERR_PTR(ret);
 	}
-	ubcore_log_info("[JFR CREATE] Created JFC: id: %u,device: %s,eid_idx: %u.\n", jfr->jfr_id.id, dev->dev_name, jfr->uctx->eid_index);
+	ubcore_log_info("[JFR CREATE] Created JFC: id: %u,device: %s,eid_idx: %u.\n",
+		jfr->jfr_id.id, dev->dev_name, jfr->uctx->eid_index);
 	atomic_inc(&cfg->jfc->use_cnt);
 	return jfr;
 }
@@ -878,7 +879,8 @@ struct ubcore_tjetty *ubcore_import_jfr(struct ubcore_device *dev,
 		tjfr->vtpn = NULL;
 	}
 	tjfr->tp = NULL;
-	ubcore_log_info("[JFR IMPORT] Import TJFR: id: %u,device: %s,eid_idx: %u.\n", cfg->id.id, dev->dev_name, tjfr->uctx->eid_index);
+	ubcore_log_info("[JFR IMPORT] Import TJFR: id: %u,device: %s,eid_idx: %u.\n",
+		cfg->id.id, dev->dev_name, tjfr->uctx->eid_index);
 	return tjfr;
 }
 EXPORT_SYMBOL(ubcore_import_jfr);
@@ -971,10 +973,12 @@ int ubcore_unimport_jfr(struct ubcore_tjetty *tjfr)
 	mutex_destroy(&tjfr->lock);
 	ret = dev->ops->unimport_jfr(tjfr);
 	if (ret != 0) {
-		ubcore_log_err("[DRV] Failed to unimport jfr, dev_name: %s, eid_idx: %u, tjfr_id: %u.\n", dev->dev_name, eid_idx, tjfr_id);
+		ubcore_log_err("[DRV] Failed to unimport jfr, dev_name: %s, eid_idx: %u, tjfr_id: %u.\n",
+			dev->dev_name, eid_idx, tjfr_id);
 		return ret;
 	}
-	ubcore_log_info("[JFR UNIMPORT] Unimport TJFR EX: id: %u, dev_name: %s, eid_idx: %u.\n", tjfr_id, dev->dev_name, eid_idx);
+	ubcore_log_info("[JFR UNIMPORT] Unimport TJFR EX: id: %u, dev_name: %s, eid_idx: %u.\n",
+		tjfr_id, dev->dev_name, eid_idx);
 	return ret;
 }
 EXPORT_SYMBOL(ubcore_unimport_jfr);

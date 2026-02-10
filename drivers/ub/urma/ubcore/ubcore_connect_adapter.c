@@ -666,8 +666,7 @@ int ubcore_bind_jetty_compat(struct ubcore_jetty *jetty,
 					&active_tp_cfg.tp_attr.rx_psn, udata);
 		if (ret != 0) {
 			ubcore_log_err(
-				"Exchange_tp_info Failed: "
-				"dev_name is %s, local_tp_handle is %llu, "
+				"Exchange_tp_info Failed: dev_name is %s, local_tp_handle is %llu, "
 				"local eid " EID_FMT ", peer eid " EID_FMT ".\n",
 				dev->dev_name, tp_list.tp_handle.value,
 				EID_ARGS(get_tp_cfg.local_eid), EID_ARGS(get_tp_cfg.peer_eid)

@@ -305,6 +305,6 @@ int ubcore_unimport_seg(struct ubcore_target_seg *tseg)
 	}
 	ubcore_log_info("[UNIMPORT SEG] Unimport seg, token_id is %u, dev_name is %s.",
 		token_id, dev->dev_name);
-	return ret;	
+	return ret;
 }
 EXPORT_SYMBOL(ubcore_unimport_seg);
