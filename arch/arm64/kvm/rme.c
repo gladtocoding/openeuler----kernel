@@ -4,6 +4,9 @@
  */
 
 #include <linux/kvm_host.h>
+#include <linux/swap.h>
+#include <linux/pagevec.h>
+#include <linux/mm_inline.h>
 
 #include <asm/kvm_emulate.h>
 #include <asm/kvm_mmu.h>
@@ -11,7 +14,7 @@
 #include <asm/virt.h>
 
 #include <asm/kvm_pgtable.h>
-#include <asm/kvm_rme_ccal.h>
+#include <asm/kvm_rme_hisi_cca.h>
 #include <asm/cca_base.h>
 
 static unsigned long rmm_feat_reg0;
@@ -27,6 +30,8 @@ static unsigned long rmm_feat_reg0;
 	((RMM_PAGE_SHIFT - 3) * (4 - (l)) + 3)
 #define RMM_L2_BLOCK_SIZE	BIT(RMM_RTT_LEVEL_SHIFT(2))
 
+#define RMM_L1_BLOCK_SIZE	BIT(RMM_RTT_LEVEL_SHIFT(1))
+
 static inline unsigned long rme_rtt_level_mapsize(int level)
 {
 	if (WARN_ON(level > RMM_RTT_MAX_LEVEL))
@@ -38,6 +43,54 @@ static inline unsigned long rme_rtt_level_mapsize(int level)
 static bool rme_has_feature(unsigned long feature)
 {
 	return !!u64_get_bits(rmm_feat_reg0, feature);
+}
+
+/**
+ * rmi_granule_delegate() - Delegate a granule
+ * @phys: PA of the granule
+ *
+ * Delegate a granule for use by the realm world.
+ *
+ * Return: RMI return code
+ */
+static int _rmi_granule_delegate(unsigned long phys)
+{
+	struct arm_smccc_res res;
+
+	arm_smccc_1_1_invoke(SMC_RMI_GRANULE_DELEGATE, phys, &res);
+
+	return res.a0;
+}
+
+int rmi_granule_delegate(unsigned long phys)
+{
+	struct folio *folio = page_folio(phys_to_page(phys));
+
+	if (folio_test_hugetlb(folio)) {
+		if (rme_isolate_hugetlb(folio))
+			folio_put(folio);
+	} else if (folio_test_lru(folio)) {
+		if (folio_isolate_lru(folio))
+			folio_put(folio);
+	}
+	return _rmi_granule_delegate(phys);
+}
+
+bool rme_isolate_hugetlb(struct folio *folio)
+{
+	bool ret = true;
+
+	spin_lock_irq(&hugetlb_lock);
+	if (!folio_test_hugetlb(folio) ||
+		!folio_test_hugetlb_migratable(folio) ||
+		!folio_try_get(folio)) {
+		ret = false;
+		goto unlock;
+	}
+	folio_clear_hugetlb_migratable(folio);
+unlock:
+	spin_unlock_irq(&hugetlb_lock);
+	return ret;
 }
 
 bool kvm_rme_supports_sve(void)
@@ -120,30 +173,6 @@ u64 kvm_realm_reset_id_aa64dfr0_el1(const struct kvm_vcpu *vcpu, u64 val)
 	       FIELD_PREP(ID_AA64DFR0_EL1_CTX_CMPs, ctx_cmps);
 
 	return val;
-}
-
-static int get_start_level(struct realm *realm)
-{
-	return 4 - ((realm->ia_bits - 8) / (RMM_PAGE_SHIFT - 3));
-}
-
-static int find_map_level(struct realm *realm,
-			  unsigned long start,
-			  unsigned long end)
-{
-	int level = RMM_RTT_MAX_LEVEL;
-
-	while (level > get_start_level(realm)) {
-		unsigned long map_size = rme_rtt_level_mapsize(level - 1);
-
-		if (!IS_ALIGNED(start, map_size) ||
-		    (start + map_size) > end)
-			break;
-
-		level--;
-	}
-
-	return level;
 }
 
 static phys_addr_t alloc_delegated_granule(struct kvm_mmu_memory_cache *mc)
@@ -285,6 +314,43 @@ static int realm_unmap_private_page(struct realm *realm,
 
 	return 0;
 }
+
+#ifdef CONFIG_HISI_CCA
+static int realm_block_undelegate(phys_addr_t phys, int level)
+{
+	if (level == RMM_RTT_MAX_LEVEL)
+		return rmi_granule_undelegate(phys);
+
+	return rmi_cca_hisi_granule_undelegate(phys, level);
+}
+
+static int realm_unmap_private_block(struct realm *realm,
+					unsigned long ipa,
+					unsigned long *next_addr)
+{
+	phys_addr_t rd = virt_to_phys(realm->rd);
+	int ret;
+	unsigned long rtt_addr = 0;
+	unsigned long map_level;
+
+
+	ret = rmi_enhanced_data_destroy(rd, ipa, &rtt_addr, next_addr, &map_level);
+	if (RMI_RETURN_STATUS(ret) == RMI_ERROR_RTT)
+		return 0;
+	else if (WARN_ON(ret))
+		return -ENXIO;
+
+	if (map_level > RMM_RTT_MAX_LEVEL)
+		return -ENXIO;
+
+	ret = realm_block_undelegate(rtt_addr, map_level);
+	if (WARN_ON(ret))
+		return -ENXIO;
+
+	return 0;
+}
+#endif /* CONFIG_HISI_CCA */
+
 
 /*
  * Returns 0 on successful fold, a negative value on error, a positive value if
@@ -701,11 +767,15 @@ static void realm_unmap_private_range(struct kvm *kvm,
 	int ret;
 
 	for (addr = start; addr < end; addr = next_addr) {
-		ret = realm_unmap_private_page(realm, addr, &next_addr);
+#ifdef CONFIG_HISI_CCA
+		if (kvm_realm_supports_hisi_cca(realm) && addr >= RMM_L1_BLOCK_SIZE)
+			ret = realm_unmap_private_block(realm, addr, &next_addr);
+		else
+#endif
+			ret = realm_unmap_private_page(realm, addr, &next_addr);
 
 		if (ret)
 			break;
-
 		if (may_block)
 			cond_resched_rwlock_write(&kvm->mmu_lock);
 	}
@@ -725,12 +795,6 @@ void kvm_realm_unmap_range(struct kvm *kvm, unsigned long start,
 
 	if (realm->state == REALM_STATE_NONE)
 		return;
-
-	if (is_ccal_rvm(realm)) {
-		if (unmap_private)
-			realm_ccal_destroy_data_range(kvm, start, end);
-		return;
-	}
 
 	realm_unmap_shared_range(kvm, find_map_level(realm, start, end),
 				 start, end, may_block);
@@ -863,7 +927,9 @@ int realm_map_protected(struct realm *realm,
 	if (WARN_ON(!IS_ALIGNED(ipa, map_size)))
 		return -EINVAL;
 
-	if (IS_ALIGNED(map_size, RMM_L2_BLOCK_SIZE))
+	if (IS_ALIGNED(map_size, RMM_L1_BLOCK_SIZE))
+		map_level = 1;
+	else if (IS_ALIGNED(map_size, RMM_L2_BLOCK_SIZE))
 		map_level = 2;
 	else
 		map_level = 3;
@@ -961,7 +1027,10 @@ int realm_map_non_secure(struct realm *realm,
 	if (WARN_ON(!IS_ALIGNED(ipa, size)))
 		return -EINVAL;
 
-	if (IS_ALIGNED(size, RMM_L2_BLOCK_SIZE)) {
+	if (IS_ALIGNED(size, RMM_L1_BLOCK_SIZE)) {
+		map_level = 1;
+		map_size = RMM_L1_BLOCK_SIZE;
+	} else if (IS_ALIGNED(size, RMM_L2_BLOCK_SIZE)) {
 		map_level = 2;
 		map_size = RMM_L2_BLOCK_SIZE;
 	} else {
@@ -1118,10 +1187,14 @@ static int kvm_populate_realm(struct kvm *kvm,
 		phys_addr_t end = min(ipa_end, ipa_base + SZ_2M);
 		int ret;
 
-		if (is_ccal_rvm(&kvm->arch.realm))
-			ret = realm_ccal_populate_region(kvm, ipa_base, ipa_end,
-							 &end, args->flags);
+#ifdef CONFIG_HISI_CCA
+		if (kvm_realm_supports_hisi_cca(&kvm->arch.realm) &&
+			IS_ALIGNED(ipa_base, RMM_L2_BLOCK_SIZE) &&
+			IS_ALIGNED(end, RMM_L2_BLOCK_SIZE) && ipa_base >= RMM_L1_BLOCK_SIZE)
+			ret = realm_hisi_cca_populate_region(kvm, ipa_base, ipa_end,
+					&end, args->flags);
 		else
+#endif
 			ret = populate_region(kvm, ipa_base, end, args->flags);
 
 		if (ret)
@@ -1246,6 +1319,41 @@ static int kvm_init_ipa_range_realm(struct kvm *kvm,
 	return realm_init_ipa_state(realm, addr, end);
 }
 
+static int kvm_map_ram_realm(struct kvm *kvm,
+				    struct arm_rme_map_ram_args *args)
+{
+	int ret;
+	gfn_t gfn;
+	kvm_pfn_t pfn;
+	struct kvm_memory_slot *memslot;
+	unsigned long ram_base, ram_size, size;
+	struct realm *realm = &kvm->arch.realm;
+
+	ram_base = args->ram_base;
+	ram_size = args->ram_size;
+
+	if (ram_base >= ram_base + ram_size)
+		return -EINVAL;
+
+	for (size = 0; size < ram_size; size += PAGE_SIZE) {
+		gfn = gpa_to_gfn(ram_base + size);
+		memslot = gfn_to_memslot(kvm, gfn);
+		if (!memslot)
+			return -EFAULT;
+		pfn = gfn_to_pfn_memslot(memslot, gfn);
+		if (is_error_pfn(pfn))
+			return -EFAULT;
+		ret = realm_map_protected(realm, ram_base + size, pfn, PAGE_SIZE, NULL);
+		if (ret) {
+			kvm_release_pfn_clean(pfn);
+			break;
+		}
+		kvm_release_pfn_dirty(pfn);
+	}
+
+	return ret;
+}
+
 static int kvm_activate_realm(struct kvm *kvm)
 {
 	struct realm *realm = &kvm->arch.realm;
@@ -1364,9 +1472,11 @@ static int kvm_rme_config_realm(struct kvm *kvm, struct kvm_enable_cap *cap)
 	case ARM_RME_CONFIG_HASH_ALGO:
 		r = config_realm_hash_algo(realm, &cfg);
 		break;
-	case ARM_RME_CFG_CCAL:
-		config_realm_ccal(realm);
+#ifdef CONFIG_HISI_CCA
+	case ARM_RME_CONFIG_HISI_CCA:
+		realm->hisi_cca_enable = !!cfg.hisi_cca_enable;
 		break;
+#endif
 	default:
 		r = -EINVAL;
 	}
@@ -1415,18 +1525,23 @@ int _kvm_realm_enable_cap(struct kvm *kvm, struct kvm_enable_cap *cap)
 	case KVM_CAP_ARM_RME_ACTIVATE_REALM:
 		r = kvm_activate_realm(kvm);
 		break;
-	case KVM_CAP_ARM_RME_MAP_RAM_CCAL: {
-		struct arm_rme_populate_realm args;
+	case KVM_CAP_ARM_RME_MAP_RAM_REALM: {
+		struct arm_rme_map_ram_args args;
 		void __user *argp = u64_to_user_ptr(cap->args[1]);
 
 		if (copy_from_user(&args, argp, sizeof(args))) {
 			r = -EFAULT;
 			break;
 		}
-
-		r = realm_ccal_map_ram(kvm, &args);
+#ifdef CONFIG_HISI_CCA
+		if (kvm_realm_supports_hisi_cca(&kvm->arch.realm))
+			r = realm_hisi_cca_map_ram(kvm, &args);
+		else
+#endif
+			r = kvm_map_ram_realm(kvm, &args);
 		break;
 	}
+
 	default:
 		r = -EINVAL;
 		break;
@@ -1489,12 +1604,7 @@ static void kvm_complete_ripas_change(struct kvm_vcpu *vcpu)
 		kvm_mmu_topup_memory_cache(&vcpu->arch.mmu_page_cache,
 					   kvm_mmu_cache_min_pages(kvm));
 		write_lock(&kvm->mmu_lock);
-		if (is_ccal_rvm(&kvm->arch.realm))
-			ret = realm_ccal_set_ipa_state(vcpu, base, top, ripas,
-						       &top_ipa);
-		else
-			ret = realm_set_ipa_state(vcpu, base, top, ripas,
-						  &top_ipa);
+		ret = realm_set_ipa_state(vcpu, base, top, ripas, &top_ipa);
 		write_unlock(&kvm->mmu_lock);
 
 		if (WARN_RATELIMIT(ret && ret != -ENOMEM,
@@ -1785,3 +1895,4 @@ static int __init armcca_register(void)
 	return cca_operations_register(ARMCCA_CVM, &armcca_operations);
 }
 core_initcall(armcca_register);
+
