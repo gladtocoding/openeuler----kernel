@@ -30,33 +30,6 @@ enum arm_r_smmu_msi_index {
 
 #define ARM_R_SMMU_MAX_CFGS 0x3
 
-enum smmu_config {
-	SMMU_STRTAB_INIT,
-	SMMU_STRTAB_DEINIT,
-	SMMU_STRTAB_L2_INIT,
-	SMMU_STRTAB_L2_DEINIT,
-	SMMU_QUEUE_INIT,
-	SMMU_QUEUE_DEINIT,
-};
-
-struct queue_params {
-	unsigned long queue_type;
-	unsigned long q_base;
-	unsigned long q_log2;
-};
-
-struct strtab_params {
-	unsigned long strtab_base;
-	unsigned long strtab_base_cfg;
-};
-
-struct strtab_l2_params {
-	unsigned long strtab_base;
-	unsigned long sid;
-	unsigned long l2_pa;
-	unsigned long span;
-};
-
 #define realm_smmu_read_poll_timeout(addr, val, cond, delay_us, timeout_us) \
 	realm_read_poll_timeout(rmi_smmu_reg_read32, val, cond, delay_us, \
 				timeout_us, false, smmu->realm.ioaddr, addr)
@@ -94,114 +67,6 @@ static int realm_smmu_write_reg_sync(struct arm_smmu_device *smmu, u32 val,
 					    ARM_SMMU_POLL_TIMEOUT_US);
 }
 
-static int realm_smmu_config(unsigned long config, unsigned long ioaddr,
-			     void *params, unsigned long size)
-{
-	void *ns_params;
-	int ret;
-
-	ns_params = (void *)get_zeroed_page(GFP_KERNEL);
-	if (!ns_params)
-		return -ENOMEM;
-
-	if (size > PAGE_SIZE) {
-		free_page((unsigned long)ns_params);
-		return -EINVAL;
-	}
-
-	memcpy(ns_params, params, size);
-	ret = rmi_smmu_config(config, ioaddr, virt_to_phys(ns_params));
-
-	free_page((unsigned long)ns_params);
-
-	return ret;
-}
-
-static int realm_config_queue(enum smmu_config config, unsigned long ioaddr,
-			      unsigned long queue_type, unsigned long q_base,
-			      unsigned long q_log2)
-{
-	struct queue_params params = {
-		.queue_type = queue_type,
-		.q_base = q_base,
-		.q_log2 = q_log2,
-	};
-
-	return realm_smmu_config(config, ioaddr, (void *)&params, sizeof(params));
-}
-
-static int realm_config_strtab(enum smmu_config config, unsigned long ioaddr,
-			       unsigned long strtab_base,
-			       unsigned long strtab_base_cfg)
-{
-	struct strtab_params params = {
-		.strtab_base = strtab_base,
-		.strtab_base_cfg = strtab_base_cfg,
-	};
-
-	return realm_smmu_config(config, ioaddr, (void *)&params, sizeof(params));
-}
-
-static int realm_config_strtab_l2(enum smmu_config config, unsigned long ioaddr,
-				  unsigned long strtab_base, unsigned long sid,
-				  unsigned long l2_pa, unsigned long span)
-{
-	struct strtab_l2_params params = {
-		.strtab_base = strtab_base,
-		.sid = sid,
-		.l2_pa = l2_pa,
-		.span = span,
-	};
-
-	return realm_smmu_config(config, ioaddr, (void *)&params, sizeof(params));
-}
-
-int realm_smmu_init_l2_strtab(struct arm_smmu_device *smmu, u32 sid)
-{
-	int ret;
-	size_t size;
-	struct arm_smmu_ste *l2ptr;
-	struct realm_smmu_strtab_cfg *cfg = &smmu->realm.strtab_cfg;
-	struct arm_smmu_strtab_l1_desc *desc = &cfg->l1_desc[sid >> STRTAB_SPLIT];
-
-	if (desc->l2ptr)
-		return 0;
-
-	size = (1 << STRTAB_SPLIT) * sizeof(struct arm_smmu_ste);
-	desc->span = STRTAB_SPLIT + 1;
-
-	l2ptr = dma_alloc_coherent(smmu->dev, size, &desc->l2ptr_dma, GFP_KERNEL);
-	if (!l2ptr)
-		return -ENOMEM;
-
-	ret = granule_delegate_range(desc->l2ptr_dma, size);
-	if (ret) {
-		dev_err(smmu->dev,
-			"failed to delegate realm l2 stream table for SID %u\n",
-			sid);
-		goto out_free;
-	}
-
-	ret = realm_config_strtab_l2(SMMU_STRTAB_L2_INIT, smmu->realm.ioaddr,
-				     cfg->strtab_dma, sid, desc->l2ptr_dma,
-				     desc->span);
-	if (ret) {
-		dev_err(smmu->dev,
-			"failed to init realm l2 stream table for SID %u\n",
-			sid);
-		goto out_undelegate;
-	}
-	desc->l2ptr = l2ptr;
-	return 0;
-
-out_undelegate:
-	if (WARN_ON(granule_undelegate_range(desc->l2ptr_dma, size)))
-		return ret;
-out_free:
-	dma_free_coherent(smmu->dev, size, l2ptr, desc->l2ptr_dma);
-	return ret;
-}
-
 void realm_smmu_write_ste(struct arm_smmu_master *master, u32 sid,
 			  const struct arm_smmu_ste *target)
 {
@@ -216,8 +81,11 @@ void realm_smmu_write_ste(struct arm_smmu_master *master, u32 sid,
 	if (!rme_is_pcipc_ns_dev(master->dev))
 		return;
 
-	if (realm_smmu_init_l2_strtab(smmu, sid))
-		return;
+	lvl_strtab = !!(smmu->features & ARM_SMMU_FEAT_2_LVL_STRTAB);
+	if (lvl_strtab) {
+		if (realm_smmu_init_l2_strtab(smmu, sid))
+			return;
+	}
 
 	rste = (struct arm_smmu_ste *)get_zeroed_page(GFP_KERNEL);
 	if (!rste) {
@@ -225,7 +93,6 @@ void realm_smmu_write_ste(struct arm_smmu_master *master, u32 sid,
 		return;
 	}
 
-	lvl_strtab = !!(smmu->features & ARM_SMMU_FEAT_2_LVL_STRTAB);
 	memcpy(rste, target, sizeof(struct arm_smmu_ste));
 
 	if (rste->data[3] & STRTAB_STE_3_S2TTB_MASK) {
