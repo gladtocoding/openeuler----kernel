@@ -938,6 +938,101 @@ static inline int rmi_smmu_ste_write(unsigned long smmu_addr,
 	return regs.a0;
 }
 
+enum smmu_config {
+	SMMU_STRTAB_INIT,
+	SMMU_STRTAB_DEINIT,
+	SMMU_STRTAB_L2_INIT,
+	SMMU_STRTAB_L2_DEINIT,
+	SMMU_QUEUE_INIT,
+	SMMU_QUEUE_DEINIT,
+};
+
+struct queue_params {
+	unsigned long queue_type;
+	unsigned long q_base;
+	unsigned long q_log2;
+};
+
+struct strtab_params {
+	unsigned long strtab_base;
+	unsigned long strtab_base_cfg;
+};
+
+struct strtab_l2_params {
+	unsigned long strtab_base;
+	unsigned long sid;
+	unsigned long l2_pa;
+	unsigned long span;
+};
+
+static inline int realm_smmu_config(unsigned long config, unsigned long ioaddr,
+				    void *params, unsigned long size)
+{
+	void *ns_params;
+	int ret;
+
+	ns_params = (void *)get_zeroed_page(GFP_KERNEL);
+	if (!ns_params)
+		return -ENOMEM;
+
+	if (size > PAGE_SIZE) {
+		free_page((unsigned long)ns_params);
+		return -EINVAL;
+	}
+
+	memcpy(ns_params, params, size);
+	ret = rmi_smmu_config(config, ioaddr, virt_to_phys(ns_params));
+
+	free_page((unsigned long)ns_params);
+
+	return ret;
+}
+
+static inline int realm_config_queue(enum smmu_config config,
+				     unsigned long ioaddr,
+				     unsigned long queue_type,
+				     unsigned long q_base,
+				     unsigned long q_log2)
+{
+	struct queue_params params = {
+		.queue_type = queue_type,
+		.q_base = q_base,
+		.q_log2 = q_log2,
+	};
+
+	return realm_smmu_config(config, ioaddr, (void *)&params, sizeof(params));
+}
+
+static inline int realm_config_strtab(enum smmu_config config,
+				      unsigned long ioaddr,
+				      unsigned long strtab_base,
+				      unsigned long strtab_base_cfg)
+{
+	struct strtab_params params = {
+		.strtab_base = strtab_base,
+		.strtab_base_cfg = strtab_base_cfg,
+	};
+
+	return realm_smmu_config(config, ioaddr, (void *)&params, sizeof(params));
+}
+
+static inline int realm_config_strtab_l2(enum smmu_config config,
+					 unsigned long ioaddr,
+					 unsigned long strtab_base,
+					 unsigned long sid,
+					 unsigned long l2_pa,
+					 unsigned long span)
+{
+	struct strtab_l2_params params = {
+		.strtab_base = strtab_base,
+		.sid = sid,
+		.l2_pa = l2_pa,
+		.span = span,
+	};
+
+	return realm_smmu_config(config, ioaddr, (void *)&params, sizeof(params));
+}
+
 #endif
 
 #endif /* __ASM_RMI_CMDS_H */
