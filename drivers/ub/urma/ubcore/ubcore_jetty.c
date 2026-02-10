@@ -937,7 +937,8 @@ ubcore_import_jfr_ex(struct ubcore_device *dev, struct ubcore_tjetty_cfg *cfg,
 		tjfr->vtpn = NULL;
 	}
 	tjfr->tp = NULL;
-	ubcore_log_info("[JFR IMPORT EX] Import TJFR EX: id: %u,device: %s,eid_idx: %u.\n", cfg->id.id, dev->dev_name, tjfr->uctx->eid_index);
+	ubcore_log_info("[JFR IMPORT EX] Import TJFR EX: id: %u,device: %s,eid_idx: %u.\n",
+		cfg->id.id, dev->dev_name, tjfr->uctx->eid_index);
 	return tjfr;
 }
 EXPORT_SYMBOL(ubcore_import_jfr_ex);
