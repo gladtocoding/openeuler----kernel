@@ -126,7 +126,8 @@ static int send_create_req(struct ubcore_device *dev, uint32_t session_id,
 
 	ret = ubcore_net_send_to(dev, &msg, req->get_tp_cfg.peer_eid);
 	if (ret != 0) {
-		ubcore_log_err("Failed to send msg, dev_name is %s, peer_eid is "EID_FMT"\n", dev->dev_name, EID_ARGS(req->get_tp_cfg.peer_eid));
+		ubcore_log_err("Failed to send msg, dev_name is %s, peer_eid is "EID_FMT"\n",
+			dev->dev_name, EID_ARGS(req->get_tp_cfg.peer_eid));
 		return ret;
 	}
 	return 0;
@@ -318,10 +319,10 @@ int ubcore_exchange_tp_info(struct ubcore_device *dev,
 
 	ret = ubcore_add_ex_tp_info(dev, tp_handle);
 	ubcore_log_info("[EXCHANGE_TP_INFO] Exchange_tp_info:dev_name is %s, "
-					"local_tp_handle is %llu, peer_tp_handle is %llu, "
-					"local eid " EID_FMT ", peer eid " EID_FMT ".\n",
-					dev->dev_name, tp_handle, *peer_tp_handle,
-					EID_ARGS(cfg->local_eid), EID_ARGS(cfg->peer_eid));
+		"local_tp_handle is %llu, peer_tp_handle is %llu, "
+		"local eid " EID_FMT ", peer eid " EID_FMT ".\n",
+		dev->dev_name, tp_handle, *peer_tp_handle,
+		EID_ARGS(cfg->local_eid), EID_ARGS(cfg->peer_eid));
 	/* ubcore_add_ex_tp_info result will not have effect on excange_tp_info result */
 	return ret;
 }
