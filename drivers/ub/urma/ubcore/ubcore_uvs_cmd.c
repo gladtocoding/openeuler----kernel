@@ -19,6 +19,7 @@
 #include "ubcore_cmd_tlv.h"
 #include "ubcore_topo_info.h"
 #include "net/ubcore_cm.h"
+#include "ubmgr/ubmgr_topo.h"
 #include "ubcore_uvs_cmd.h"
 
 static int ubcore_eidtbl_add_entry(struct ubcore_device *dev,
@@ -278,6 +279,8 @@ static int ubcore_cmd_set_topo(struct ubcore_global_file *file,
 		ubcore_log_err("Failed to create jetty rsrc\n");
 		return ret;
 	}
+
+	ubmgr_notify_set_topo();
 	return 0;
 }
 
