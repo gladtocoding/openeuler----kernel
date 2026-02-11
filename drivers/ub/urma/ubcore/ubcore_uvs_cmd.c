@@ -19,6 +19,7 @@
 #include "ubcore_cmd_tlv.h"
 #include "ubcore_topo_info.h"
 #include "net/ubcore_cm.h"
+#include "ubmgr/ubmgr_topo.h"
 #include "ubcore_uvs_cmd.h"
 
 static int ubcore_eidtbl_add_entry(struct ubcore_device *dev,
@@ -272,6 +273,19 @@ static int ubcore_cmd_set_topo(struct ubcore_global_file *file,
 		ubcore_delete_topo_map(new_topo_map);
 	}
 	ubcore_show_topo_map(topo_map);
+	
+	for (int i = 0; i < (int)topo_map->node_num; i++) {
+		for (int j = 0; j < DEV_NUM; j++) {
+			for (int k = 0; k < IODIE_NUM; k++) {
+				union ubcore_eid local_eid = {0};
+				memcpy(local_eid.raw, topo_map->topo_infos[i].agg_devs[j].ues[k].primary_eid, EID_LEN);
+				struct ubcore_device *local_dev = ubcore_find_device(&local_eid, UBCORE_TRANSPORT_UB);
+				if (local_dev != NULL) {
+					ubmgr_notify_event(UBMGR_EVENT_PRIMARY_EID_CHANGE, local_dev);
+				}
+			}
+		}
+	}
 
 	ret = ubcore_create_jetty_rsrc(topo_map);
 	if (ret != 0) {
