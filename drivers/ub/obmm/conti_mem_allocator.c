@@ -304,12 +304,12 @@ size_t conti_alloc_memory(struct conti_mem_allocator *allocator, size_t size,
 	if (second) {
 		list_for_each(entry, second) {
 			if (allocated >= size)
-			break;
-		allocated += allocator->granu;
-		second_allocated += allocator->granu;
-		pr_debug("alloc 1 node from %s list.\n", !clear ? "cleared" : "uncleared");
-	}
-	list_cut_before(&temp_list, second, entry);
+				break;
+			allocated += allocator->granu;
+			second_allocated += allocator->granu;
+			pr_debug("alloc 1 node from %s list.\n", !clear ? "cleared" : "uncleared");
+		}
+		list_cut_before(&temp_list, second, entry);
 	}
 	spin_unlock_irqrestore(&allocator->lock, flags);
 
@@ -317,7 +317,6 @@ size_t conti_alloc_memory(struct conti_mem_allocator *allocator, size_t size,
 	if (first == &allocator->memseg_ready)
 		atomic64_sub(first_allocated, &allocator->ready_mem_size);
 	else
-		atomic64_sub(first_allocated, &allocator->uncleared_mem_size);
 		atomic64_sub(first_allocated, &allocator->uncleared_mem_size);
 
 	if (second) {
@@ -565,22 +564,38 @@ static ssize_t used_show(struct kobject *kobj, struct kobj_attribute *attr, char
 	return sysfs_emit(buf, "0x%llx\n", atomic64_read(&allocator->used_mem_size));
 }
 
-static ssize_t available_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
+static ssize_t available_cleared_show(struct kobject *kobj,
+				   struct kobj_attribute *attr,
+				   char *buf)
 {
 	struct conti_mem_allocator *allocator;
 
 	allocator = container_of(kobj, struct conti_mem_allocator, kobj);
-	return sysfs_emit(buf, "0x%zx\n", conti_get_avail(allocator));
+	return sysfs_emit(buf, "0x%llx\n", atomic64_read(&allocator->ready_mem_size));
+}
+
+static ssize_t available_uncleared_show(struct kobject *kobj,
+				    struct kobj_attribute *attr,
+				    char *buf)
+{
+	struct conti_mem_allocator *allocator;
+
+	allocator = container_of(kobj, struct conti_mem_allocator, kobj);
+	return sysfs_emit(buf, "0x%llx\n", atomic64_read(&allocator->uncleared_mem_size));
 }
 
 static struct kobj_attribute total_attr = __ATTR(total, 0400, total_show, NULL);
 static struct kobj_attribute used_attr = __ATTR(used, 0400, used_show, NULL);
-static struct kobj_attribute available_attr = __ATTR(available, 0400, available_show, NULL);
+static struct kobj_attribute available_cleared_attr =
+	__ATTR(available_cleared, 0400, available_cleared_show, NULL);
+static struct kobj_attribute available_uncleared_attr =
+	__ATTR(available_uncleared, 0400, available_uncleared_show, NULL);
 
 static struct attribute *conti_attrs[] = {
 	&total_attr.attr,
 	&used_attr.attr,
-	&available_attr.attr,
+	&available_cleared_attr.attr,
+	&available_uncleared_attr.attr,
 	NULL,
 };
 
