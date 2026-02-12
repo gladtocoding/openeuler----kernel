@@ -105,6 +105,7 @@ size_t conti_mem_allocator_expand(struct conti_mem_allocator *allocator, size_t 
 
 	expand_size = size - count * allocator->granu;
 	atomic64_add(expand_size, &allocator->pooled_mem_size);
+	atomic64_add(expand_size, &allocator->uncleared_mem_size);
 	if (expand_size > 0)
 		pr_debug("%s: expand expect size %#zx, actual size %#zx\n", current->comm, size,
 			expand_size);
@@ -118,6 +119,7 @@ size_t conti_mem_allocator_contract(struct conti_mem_allocator *allocator, size_
 	struct memseg_node *node, *tmp;
 	unsigned long count, flags;
 	size_t contract_size;
+	size_t from_uncleared = 0, from_ready = 0;
 
 	if (size == 0 || size % allocator->granu) {
 		pr_err_ratelimited("size %#zx is zero or not aligned with allocator->granu.\n",
@@ -131,9 +133,11 @@ size_t conti_mem_allocator_contract(struct conti_mem_allocator *allocator, size_
 
 	INIT_LIST_HEAD(&contract_list);
 	spin_lock_irqsave(&allocator->lock, flags);
+
 	list_for_each_entry_safe(node, tmp, &allocator->memseg_uncleared, list) {
 		list_move_tail(&node->list, &contract_list);
 		count--;
+		from_uncleared += allocator->granu;
 		if (count == 0)
 			goto done;
 	}
@@ -141,6 +145,7 @@ size_t conti_mem_allocator_contract(struct conti_mem_allocator *allocator, size_
 	list_for_each_entry_safe(node, tmp, &allocator->memseg_ready, list) {
 		list_move_tail(&node->list, &contract_list);
 		count--;
+		from_ready += allocator->granu;
 		if (count == 0)
 			goto done;
 	}
@@ -153,6 +158,8 @@ done:
 	}
 	contract_size = size - count * allocator->granu;
 	atomic64_sub(contract_size, &allocator->pooled_mem_size);
+	atomic64_sub(from_uncleared, &allocator->uncleared_mem_size);
+	atomic64_sub(from_ready, &allocator->ready_mem_size);
 	if (contract_size > 0)
 		pr_debug("%s: nid: %d, contract expect size %#zx, actual size %#zx\n",
 			 current->comm, allocator->nid, size, contract_size);
@@ -245,6 +252,7 @@ size_t conti_alloc_memory(struct conti_mem_allocator *allocator, size_t size,
 	struct list_head *first, *second, *entry, temp_list;
 	struct memseg_node *node;
 	size_t allocated = 0, available;
+	size_t first_allocated = 0, second_allocated = 0;
 	unsigned long flags;
 
 	atomic_inc(&pool_thread_should_pause);
@@ -265,10 +273,12 @@ size_t conti_alloc_memory(struct conti_mem_allocator *allocator, size_t size,
 		spin_unlock_irqrestore(&allocator->lock, flags);
 		goto out_continue_pool;
 	}
+
 	list_for_each(entry, first) {
 		if (allocated >= size)
 			break;
 		allocated += allocator->granu;
+		first_allocated += allocator->granu;
 		pr_debug("alloc 1 node from %s list.\n", clear ? "cleared" : "uncleared");
 	}
 	list_cut_before(head, first, entry);
@@ -277,11 +287,19 @@ size_t conti_alloc_memory(struct conti_mem_allocator *allocator, size_t size,
 		if (allocated >= size)
 			break;
 		allocated += allocator->granu;
+		second_allocated += allocator->granu;
 		pr_debug("alloc 1 node from %s list.\n", !clear ? "cleared" : "uncleared");
 	}
 	list_cut_before(&temp_list, second, entry);
 	spin_unlock_irqrestore(&allocator->lock, flags);
 
+	if (clear) {
+		atomic64_sub(first_allocated, &allocator->ready_mem_size);
+		atomic64_sub(second_allocated, &allocator->uncleared_mem_size);
+	} else {
+		atomic64_sub(first_allocated, &allocator->uncleared_mem_size);
+		atomic64_sub(second_allocated, &allocator->ready_mem_size);
+	}
 	atomic64_add(allocated, &allocator->used_mem_size);
 
 	/* now: head collects elements from the first list, temp_list holds elements form the
@@ -315,6 +333,7 @@ bool conti_mem_allocator_isolate_memseg(struct conti_mem_allocator *a, unsigned 
 {
 	struct memseg_node *node;
 	bool found = false;
+	bool from_ready = false;
 	unsigned long flags;
 
 	if (!a->initialized)
@@ -326,6 +345,7 @@ bool conti_mem_allocator_isolate_memseg(struct conti_mem_allocator *a, unsigned 
 			pr_debug("isolate memseg from cleared pool.\n");
 			list_move(&node->list, &a->memseg_poisoned);
 			found = true;
+			from_ready = true;
 			goto out;
 		}
 	}
@@ -344,8 +364,13 @@ bool conti_mem_allocator_isolate_memseg(struct conti_mem_allocator *a, unsigned 
 
 out:
 	spin_unlock_irqrestore(&a->lock, flags);
-	if (found)
+	if (found) {
 		atomic64_sub(a->granu, &a->pooled_mem_size);
+		if (from_ready)
+			atomic64_sub(a->granu, &a->ready_mem_size);
+		else
+			atomic64_sub(a->granu, &a->uncleared_mem_size);
+	}
 	return found;
 }
 
@@ -380,10 +405,15 @@ static int conti_clear_thread(void *p)
 
 		spin_lock_irqsave(&allocator->lock, flags);
 		allocator->memseg_clearing = NULL;
-		if (ret)
+		if (ret) {
+			/* Clearing failed, return to uncleared */
 			list_add(&node->list, &allocator->memseg_uncleared);
-		else
+		} else {
+			/* Clearing succeeded: move from uncleared to ready */
+			atomic64_sub(allocator->granu, &allocator->uncleared_mem_size);
+			atomic64_add(allocator->granu, &allocator->ready_mem_size);
 			list_add(&node->list, &allocator->memseg_ready);
+		}
 		spin_unlock_irqrestore(&allocator->lock, flags);
 	}
 	pr_debug("%s: nid=%d, exit\n", __func__, allocator->nid);
@@ -563,6 +593,8 @@ int conti_mem_allocator_init(struct conti_mem_allocator *allocator, int nid, siz
 	allocator->granu = granu;
 	atomic64_set(&allocator->pooled_mem_size, 0);
 	atomic64_set(&allocator->used_mem_size, 0);
+	atomic64_set(&allocator->ready_mem_size, 0);
+	atomic64_set(&allocator->uncleared_mem_size, 0);
 	spin_lock_init(&allocator->lock);
 	INIT_LIST_HEAD(&allocator->memseg_ready);
 	init_waitqueue_head(&allocator->clear_wq);

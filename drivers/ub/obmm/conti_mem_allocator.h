@@ -77,6 +77,9 @@ struct conti_mem_allocator {
 
 	atomic64_t pooled_mem_size;
 	atomic64_t used_mem_size;
+	atomic64_t ready_mem_size;      /* cleared but not used (memseg_ready) */
+	atomic64_t uncleared_mem_size;  /* allocated but not cleared */
+					/* (memseg_uncleared + memseg_clearing) */
 
 	spinlock_t lock;
 	struct list_head memseg_ready;
