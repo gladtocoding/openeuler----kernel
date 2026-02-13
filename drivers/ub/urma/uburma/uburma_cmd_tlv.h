@@ -935,6 +935,39 @@ enum uburma_cmd_exchange_tp_info_type {
 	EXCHANGE_TP_INFO_OUT_NUM, /* Only for calculating number of types */
 };
 
+enum uburma_cmd_get_eid_by_ip_type {
+	/* In type */
+	GET_EID_BY_IP_INFO_IN_NET_ADDR,
+	GET_EID_BY_IP_INFO_IN_NUM,
+	/* Out type */
+	GET_EID_BY_IP_INFO_OUT_EID = UBURMA_CMD_OUT_TYPE_INIT,
+	GET_EID_BY_IP_INFO_OUT_NUM, /* Only for calculating number of types */
+};
+
+enum uburma_cmd_get_ip_by_eid_type {
+	/* In type */
+	GET_IP_BY_EID_INFO_IN_EID,
+	GET_IP_BY_EID_INFO_IN_NUM,
+	/* Out type */
+	GET_IP_BY_EID_INFO_OUT_NET_ADDR = UBURMA_CMD_OUT_TYPE_INIT,
+	GET_IP_BY_EID_INFO_OUT_NUM, /* Only for calculating number of types */
+};
+
+enum uburma_cmd_get_smac_type {
+	/* Out type */
+	GET_SMAC_OUT_MAC = UBURMA_CMD_OUT_TYPE_INIT,
+	GET_SMAC_OUT_NUM, /* Only for calculating number of types */
+};
+
+enum uburma_cmd_get_dmac_type {
+	/* In type */
+	GET_DMAC_IN_NET_ADDR,
+	GET_DMAC_IN_NUM,
+	/* Out type */
+	GET_DMAC_OUT_MAC = UBURMA_CMD_OUT_TYPE_INIT,
+	GET_DMAC_OUT_NUM, /* Only for calculating number of types */
+};
+
 int uburma_tlv_parse(struct uburma_cmd_hdr *hdr, void *arg);
 int uburma_tlv_append(struct uburma_cmd_hdr *hdr, void *arg);
 
