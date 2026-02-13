@@ -20,7 +20,7 @@ int ubcore_get_tp_list(struct ubcore_device *dev, struct ubcore_get_tp_cfg *cfg,
 	int ret;
 
 	if (dev == NULL || dev->ops == NULL || dev->ops->get_tp_list == NULL ||
-	    cfg == NULL || tp_cnt == NULL || tp_list == NULL || *tp_cnt == 0) {
+		cfg == NULL || tp_cnt == NULL || tp_list == NULL || *tp_cnt == 0) {
 		return -EINVAL;
 	}
 
@@ -43,16 +43,16 @@ int ubcore_set_tp_attr(struct ubcore_device *dev, const uint64_t tp_handle,
 	int ret;
 
 	if (dev == NULL || dev->ops == NULL || dev->ops->set_tp_attr == NULL ||
-	    tp_attr == NULL) {
+		tp_attr == NULL) {
 		ubcore_log_err("Invalid parameter.\n");
 		return -EINVAL;
 	}
 
 	ret = dev->ops->set_tp_attr(dev, tp_handle, tp_attr_cnt, tp_attr_bitmap,
-				    tp_attr, udata);
+					tp_attr, udata);
 	if (ret != 0)
 		ubcore_log_err("Failed to set tp attributions, ret: %d.\n",
-			       ret);
+					ret);
 
 	return ret;
 }
@@ -66,17 +66,87 @@ int ubcore_get_tp_attr(struct ubcore_device *dev, const uint64_t tp_handle,
 	int ret;
 
 	if (dev == NULL || dev->ops == NULL || dev->ops->get_tp_attr == NULL ||
-	    tp_attr_cnt == NULL || tp_attr_bitmap == NULL || tp_attr == NULL) {
+		tp_attr_cnt == NULL || tp_attr_bitmap == NULL || tp_attr == NULL) {
 		ubcore_log_err("Invalid parameter.\n");
 		return -EINVAL;
 	}
 
 	ret = dev->ops->get_tp_attr(dev, tp_handle, tp_attr_cnt, tp_attr_bitmap,
-				    tp_attr, udata);
+					tp_attr, udata);
 	if (ret != 0)
 		ubcore_log_err("Failed to get tp attributions, ret: %d.\n",
-			       ret);
+					ret);
 
 	return ret;
 }
 EXPORT_SYMBOL(ubcore_get_tp_attr);
+
+int ubcore_get_eid_by_ip(struct ubcore_device *dev, const struct ubcore_net_addr *net_addr, union ubcore_eid *eid)
+{
+	int ret;
+
+	if (dev == NULL || dev->ops == NULL || dev->ops->get_eid_by_ip == NULL || net_addr == NULL ||
+		eid == NULL) {
+		ubcore_log_err("Invalid parameter.\n");
+		return -EINVAL;
+	}
+
+	ret = dev->ops->get_eid_by_ip(dev, net_addr, eid);
+	if (ret != 0)
+		ubcore_log_err("Failed to get_eid_by_ip, ret: %d.\n", ret);
+
+	return ret;
+}
+EXPORT_SYMBOL(ubcore_get_eid_by_ip);
+
+int ubcore_get_ip_by_eid(struct ubcore_device *dev, const union ubcore_eid *eid, struct ubcore_net_addr *net_addr)
+{
+	int ret;
+
+	if (dev == NULL || dev->ops == NULL || dev->ops->get_ip_by_eid == NULL || net_addr == NULL ||
+		eid == NULL) {
+		ubcore_log_err("Invalid parameter.\n");
+		return -EINVAL;
+	}
+
+	ret = dev->ops->get_ip_by_eid(dev, eid, net_addr);
+	if (ret != 0)
+		ubcore_log_err("Failed to get_ip_by_eid, ret: %d.\n", ret);
+
+	return ret;
+}
+EXPORT_SYMBOL(ubcore_get_ip_by_eid);
+
+int ubcore_get_smac(struct ubcore_device *dev, uint8_t *mac)
+{
+	int ret;
+
+	if (dev == NULL || dev->ops == NULL || dev->ops->get_smac == NULL || mac == NULL) {
+		ubcore_log_err("Invalid parameter.\n");
+		return -EINVAL;
+	}
+
+	ret = dev->ops->get_smac(dev, mac);
+	if (ret != 0)
+		ubcore_log_err("Failed to get smac, ret: %d.\n", ret);
+
+	return ret;
+}
+EXPORT_SYMBOL(ubcore_get_smac);
+
+int ubcore_get_dmac(struct ubcore_device *dev, const struct ubcore_net_addr *net_addr, uint8_t *mac)
+{
+	int ret;
+
+	if (dev == NULL || net_addr == NULL || mac == NULL) {
+		ubcore_log_err("Invalid parameter.\n");
+		return -EINVAL;
+	}
+
+	ret = 0;
+	if (ret != 0)
+		ubcore_log_err("Failed to get smac, ret: %d.\n", ret);
+
+	return ret;
+}
+EXPORT_SYMBOL(ubcore_get_dmac);
