@@ -231,6 +231,7 @@ static void ping_wq_on_recved(struct ubmgr_ping_ctx *ctx, struct ubcore_cr *cr)
 {
 	int ret;
 
+	ubcore_log_err("Recved.\n");
 	if (cr->status != UBCORE_CR_SUCCESS) {
 		ubcore_log_err("Rx status error. status %d, comp_len %u.\n",
 			       cr->status, cr->completion_len);
@@ -272,6 +273,7 @@ refill:
 
 static void ping_wq_on_sended(struct ubmgr_ping_ctx *ctx, struct ubcore_cr *cr)
 {
+	ubcore_log_err("Sended.\n");
 	if (cr->status != UBCORE_CR_SUCCESS)
 		ubcore_log_err("Tx status error. status %d, comp_len %u.\n",
 			       cr->status, cr->completion_len);
@@ -483,6 +485,7 @@ static int ping_ctx_init_jetty(struct ubcore_device *dev,
 		.recv_jfc = ctx->recv_jfc,
 		.jfr = ctx->jfr,
 	};
+	ubcore_log_err("QQQQ Create jetty dev:%s idx:%u.\n", dev->dev_name, jetty_cfg.eid_index);
 	ctx->jetty = ubcore_create_jetty(dev, &jetty_cfg, NULL, NULL);
 	if (IS_ERR_OR_NULL(ctx->jetty)) {
 		ubcore_log_err("Fail to create ping wk jetty, dev:%s\n",

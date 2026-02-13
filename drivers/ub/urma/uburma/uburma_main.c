@@ -272,21 +272,27 @@ static void uburma_remove_device(struct ubcore_device *ubc_dev,
 	if (!ubu_dev)
 		return;
 
+	uburma_log_err("QQQQ1 %p %p\n", ubu_dev, ubc_dev);
 	uburma_device_destroy(ubu_dev);
 	cdev_del(&ubu_dev->cdev);
 	clear_bit(ubu_dev->devnum, g_dev_bitmap);
+	uburma_log_err("QQQQ2 %p %p\n", ubu_dev, ubc_dev);
 
 	uburma_free_ucontext(ubu_dev, ubc_dev);
 
+	uburma_log_err("QQQQ3 %p %p\n", ubu_dev, ubc_dev);
 	if (atomic_dec_and_test(&ubu_dev->refcnt))
 		complete(&ubu_dev->comp);
 
+	uburma_log_err("QQQQ4 %p %p\n", ubu_dev, ubc_dev);
 	if (!ubc_dev->ops->disassociate_ucontext)
 		wait_for_completion(&ubu_dev->comp);
 
+	uburma_log_err("QQQQ5 %p %p\n", ubu_dev, ubc_dev);
 	/* do not wait_for_completion(&ubu_dev->comp) */
 	uburma_cmd_flush(ubu_dev);
 	kobject_put(&ubu_dev->kobj);
+	uburma_log_err("QQQQ6 %p %p\n", ubu_dev, ubc_dev);
 
 	if (atomic_dec_and_test(&g_dev_cnt))
 		complete(&g_dev_flush_comp);
