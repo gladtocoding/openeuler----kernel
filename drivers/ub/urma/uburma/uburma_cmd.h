@@ -92,6 +92,10 @@ enum uburma_cmd {
 	UBURMA_CMD_SET_TP_ATTR,
 	UBURMA_CMD_GET_TP_ATTR,
 	UBURMA_CMD_EXCHANGE_TP_INFO,
+	UBURMA_CMD_GET_EID_BY_IP,
+	UBURMA_CMD_GET_IP_BY_EID,
+	UBURMA_CMD_GET_SMAC,
+	UBURMA_CMD_GET_DMAC,
 	UBURMA_CMD_MAX
 };
 
@@ -977,6 +981,39 @@ struct uburma_cmd_exchange_tp_info {
 		uint32_t rx_psn;
 	} out;
 }; /* this struct should be consistent [urma_cmd_exchange_tp_info_t] */
+
+struct uburma_cmd_get_eid_by_ip {
+	struct {
+		struct uburma_cmd_net_addr net_addr;
+	} in;
+	struct {
+		union ubcore_eid eid;
+	} out;
+};
+
+struct uburma_cmd_get_ip_by_eid {
+	struct {
+		union ubcore_eid eid;
+	} in;
+	struct {
+		struct uburma_cmd_net_addr net_addr;
+	} out;
+};
+
+struct uburma_cmd_get_smac {
+	struct {
+		uint8_t mac[UBCORE_MAC_BYTES];
+	} out;
+};
+
+struct uburma_cmd_get_dmac {
+	struct {
+		struct uburma_cmd_net_addr net_addr;
+	} in;
+	struct {
+		uint8_t mac[UBCORE_MAC_BYTES];
+	} out;
+};
 
 /* only for event ioctl */
 #define MAX_JFCE_EVENT_CNT 16
